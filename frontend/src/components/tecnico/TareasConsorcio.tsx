@@ -1,3 +1,4 @@
+import { getResponseErrorMessage, getErrorMessage } from '../../utils/errorMessage';
 import React, { useEffect, useState } from 'react';
 import { 
   Building, 
@@ -49,7 +50,7 @@ const TecnicoTareasConsorcio: React.FC = () => {
       });
 
       if (!response.ok) {
-        throw new Error('Error al cargar las tareas');
+        throw new Error(await getResponseErrorMessage(response, 'Error al cargar las tareas'));
       }
 
       const data = await response.json();
@@ -57,7 +58,7 @@ const TecnicoTareasConsorcio: React.FC = () => {
       setTotalTasks(data.total || data.length || 0);
     } catch (error) {
       console.error('Error:', error);
-      showError('Error al cargar las tareas asignadas');
+      showError(getErrorMessage(error, 'Error al cargar las tareas asignadas'));
     } finally {
       setLoading(false);
     }
@@ -91,7 +92,7 @@ const TecnicoTareasConsorcio: React.FC = () => {
       });
 
       if (!response.ok) {
-        throw new Error('Error al actualizar el estado');
+        throw new Error(await getResponseErrorMessage(response, 'Error al actualizar el estado'));
       }
 
       showSuccess(`Estado actualizado correctamente: ${confirmAction.accion}`);
@@ -100,7 +101,7 @@ const TecnicoTareasConsorcio: React.FC = () => {
       setConfirmAction(null);
     } catch (error) {
       console.error('Error:', error);
-      showError('Error al actualizar el estado');
+      showError(getErrorMessage(error, 'Error al actualizar el estado'));
     }
   };
 

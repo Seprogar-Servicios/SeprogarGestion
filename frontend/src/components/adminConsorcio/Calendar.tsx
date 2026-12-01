@@ -1,3 +1,4 @@
+import { getResponseErrorMessage } from '../../utils/errorMessage';
 import React, { useEffect, useState } from 'react';
 import { useAppSelector } from '../../store';
 import { 
@@ -179,7 +180,7 @@ const AdminConsorcioCalendar: React.FC = () => {
       });
 
       if (!response.ok) {
-        throw new Error('Error al crear la tarea');
+        throw new Error(await getResponseErrorMessage(response, 'Error al crear la tarea'));
       }
 
       const newTask = await response.json();

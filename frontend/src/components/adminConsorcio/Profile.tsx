@@ -1,3 +1,4 @@
+import { getResponseErrorMessage } from '../../utils/errorMessage';
 import React, { useState } from 'react';
 import { useAppSelector } from '../../store';
 import { 
@@ -69,7 +70,7 @@ const AdminConsorcioProfile: React.FC = () => {
       });
 
       if (!response.ok) {
-        throw new Error('Error al actualizar el perfil');
+        throw new Error(await getResponseErrorMessage(response, 'Error al actualizar el perfil'));
       }
 
       setShowSuccess(true);

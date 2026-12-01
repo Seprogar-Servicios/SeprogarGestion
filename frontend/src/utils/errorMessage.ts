@@ -50,6 +50,39 @@ export function getErrorMessage(error: unknown, fallback = 'Ocurrió un error'):
   return fallback;
 }
 
+/**
+ * Arma un mensaje concreto para una respuesta HTTP fallida (fetch):
+ *   "<fallback>: <mensaje del servidor> (<detalle>) [HTTP <status>]"
+ * Así, si algo falla, el usuario ve el motivo real y puede reportarlo tal cual.
+ */
+export async function getResponseErrorMessage(
+  response: Response,
+  fallback = 'Ocurrió un error'
+): Promise<string> {
+  let serverMessage = '';
+  let serverDetail = '';
+  try {
+    const text = await response.text();
+    try {
+      const body = JSON.parse(text);
+      if (typeof body?.message === 'string') serverMessage = body.message.trim();
+      if (typeof body?.error === 'string' && body.error.trim() && body.error !== serverMessage) {
+        serverDetail = body.error.trim();
+      }
+    } catch {
+      // No es JSON: usar el texto plano si es corto
+      if (text && text.trim().length <= 300) serverMessage = text.trim();
+    }
+  } catch {
+    // Sin cuerpo legible
+  }
+
+  const motivo = serverMessage && serverMessage !== fallback ? serverMessage : '';
+  const base = motivo ? `${fallback}: ${motivo}` : fallback;
+  const detalle = serverDetail ? ` (${serverDetail})` : '';
+  return `${base}${detalle} [HTTP ${response.status}]`;
+}
+
 /** Limpia el payload de tarea antes de POST/PUT para no romper Joi/Mongoose. */
 export function sanitizeTaskPayload<T extends Record<string, any>>(raw: T): T {
   const data: Record<string, any> = { ...raw };

@@ -1,3 +1,4 @@
+import { getResponseErrorMessage, getErrorMessage } from '../../utils/errorMessage';
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -55,7 +56,7 @@ const TecnicoDashboard: React.FC = () => {
       });
 
       if (!response.ok) {
-        throw new Error('Error al cargar las tareas de consorcio');
+        throw new Error(await getResponseErrorMessage(response, 'Error al cargar las tareas de consorcio'));
       }
 
       const data = await response.json();
@@ -64,7 +65,7 @@ const TecnicoDashboard: React.FC = () => {
       calcularEstadisticas(tareasData);
     } catch (error) {
       console.error('Error:', error);
-      showError('Error al cargar las tareas de consorcio');
+      showError(getErrorMessage(error, 'Error al cargar las tareas de consorcio'));
     }
   };
 

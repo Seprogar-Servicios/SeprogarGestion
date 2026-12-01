@@ -1,3 +1,4 @@
+import { getResponseErrorMessage, getErrorMessage } from '../../utils/errorMessage';
 import React, { useEffect, useState, useRef, useCallback, memo } from 'react';
 import { useAppSelector, useAppDispatch } from '../../store';
 import { fetchUsers } from '../../store/slices/usersSlice';
@@ -206,7 +207,7 @@ const TareaConsorcioManagement: React.FC = () => {
         });
 
         if (!response.ok) {
-          throw new Error('Error al eliminar la foto');
+          throw new Error(await getResponseErrorMessage(response, 'Error al eliminar la foto'));
         }
 
         // Actualizar el estado local eliminando la foto
@@ -218,7 +219,7 @@ const TareaConsorcioManagement: React.FC = () => {
         showSuccess('Foto eliminada correctamente');
       } catch (error) {
         console.error('Error:', error);
-        showError('Error al eliminar la foto');
+        showError(getErrorMessage(error, 'Error al eliminar la foto'));
       }
     }, 300),
     [editingTask]
@@ -285,12 +286,12 @@ const TareaConsorcioManagement: React.FC = () => {
       });
 
       if (!response.ok) {
-        throw new Error('Error al subir las fotos');
+        throw new Error(await getResponseErrorMessage(response, 'Error al subir las fotos'));
       }
 
     } catch (error) {
       console.error('Error:', error);
-      showError('Error al subir las fotos');
+      showError(getErrorMessage(error, 'Error al subir las fotos'));
     } finally {
       setUploading(false);
     }
@@ -320,8 +321,7 @@ const TareaConsorcioManagement: React.FC = () => {
       });
 
       if (!response.ok) {
-        const errorBody = await response.json().catch(() => null);
-        throw new Error(errorBody?.message || 'Error al crear la tarea');
+        throw new Error(await getResponseErrorMessage(response, 'Error al crear la tarea'));
       }
 
       const responseData = await response.json();
@@ -412,7 +412,7 @@ const TareaConsorcioManagement: React.FC = () => {
       });
 
       if (!response.ok) {
-        throw new Error('Error al actualizar los técnicos');
+        throw new Error(await getResponseErrorMessage(response, 'Error al actualizar los técnicos'));
       }
 
       const updatedTask = await response.json();
@@ -426,7 +426,7 @@ const TareaConsorcioManagement: React.FC = () => {
       handleCloseEditTecnicos();
     } catch (error) {
       console.error('Error:', error);
-      showError('Error al actualizar los técnicos');
+      showError(getErrorMessage(error, 'Error al actualizar los técnicos'));
     }
   };
 
@@ -450,7 +450,7 @@ const TareaConsorcioManagement: React.FC = () => {
       });
 
       if (!response.ok) {
-        throw new Error('Error al eliminar la tarea');
+        throw new Error(await getResponseErrorMessage(response, 'Error al eliminar la tarea'));
       }
 
       setTasks(tasks.filter(task => task._id !== taskToDelete._id));
@@ -458,7 +458,7 @@ const TareaConsorcioManagement: React.FC = () => {
       setTaskToDelete(null);
     } catch (error) {
       console.error('Error:', error);
-      showError('Error al eliminar la tarea');
+      showError(getErrorMessage(error, 'Error al eliminar la tarea'));
     }
   };
 
@@ -481,7 +481,7 @@ const TareaConsorcioManagement: React.FC = () => {
       });
 
       if (!response.ok) {
-        throw new Error('Error al asignar técnicos');
+        throw new Error(await getResponseErrorMessage(response, 'Error al asignar técnicos'));
       }
 
       const result = await response.json();
@@ -505,7 +505,7 @@ const TareaConsorcioManagement: React.FC = () => {
       
     } catch (error) {
       console.error('Error:', error);
-      showError('Error al asignar técnicos');
+      showError(getErrorMessage(error, 'Error al asignar técnicos'));
     }
   };
 
@@ -539,7 +539,7 @@ const TareaConsorcioManagement: React.FC = () => {
       });
 
       if (!response.ok) {
-        throw new Error('Error al actualizar la tarea');
+        throw new Error(await getResponseErrorMessage(response, 'Error al actualizar la tarea'));
       }
 
       const responseData = await response.json();
@@ -567,7 +567,7 @@ const TareaConsorcioManagement: React.FC = () => {
       
     } catch (error) {
       console.error('Error:', error);
-      showError('Error al actualizar la tarea de consorcio');
+      showError(getErrorMessage(error, 'Error al actualizar la tarea de consorcio'));
     }
   };
 
@@ -616,7 +616,7 @@ const TareaConsorcioManagement: React.FC = () => {
       setTotalTasks(data.pagination?.totalItems || 0);
     } catch (error) {
       console.error('Error:', error);
-      showError('Error al cargar las tareas de consorcio');
+      showError(getErrorMessage(error, 'Error al cargar las tareas de consorcio'));
       // En caso de error, mostrar tareas vacías
       setTasks([]);
       setTotalTasks(0);

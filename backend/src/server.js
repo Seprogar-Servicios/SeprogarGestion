@@ -162,9 +162,11 @@ app.use('/api-docs', require('./swagger/swaggerUI'));
 
 // Manejador de errores global
 app.use((err, req, res, next) => {
+  const statusCode = err.statusCode || 500;
+  // Log con contexto para poder ubicar el error exacto al reportarlo
+  console.error(`[${req.method} ${req.originalUrl}] ${statusCode} - ${err.message}`);
   console.error(err.stack);
   
-  const statusCode = err.statusCode || 500;
   const message = err.message || 'Error interno del servidor';
   
   res.status(statusCode).json({

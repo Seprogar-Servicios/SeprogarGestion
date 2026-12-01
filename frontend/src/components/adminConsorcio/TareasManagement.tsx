@@ -1,3 +1,4 @@
+import { getResponseErrorMessage } from '../../utils/errorMessage';
 import React, { useEffect, useState } from 'react';
 import { useAppSelector } from '../../store';
 import { 
@@ -170,7 +171,7 @@ const AdminConsorcioTareasManagement: React.FC = () => {
       });
 
       if (!response.ok) {
-        throw new Error('Error al crear la tarea');
+        throw new Error(await getResponseErrorMessage(response, 'Error al crear la tarea'));
       }
 
       const newTask = await response.json();
@@ -298,7 +299,7 @@ const AdminConsorcioTareasManagement: React.FC = () => {
       });
 
       if (!response.ok) {
-        throw new Error('Error al subir el comprobante');
+        throw new Error(await getResponseErrorMessage(response, 'Error al subir el comprobante'));
       }
 
       const result = await response.json();
