@@ -69,35 +69,41 @@ const createTareaConsorcio = async (req, res) => {
       });
     }
 
-    // Generar número único
-    const lastTarea = await TareaConsorcio.findOne().sort({ numero: -1 });
-    let nextNumber;
-    
-    if (lastTarea && lastTarea.numero) {
-      const lastNumber = parseInt(lastTarea.numero);
-      nextNumber = !isNaN(lastNumber) ? lastNumber + 1 : 100000;
-    } else {
-      nextNumber = 100000;
+    // Generar número único.
+    // Solo se consideran números puramente numéricos: tareas con otro formato
+    // (p. ej. "DEMO-C-3003") no deben alterar la secuencia ni provocar duplicados.
+    const lastTarea = await TareaConsorcio.findOne({ numero: /^\d+$/ }).sort({ numero: -1 });
+    const lastNumber = lastTarea ? parseInt(lastTarea.numero, 10) : NaN;
+    let nextNumber = !isNaN(lastNumber) ? lastNumber + 1 : 100000;
+
+    let nuevaTarea;
+    const MAX_INTENTOS = 5;
+    for (let intento = 0; intento < MAX_INTENTOS; intento++) {
+      nuevaTarea = new TareaConsorcio({
+        numero: nextNumber.toString().padStart(6, '0'),
+        titulo,
+        descripcion,
+        precio: precio !== undefined ? parseFloat(precio) : 0,
+        administradorConsorcio,
+        cliente: cliente || '',
+        direccion: direccion || '',
+        fechaEjecucion: fechaEjecucion || '',
+        franja_horaria: franja_horaria || '',
+        creadoPor: req.user.id,
+        origen: 'sistema',
+        estado: 'presupuesto'
+      });
+
+      try {
+        await nuevaTarea.save();
+        break;
+      } catch (saveError) {
+        // Colisión de número (p. ej. dos altas simultáneas): probar con el siguiente
+        const esDuplicadoNumero = saveError && saveError.code === 11000 && saveError.keyPattern && saveError.keyPattern.numero;
+        if (!esDuplicadoNumero || intento === MAX_INTENTOS - 1) throw saveError;
+        nextNumber += 1;
+      }
     }
-    
-    const numero = nextNumber.toString().padStart(6, '0');
-
-    const nuevaTarea = new TareaConsorcio({
-      numero,
-      titulo,
-      descripcion,
-      precio: precio !== undefined ? parseFloat(precio) : 0,
-      administradorConsorcio,
-      cliente: cliente || '',
-      direccion: direccion || '',
-      fechaEjecucion: fechaEjecucion || '',
-      franja_horaria: franja_horaria || '',
-      creadoPor: req.user.id,
-      origen: 'sistema',
-      estado: 'presupuesto'
-    });
-
-    await nuevaTarea.save();
 
     // Notificar al administrador de consorcio
     if (adminConsorcio.notificationToken) {

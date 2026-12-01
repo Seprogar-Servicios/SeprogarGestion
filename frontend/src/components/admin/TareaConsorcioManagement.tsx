@@ -298,6 +298,12 @@ const TareaConsorcioManagement: React.FC = () => {
 
   const handleCreateTask = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    // El backend exige un administrador de consorcio asignado
+    if (!formData.administradorConsorcio) {
+      showError('Seleccioná el administrador de consorcio');
+      return;
+    }
     
     try {
       const token = localStorage.getItem('accessToken');
@@ -314,7 +320,8 @@ const TareaConsorcioManagement: React.FC = () => {
       });
 
       if (!response.ok) {
-        throw new Error('Error al crear la tarea');
+        const errorBody = await response.json().catch(() => null);
+        throw new Error(errorBody?.message || 'Error al crear la tarea');
       }
 
       const responseData = await response.json();
@@ -332,7 +339,7 @@ const TareaConsorcioManagement: React.FC = () => {
       
       } catch (error) {
       console.error('Error:', error);
-      showError('Error al crear la tarea de consorcio');
+      showError(error instanceof Error && error.message ? error.message : 'Error al crear la tarea de consorcio');
     }
   };
 
