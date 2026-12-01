@@ -1,3 +1,4 @@
+import { getErrorMessage } from '../../utils/errorMessage';
 import React from 'react';
 import { X, Copy } from 'lucide-react';
 import type { Task } from '../../types';
@@ -26,7 +27,7 @@ const TaskTextExportModal: React.FC<TaskTextExportModalProps> = ({ tasks, onClos
       await navigator.clipboard.writeText(formattedText);
       showSuccess('¡Texto copiado al portapapeles!');
     } catch (error) {
-      showError('Error al copiar el texto');
+      showError(getErrorMessage(error, 'Error al copiar el texto'));
     }
   };
 

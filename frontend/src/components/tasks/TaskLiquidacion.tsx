@@ -1,3 +1,4 @@
+import { getErrorMessage } from '../../utils/errorMessage';
 import React, { useEffect, useState } from 'react';
 import api from '../../config/api';
 import { showSuccess, showError } from '../../utils/toastUtils';
@@ -65,7 +66,7 @@ const TaskLiquidacion: React.FC<TaskLiquidacionProps> = ({ taskId, userRole }) =
       });
     } catch (error) {
       console.error('Error creating liquidación:', error);
-      showError('Error al crear liquidación');
+      showError(getErrorMessage(error, 'Error al crear liquidación'));
     }
   };
 
@@ -77,7 +78,7 @@ const TaskLiquidacion: React.FC<TaskLiquidacionProps> = ({ taskId, userRole }) =
       fetchLiquidacion();
     } catch (error) {
       console.error('Error updating liquidación:', error);
-      showError('Error al actualizar liquidación');
+      showError(getErrorMessage(error, 'Error al actualizar liquidación'));
     }
   };
 

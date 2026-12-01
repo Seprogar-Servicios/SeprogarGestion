@@ -1,3 +1,5 @@
+import { getErrorMessage } from '../../utils/errorMessage';
+import { showError } from '../../utils/toastUtils';
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAppSelector } from '../../store';
@@ -61,6 +63,8 @@ const AdminConsorcioDashboard: React.FC = () => {
       }
     } catch (error) {
       console.error('Error al cargar tareas:', error);
+      showError(getErrorMessage(error, 'Error al cargar las tareas'));
+      showError(getErrorMessage(error, 'Error al cargar las tareas'));
     } finally {
       setLoading(false);
     }

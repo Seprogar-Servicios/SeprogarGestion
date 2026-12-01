@@ -1,3 +1,5 @@
+import { getErrorMessage } from '../../utils/errorMessage';
+import { showError } from '../../utils/toastUtils';
 import React, { useState, useEffect } from 'react';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { fetchTaskObservations, deleteObservation } from '../../store/slices/observationsSlice';
@@ -45,6 +47,8 @@ const ObservationsList: React.FC<ObservationsListProps> = ({ taskId, currentUser
         await dispatch(deleteObservation(id)).unwrap();
       } catch (error) {
         console.error('Error al eliminar la observación:', error);
+      showError(getErrorMessage(error, 'Error al eliminar la observación'));
+      showError(getErrorMessage(error, 'Error al eliminar la observación'));
       } finally {
         setDeletingId(null);
       }

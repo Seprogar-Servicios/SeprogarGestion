@@ -1,3 +1,4 @@
+import { getErrorMessage } from '../../utils/errorMessage';
 import React, { useEffect, useState } from 'react';
 import { Bell, BellOff, Loader2 } from 'lucide-react';
 import { enablePush, disablePush, getPushStatus, type PushStatus } from '../../utils/pushNotifications';
@@ -39,7 +40,7 @@ const PushNotificationsCard: React.FC = () => {
         showSuccess('Notificaciones activadas en este dispositivo');
       }
     } catch (err: any) {
-      showError(err?.message || 'No se pudieron cambiar las notificaciones');
+      showError(getErrorMessage(err, 'No se pudieron cambiar las notificaciones'));
     } finally {
       setBusy(false);
       await refresh();

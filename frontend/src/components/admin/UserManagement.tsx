@@ -1,3 +1,4 @@
+import { getErrorMessage } from '../../utils/errorMessage';
 import React, { useEffect, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { fetchUsers, updateUser, createUser, deleteUser, fetchPendingUsers, approveUser } from '../../store/slices/usersSlice';
@@ -175,7 +176,7 @@ const UserManagement: React.FC = () => {
       });
     } catch (error) {
       console.error('Error al restablecer la contraseña:', error);
-      showError('Error al restablecer la contraseña');
+      showError(getErrorMessage(error, 'Error al restablecer la contraseña'));
     }
   };
 
@@ -250,7 +251,7 @@ const UserManagement: React.FC = () => {
       }
     } catch (error) {
       console.error('Error updating user:', error);
-      showError('Error inesperado al actualizar el usuario');
+      showError(getErrorMessage(error, 'Error inesperado al actualizar el usuario'));
     }
   };
 
@@ -332,7 +333,7 @@ const UserManagement: React.FC = () => {
       showSuccess('Usuario creado correctamente');
     } catch (error: any) {
       console.error('Error creating user:', error);
-      showError(error?.response?.data?.message || 'Error al crear el usuario');
+      showError(getErrorMessage(error, 'Error al crear el usuario'));
     }
   };
 
@@ -405,7 +406,7 @@ const UserManagement: React.FC = () => {
                   }
                 } catch (error) {
                   console.error('Error deleting user:', error);
-                  showError('Error inesperado al eliminar el usuario');
+                  showError(getErrorMessage(error, 'Error inesperado al eliminar el usuario'));
                 }
               }}
               className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-red-600 hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 transition-colors duration-150"
@@ -606,7 +607,7 @@ const UserManagement: React.FC = () => {
                                   await dispatch(approveUser(pendingUser._id)).unwrap();
                                   showSuccess('Usuario aprobado exitosamente');
                                 } catch (error) {
-                                  showError('Error al aprobar el usuario');
+                                  showError(getErrorMessage(error, 'Error al aprobar el usuario'));
                                 }
                               }}
                               className="p-2 text-gray-400 hover:text-green-500 transition-colors duration-200 cursor-pointer"

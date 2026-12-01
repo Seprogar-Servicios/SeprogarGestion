@@ -1,3 +1,5 @@
+import { getErrorMessage } from '../../utils/errorMessage';
+import { showError } from '../../utils/toastUtils';
 import React, { useEffect, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { fetchCategoriasMateriales, createCategoriaMaterial, updateCategoriaMaterial, deleteCategoriaMaterial } from '../../store/slices/categoriaMaterialSlice';
@@ -43,6 +45,8 @@ const CategoriaMaterialManagement: React.FC<Props> = ({ embedded = false }) => {
       resetForm();
     } catch (error) {
       console.error('Error creating categoria:', error);
+      showError(getErrorMessage(error, 'Error al crear la categoría'));
+      showError(getErrorMessage(error, 'Error al crear la categoría'));
     }
   };
 
@@ -58,6 +62,8 @@ const CategoriaMaterialManagement: React.FC<Props> = ({ embedded = false }) => {
       resetForm();
     } catch (error) {
       console.error('Error updating categoria:', error);
+      showError(getErrorMessage(error, 'Error al actualizar la categoría'));
+      showError(getErrorMessage(error, 'Error al actualizar la categoría'));
     }
   };
 
@@ -98,6 +104,8 @@ const CategoriaMaterialManagement: React.FC<Props> = ({ embedded = false }) => {
                   await dispatch(fetchCategoriasMateriales());
                 } catch (error) {
                   console.error('Error deleting categoria:', error);
+      showError(getErrorMessage(error, 'Error al eliminar la categoría'));
+      showError(getErrorMessage(error, 'Error al eliminar la categoría'));
                 }
               }}
               className="px-4 py-2 text-sm font-medium text-white bg-red-600 hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 transition-colors duration-150"

@@ -1,3 +1,4 @@
+import { getErrorMessage } from '../../utils/errorMessage';
 import React, { useEffect, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '../../store';
 import {
@@ -45,7 +46,7 @@ const MotivoPagoManagement: React.FC<Props> = ({ embedded = false }) => {
       setShowCreateModal(false);
       resetForm();
     } catch (error: any) {
-      toast.error(typeof error === 'string' ? error : 'Error al crear motivo');
+      toast.error(getErrorMessage(error, 'Error al crear motivo'));
     }
   };
 
@@ -60,7 +61,7 @@ const MotivoPagoManagement: React.FC<Props> = ({ embedded = false }) => {
       setShowCreateModal(false);
       resetForm();
     } catch (error: any) {
-      toast.error(typeof error === 'string' ? error : 'Error al actualizar motivo');
+      toast.error(getErrorMessage(error, 'Error al actualizar motivo'));
     }
   };
 
@@ -70,7 +71,7 @@ const MotivoPagoManagement: React.FC<Props> = ({ embedded = false }) => {
       await dispatch(deleteMotivoPago(motivoId)).unwrap();
       toast.success('Motivo eliminado');
     } catch (error: any) {
-      toast.error(typeof error === 'string' ? error : 'Error al eliminar motivo');
+      toast.error(getErrorMessage(error, 'Error al eliminar motivo'));
     }
   };
 

@@ -1,3 +1,4 @@
+import { getErrorMessage } from '../../utils/errorMessage';
 import React, { useEffect, useState } from 'react';
 import { useAppSelector, useAppDispatch } from '../../store';
 import { User, Mail, Phone, Shield, BadgeCheck, Calendar, MapPin, Save, Loader2 } from 'lucide-react';
@@ -56,7 +57,7 @@ const ProfilePage: React.FC = () => {
       }
       showSuccess('Localidad actualizada');
     } catch (err: any) {
-      showError(err.response?.data?.message || 'No se pudo guardar la localidad');
+      showError(getErrorMessage(err, 'No se pudo guardar la localidad'));
     } finally {
       setSavingLocalidad(false);
     }

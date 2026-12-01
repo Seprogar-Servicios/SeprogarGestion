@@ -1,3 +1,4 @@
+import { getErrorMessage } from '../../utils/errorMessage';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '../../store';
 import {
@@ -220,7 +221,7 @@ const PagoManualManagement: React.FC<Props> = ({ embedded = false }) => {
       setShowModal(false);
       resetForm();
     } catch (error: any) {
-      toast.error(typeof error === 'string' ? error : 'Error al guardar el pago');
+      toast.error(getErrorMessage(error, 'Error al guardar el pago'));
     } finally {
       setSaving(false);
     }
@@ -232,7 +233,7 @@ const PagoManualManagement: React.FC<Props> = ({ embedded = false }) => {
       await dispatch(deletePagoManual(id)).unwrap();
       toast.success('Pago eliminado');
     } catch (error: any) {
-      toast.error(typeof error === 'string' ? error : 'Error al eliminar');
+      toast.error(getErrorMessage(error, 'Error al eliminar'));
     }
   };
 
@@ -241,7 +242,7 @@ const PagoManualManagement: React.FC<Props> = ({ embedded = false }) => {
       await dispatch(downloadPagoManualPdf(id)).unwrap();
       toast.success('PDF descargado. Podés subirlo en la sección Recibos.');
     } catch (error: any) {
-      toast.error(typeof error === 'string' ? error : 'Error al descargar PDF');
+      toast.error(getErrorMessage(error, 'Error al descargar PDF'));
     }
   };
 

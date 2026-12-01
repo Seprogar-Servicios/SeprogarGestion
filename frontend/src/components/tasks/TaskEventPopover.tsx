@@ -1,3 +1,4 @@
+import { getErrorMessage } from '../../utils/errorMessage';
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -140,7 +141,7 @@ const TaskEventPopover: React.FC<TaskEventPopoverProps> = ({ task, onClose, onUp
           : `Estado: ${nuevoEstado}`
       );
     } catch (error: any) {
-      showError(error?.message || 'No se pudo cambiar el estado');
+      showError(getErrorMessage(error, 'No se pudo cambiar el estado'));
     } finally {
       setSavingEstado(null);
     }

@@ -1,3 +1,4 @@
+import { getErrorMessage } from '../../../utils/errorMessage';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import type { RootState } from '../../../store';
@@ -89,7 +90,7 @@ const ReciboForm: React.FC<ReciboFormProps> = ({ onSuccess }) => {
       onSuccess();
     } catch (err: any) { 
       console.error('Error al cargar el recibo:', err);
-      toast.error(err?.response?.data?.message || 'Error al cargar el recibo');
+      toast.error(getErrorMessage(err, 'Error al cargar el recibo'));
     }
   };
 

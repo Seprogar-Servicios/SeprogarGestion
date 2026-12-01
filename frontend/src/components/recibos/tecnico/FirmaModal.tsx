@@ -1,3 +1,4 @@
+import { getErrorMessage } from '../../../utils/errorMessage';
 import React, { useRef, useState } from 'react';
 import SignatureCanvas from 'react-signature-canvas';
 import { useAppDispatch } from '../../../store';
@@ -111,7 +112,7 @@ const FirmaModal: React.FC<FirmaModalProps> = ({ recibo, onClose }) => {
       onClose();
     } catch (error) {
       console.error('Error al firmar el recibo:', error);
-      toast.error('Error al firmar el recibo. Por favor, intente nuevamente.');
+      toast.error(getErrorMessage(error, 'Error al firmar el recibo. Por favor, intente nuevamente.'));
     } finally {
       setIsSigning(false);
     }

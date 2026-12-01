@@ -1,3 +1,4 @@
+import { getErrorMessage } from '../../utils/errorMessage';
 import React, { useEffect, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { fetchMaterials, createMaterial, updateMaterial, deleteMaterial } from '../../store/slices/materialsSlice';
@@ -61,6 +62,8 @@ const MaterialManagement: React.FC<Props> = ({ embedded = false }) => {
       resetForm();
     } catch (error) {
       console.error('Error creating material:', error);
+      showError(getErrorMessage(error, 'Error al crear el material'));
+      showError(getErrorMessage(error, 'Error al crear el material'));
     }
   };
 
@@ -81,7 +84,7 @@ const MaterialManagement: React.FC<Props> = ({ embedded = false }) => {
       showSuccess('Material actualizado correctamente');
     } catch (error) {
       console.error('Error updating material:', error);
-      showError('Error al actualizar el material');
+      showError(getErrorMessage(error, 'Error al actualizar el material'));
     }
   };
 
@@ -227,6 +230,8 @@ const MaterialManagement: React.FC<Props> = ({ embedded = false }) => {
                 await dispatch(fetchCategoriasMateriales());
               } catch (error) {
                 console.error('Error creating categoria:', error);
+      showError(getErrorMessage(error, 'Error al crear la categoría'));
+      showError(getErrorMessage(error, 'Error al crear la categoría'));
               }
             }
             if (categoria) {
@@ -265,7 +270,7 @@ const MaterialManagement: React.FC<Props> = ({ embedded = false }) => {
         await dispatch(fetchMaterials());
       } catch (error) {
         console.error('Error processing file:', error);
-        showError('Error al procesar el archivo. Por favor, verifica el formato.');
+        showError(getErrorMessage(error, 'Error al procesar el archivo. Por favor, verifica el formato.'));
       }
     };
 
@@ -313,6 +318,8 @@ const MaterialManagement: React.FC<Props> = ({ embedded = false }) => {
                   await dispatch(fetchMaterials());
                 } catch (error) {
                   console.error('Error deleting material:', error);
+      showError(getErrorMessage(error, 'Error al eliminar el material'));
+      showError(getErrorMessage(error, 'Error al eliminar el material'));
                 }
               }}
               className="px-4 py-2 text-sm font-medium text-white bg-red-600 hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 transition-colors duration-150"

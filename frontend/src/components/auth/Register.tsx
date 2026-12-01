@@ -1,3 +1,5 @@
+import { getErrorMessage } from '../../utils/errorMessage';
+import { showError } from '../../utils/toastUtils';
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '../../store';
@@ -86,6 +88,8 @@ const Register: React.FC = () => {
       }
     } catch (error) {
       console.error('Error en el registro:', error);
+      showError(getErrorMessage(error, 'Error en el registro'));
+      showError(getErrorMessage(error, 'Error en el registro'));
     }
   };
 

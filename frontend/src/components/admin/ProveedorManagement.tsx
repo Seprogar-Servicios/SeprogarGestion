@@ -1,3 +1,4 @@
+import { getErrorMessage } from '../../utils/errorMessage';
 import React, { useEffect, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '../../store';
 import {
@@ -60,7 +61,7 @@ const ProveedorManagement: React.FC = () => {
       showSuccess('Proveedor eliminado');
     } catch (error) {
       console.error(error);
-      showError('Error al eliminar proveedor');
+      showError(getErrorMessage(error, 'Error al eliminar proveedor'));
     }
   };
 

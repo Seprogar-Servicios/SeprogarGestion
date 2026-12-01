@@ -1,3 +1,4 @@
+import { getErrorMessage } from '../../utils/errorMessage';
 import React, { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Plus, RefreshCw, Search, Trash2, X } from 'lucide-react';
 import api from '../../config/api';
@@ -51,7 +52,7 @@ const ReclamosManagement: React.FC = () => {
       const res = await api.get<{ success: boolean; data: Reclamo[] }>('/reclamos');
       setReclamos(res.data.data || []);
     } catch (err: any) {
-      showError(err.response?.data?.message || 'Error al cargar reclamos');
+      showError(getErrorMessage(err, 'Error al cargar reclamos'));
     } finally {
       setLoading(false);
     }
@@ -124,7 +125,7 @@ const ReclamosManagement: React.FC = () => {
       setForm(emptyForm);
       await load();
     } catch (err: any) {
-      showError(err.response?.data?.message || 'No se pudo guardar');
+      showError(getErrorMessage(err, 'No se pudo guardar'));
     }
   };
 
@@ -135,7 +136,7 @@ const ReclamosManagement: React.FC = () => {
       showSuccess('Reclamo eliminado');
       await load();
     } catch (err: any) {
-      showError(err.response?.data?.message || 'No se pudo eliminar');
+      showError(getErrorMessage(err, 'No se pudo eliminar'));
     }
   };
 

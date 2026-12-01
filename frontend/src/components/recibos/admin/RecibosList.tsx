@@ -1,3 +1,4 @@
+import { getErrorMessage } from '../../../utils/errorMessage';
 import React, { useEffect } from 'react';
 import { useSelector } from 'react-redux';
 import { useAppDispatch } from '../../../store';
@@ -58,7 +59,7 @@ const RecibosList: React.FC<RecibosListProps> = ({ selectedTecnico, selectedPeri
         await dispatch(deleteRecibo(id)).unwrap();
         toast.success('Recibo eliminado exitosamente');
       } catch (err) {
-        toast.error('Error al eliminar el recibo');
+        toast.error(getErrorMessage(err, 'Error al eliminar el recibo'));
       }
     }
   };

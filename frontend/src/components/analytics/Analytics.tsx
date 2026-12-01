@@ -1,3 +1,5 @@
+import { getErrorMessage } from '../../utils/errorMessage';
+import { showError } from '../../utils/toastUtils';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { fetchTasks } from '../../store/slices/tasksSlice';
@@ -147,6 +149,8 @@ const Analytics: React.FC = () => {
         }
       } catch (error) {
         console.error('Error al cargar los datos:', error);
+      showError(getErrorMessage(error, 'Error al cargar los datos del análisis'));
+      showError(getErrorMessage(error, 'Error al cargar los datos del análisis'));
       } finally {
         setIsLoading(false);
       }

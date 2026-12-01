@@ -1,3 +1,4 @@
+import { getErrorMessage } from '../../utils/errorMessage';
 import React, { useState } from 'react';
 import { useAppSelector } from '../../store';
 import { Download, FileText, CheckCircle, AlertCircle, Info, Upload, X, Loader2 } from 'lucide-react';
@@ -70,7 +71,7 @@ const DataImportExport: React.FC = () => {
         toast.success('El archivo es válido. Puedes proceder con la importación.');
       }
     } catch (error: any) {
-      toast.error(error.response?.data?.message || 'Error al validar el archivo');
+      toast.error(getErrorMessage(error, 'Error al validar el archivo'));
       console.error('Validation error:', error);
     } finally {
       setIsLoading(false);
@@ -122,7 +123,7 @@ const DataImportExport: React.FC = () => {
         respuesta: error.response?.data,
         estado: error.response?.status
       });
-      toast.error(error.response?.data?.message || 'Error al importar los datos');
+      toast.error(getErrorMessage(error, 'Error al importar los datos'));
       setImportStats(null);
     } finally {
       setIsLoading(false);
@@ -164,7 +165,7 @@ const DataImportExport: React.FC = () => {
       
       toast.success('Datos exportados correctamente');
     } catch (error: any) {
-      toast.error(error.response?.data?.message || 'Error al exportar los datos');
+      toast.error(getErrorMessage(error, 'Error al exportar los datos'));
       console.error('Export error:', error);
     } finally {
       setIsLoading(false);

@@ -1,3 +1,5 @@
+import { getErrorMessage } from '../../utils/errorMessage';
+import { showError } from '../../utils/toastUtils';
 import React, { useState, useEffect } from 'react';
 import { useAppDispatch } from '../../store';
 import { createObservation, updateObservation } from '../../store/slices/observationsSlice';
@@ -76,6 +78,8 @@ const ObservationForm: React.FC<ObservationFormProps> = ({
       onClose();
     } catch (error) {
       console.error('Error al guardar la observación:', error);
+      showError(getErrorMessage(error, 'Error al guardar la observación'));
+      showError(getErrorMessage(error, 'Error al guardar la observación'));
     } finally {
       setIsSubmitting(false);
     }

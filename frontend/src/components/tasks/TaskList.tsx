@@ -127,7 +127,7 @@ const TaskList: React.FC = () => {
       dispatch(fetchTasks(filters)); // Refresh the task list
     } catch (error) {
       console.error('Error updating task statuses:', error);
-      showError('Error al actualizar el estado de las tareas');
+      showError(getErrorMessage(error, 'Error al actualizar el estado de las tareas'));
     } finally {
       setIsUpdatingStatus(false);
     }
@@ -381,7 +381,7 @@ const TaskList: React.FC = () => {
                   dispatch(fetchTasks(filters));
                 } catch (error) {
                   console.error('Error deleting task:', error);
-                  showError('Error al eliminar la tarea');
+                  showError(getErrorMessage(error, 'Error al eliminar la tarea'));
                 }
               }}
               className="px-4 py-2 text-sm font-medium text-white bg-red-600 hover:bg-red-700 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 transition-colors duration-150"
@@ -586,7 +586,7 @@ const TaskList: React.FC = () => {
                 showSuccess(`${count} tareas eliminadas correctamente`);
               } catch (error) {
                 console.error('Error deleting tasks:', error);
-                showError('Error al eliminar las tareas');
+                showError(getErrorMessage(error, 'Error al eliminar las tareas'));
               }
               closeToast?.();
             }}

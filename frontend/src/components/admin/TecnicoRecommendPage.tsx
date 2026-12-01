@@ -1,3 +1,4 @@
+import { getErrorMessage } from '../../utils/errorMessage';
 import React, { useEffect, useState } from 'react';
 import {
   Lightbulb,
@@ -266,7 +267,7 @@ const TecnicoRecommendPage: React.FC = () => {
     } catch (err: any) {
       setTareaCargadaId(null);
       setTareaCargadaLabel(null);
-      showError(err.response?.data?.message || 'No se encontró la tarea');
+      showError(getErrorMessage(err, 'No se encontró la tarea'));
     } finally {
       setLoadingTarea(false);
     }
@@ -299,7 +300,7 @@ const TecnicoRecommendPage: React.FC = () => {
       showSuccess('Recomendaciones actualizadas');
     } catch (err: any) {
       setResult(null);
-      showError(err.response?.data?.message || 'No se pudo calcular la recomendación');
+      showError(getErrorMessage(err, 'No se pudo calcular la recomendación'));
     } finally {
       setLoading(false);
     }

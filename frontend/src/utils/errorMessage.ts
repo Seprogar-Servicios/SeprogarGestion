@@ -15,6 +15,29 @@ export function getErrorMessage(error: unknown, fallback = 'Ocurrió un error'):
   if (typeof error === 'object') {
     const anyErr = error as Record<string, any>;
 
+    // Axios con respuesta HTTP: priorizar el mensaje del servidor.
+    // (Antes, error.message = "Request failed with status code 400" tapaba el motivo real.)
+    if (anyErr.response) {
+      const status = anyErr.response.status;
+      const data = anyErr.response.data;
+      const statusTxt = status ? ` [HTTP ${status}]` : '';
+      if (typeof data === 'string' && data.trim() && data.trim().length <= 300) {
+        return `${fallback}: ${data.trim()}${statusTxt}`;
+      }
+      if (data && typeof data.message === 'string' && data.message.trim()) {
+        const base = data.message.trim();
+        const detail =
+          typeof data.error === 'string' && data.error.trim() && data.error !== base
+            ? ` (${data.error.trim()})`
+            : '';
+        return `${base}${detail}${statusTxt}`;
+      }
+      if (Array.isArray(data?.errors) && data.errors.length) {
+        return `${data.errors.map((e: any) => e?.message || e).filter(Boolean).join(' · ')}${statusTxt}`;
+      }
+      return `${fallback}${statusTxt}`;
+    }
+
     // RTK unwrap(rejectWithValue({ message }))
     if (typeof anyErr.message === 'string' && anyErr.message.trim()) {
       // Evitar el genérico "Rejected" de RTK si hay payload mejor

@@ -1,3 +1,4 @@
+import { getErrorMessage } from '../../utils/errorMessage';
 import React, { useEffect, useState } from 'react';
 import api from '../../config/api';
 import { showSuccess, showError } from '../../utils/toastUtils';
@@ -82,6 +83,8 @@ const TaskMaterials: React.FC<TaskMaterialsProps> = ({ taskId, userRole, userId,
       setCategoriasList(response.data.data);
     } catch (error) {
       console.error('Error fetching categorias:', error);
+      showError(getErrorMessage(error, 'Error al cargar las categorías'));
+      showError(getErrorMessage(error, 'Error al cargar las categorías'));
     }
   };
 
@@ -92,7 +95,7 @@ const TaskMaterials: React.FC<TaskMaterialsProps> = ({ taskId, userRole, userId,
       setMateriales(response.data.data);
     } catch (error) {
       console.error('Error fetching materiales:', error);
-      showError('Error al cargar materiales');
+      showError(getErrorMessage(error, 'Error al cargar materiales'));
     } finally {
       setLoading(false);
     }
@@ -104,6 +107,8 @@ const TaskMaterials: React.FC<TaskMaterialsProps> = ({ taskId, userRole, userId,
       setMaterialesList(response.data.data);
     } catch (error) {
       console.error('Error fetching materiales list:', error);
+      showError(getErrorMessage(error, 'Error al cargar los materiales'));
+      showError(getErrorMessage(error, 'Error al cargar los materiales'));
     }
   };
 
@@ -139,7 +144,7 @@ const TaskMaterials: React.FC<TaskMaterialsProps> = ({ taskId, userRole, userId,
       fetchMateriales();
     } catch (error) {
       console.error('Error adding material:', error);
-      showError('Error al agregar material');
+      showError(getErrorMessage(error, 'Error al agregar material'));
     }
   };
 
@@ -202,7 +207,7 @@ const TaskMaterials: React.FC<TaskMaterialsProps> = ({ taskId, userRole, userId,
       fetchMateriales();
     } catch (error) {
       console.error('Error adding multiple materials:', error);
-      showError('Error al agregar múltiples materiales');
+      showError(getErrorMessage(error, 'Error al agregar múltiples materiales'));
     }
   };
 
@@ -261,7 +266,7 @@ const TaskMaterials: React.FC<TaskMaterialsProps> = ({ taskId, userRole, userId,
       fetchMateriales();
     } catch (error) {
       console.error('Error adding material técnico:', error);
-      showError('Error al agregar material');
+      showError(getErrorMessage(error, 'Error al agregar material'));
     }
   };
 
@@ -297,7 +302,7 @@ const TaskMaterials: React.FC<TaskMaterialsProps> = ({ taskId, userRole, userId,
       fetchMateriales();
     } catch (error) {
       console.error('Error adding material técnico desde lista:', error);
-      showError('Error al agregar material');
+      showError(getErrorMessage(error, 'Error al agregar material'));
     }
   };
 
@@ -310,7 +315,7 @@ const TaskMaterials: React.FC<TaskMaterialsProps> = ({ taskId, userRole, userId,
       fetchMateriales();
     } catch (error) {
       console.error('Error validando comprobante:', error);
-      showError('Error al validar comprobante');
+      showError(getErrorMessage(error, 'Error al validar comprobante'));
     }
   };
 
@@ -334,7 +339,7 @@ const TaskMaterials: React.FC<TaskMaterialsProps> = ({ taskId, userRole, userId,
       link.remove();
     } catch (error) {
       console.error('Error descargando comprobante:', error);
-      showError('Error al descargar comprobante');
+      showError(getErrorMessage(error, 'Error al descargar comprobante'));
     }
   };
 
@@ -366,7 +371,7 @@ const TaskMaterials: React.FC<TaskMaterialsProps> = ({ taskId, userRole, userId,
       }
     } catch (error) {
       console.error('Error al ver comprobante:', error);
-      showError('Error al ver comprobante');
+      showError(getErrorMessage(error, 'Error al ver comprobante'));
     }
   };
 
@@ -386,7 +391,7 @@ const TaskMaterials: React.FC<TaskMaterialsProps> = ({ taskId, userRole, userId,
       fetchMateriales();
     } catch (error) {
       console.error('Error eliminando material:', error);
-      showError('Error al eliminar material');
+      showError(getErrorMessage(error, 'Error al eliminar material'));
     }
   };
 

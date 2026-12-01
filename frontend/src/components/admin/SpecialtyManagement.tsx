@@ -1,3 +1,4 @@
+import { getErrorMessage } from '../../utils/errorMessage';
 import React, { useEffect, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { fetchEspecialidades, createEspecialidad, updateEspecialidad, deleteEspecialidad } from '../../store/slices/especialidadesSlice';
@@ -46,7 +47,7 @@ const SpecialtyManagement: React.FC = () => {
       showSuccess('Especialidad creada correctamente');
     } catch (error) {
       console.error('Error creating especialidad:', error);
-      showError('Error al crear la especialidad');
+      showError(getErrorMessage(error, 'Error al crear la especialidad'));
     }
   };
 
@@ -66,7 +67,7 @@ const SpecialtyManagement: React.FC = () => {
       showSuccess('Especialidad actualizada correctamente');
     } catch (error) {
       console.error('Error updating especialidad:', error);
-      showError('Error al actualizar la especialidad');
+      showError(getErrorMessage(error, 'Error al actualizar la especialidad'));
     }
   };
 
@@ -108,7 +109,7 @@ const SpecialtyManagement: React.FC = () => {
                   showSuccess('Especialidad eliminada correctamente');
                 } catch (error) {
                   console.error('Error deleting especialidad:', error);
-                  showError('Error al eliminar la especialidad');
+                  showError(getErrorMessage(error, 'Error al eliminar la especialidad'));
                 }
               }}
               className="px-4 py-2 text-sm font-medium text-white bg-red-600 hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 transition-colors duration-150"
