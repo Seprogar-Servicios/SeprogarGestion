@@ -140,7 +140,6 @@ exports.createTarea = async (req, res) => {
 
     // Ubicación: SOLO coords del autocomplete (opcional).
     // No geocodificar texto libre al crear: puede ser impreciso y romper mapa/recomendaciones.
-    const { buildUbicacionDireccion } = require('../utils/geoCoords');
     const incomingMap = datosAjustados.ubicacionMapa;
     const incomingDir = datosAjustados.ubicacionDireccion;
     if (
@@ -148,11 +147,11 @@ exports.createTarea = async (req, res) => {
       typeof incomingDir.lat === 'number' &&
       typeof incomingDir.lng === 'number'
     ) {
-      datosAjustados.ubicacionDireccion = buildUbicacionDireccion({
+      datosAjustados.ubicacionDireccion = {
         lat: incomingDir.lat,
         lng: incomingDir.lng,
-        placeId: incomingDir.placeId,
-      });
+        actualizadoAt: new Date(),
+      };
     }
     if (
       incomingMap &&
@@ -166,11 +165,11 @@ exports.createTarea = async (req, res) => {
         actualizadoAt: new Date(),
       };
       if ((incomingMap.fuente || 'direccion') === 'direccion' && !datosAjustados.ubicacionDireccion) {
-        datosAjustados.ubicacionDireccion = buildUbicacionDireccion({
+        datosAjustados.ubicacionDireccion = {
           lat: incomingMap.lat,
           lng: incomingMap.lng,
-          placeId: incomingMap.placeId || incomingDir?.placeId,
-        });
+          actualizadoAt: new Date(),
+        };
       }
     }
     
@@ -571,17 +570,16 @@ exports.updateTarea = async (req, res) => {
     }
 
     // Coords fijas de dirección (autocomplete opcional) — independientes del pin en vivo
-    const { buildUbicacionDireccion: buildDirCoords } = require('../utils/geoCoords');
     if (
       datosActualizados.ubicacionDireccion &&
       typeof datosActualizados.ubicacionDireccion.lat === 'number' &&
       typeof datosActualizados.ubicacionDireccion.lng === 'number'
     ) {
-      datosActualizados.ubicacionDireccion = buildDirCoords({
+      datosActualizados.ubicacionDireccion = {
         lat: datosActualizados.ubicacionDireccion.lat,
         lng: datosActualizados.ubicacionDireccion.lng,
-        placeId: datosActualizados.ubicacionDireccion.placeId,
-      });
+        actualizadoAt: new Date(),
+      };
     } else if (
       Object.prototype.hasOwnProperty.call(datosActualizados, 'ubicacionDireccion') &&
       datosActualizados.ubicacionDireccion == null
@@ -603,13 +601,11 @@ exports.updateTarea = async (req, res) => {
         actualizadoAt: new Date(),
       };
       if (fuente === 'direccion') {
-        datosActualizados.ubicacionDireccion = buildDirCoords({
+        datosActualizados.ubicacionDireccion = {
           lat: datosActualizados.ubicacionMapa.lat,
           lng: datosActualizados.ubicacionMapa.lng,
-          placeId:
-            datosActualizados.ubicacionMapa.placeId ||
-            datosActualizados.ubicacionDireccion?.placeId,
-        });
+          actualizadoAt: new Date(),
+        };
       }
     } else if (
       Object.prototype.hasOwnProperty.call(datosActualizados, 'direccion') &&
@@ -937,15 +933,18 @@ exports.recomendarTecnicos = async (req, res) => {
       )
       .lean();
 
-    // Usar solo coords ya guardadas y vigentes. Nunca geocodificar.
-    const { areCoordsValid: coordsOk } = require('../utils/geoCoords');
+    // Usar solo coords ya guardadas. Nunca geocodificar.
     for (const t of tareasDia) {
       const hasMap =
         t.ubicacionMapa &&
         typeof t.ubicacionMapa.lat === 'number' &&
         typeof t.ubicacionMapa.lng === 'number';
       if (hasMap) continue;
-      if (coordsOk(t.ubicacionDireccion)) {
+      if (
+        t.ubicacionDireccion &&
+        typeof t.ubicacionDireccion.lat === 'number' &&
+        typeof t.ubicacionDireccion.lng === 'number'
+      ) {
         t.ubicacionMapa = {
           lat: t.ubicacionDireccion.lat,
           lng: t.ubicacionDireccion.lng,
@@ -1045,8 +1044,7 @@ exports.getMapaDia = async (req, res) => {
       .populate('tecnicos', 'nombre telefono direccion color localidad')
       .lean();
 
-    // Solo coords ya confirmadas y no vencidas (~7d). Nunca geocodificar texto libre.
-    const { areCoordsValid } = require('../utils/geoCoords');
+    // Solo coords ya confirmadas. Nunca geocodificar texto libre.
     let geocoded = 0;
     let sinCoords = 0;
 
@@ -1058,7 +1056,11 @@ exports.getMapaDia = async (req, res) => {
 
       if (hasCoords) continue;
 
-      if (areCoordsValid(tarea.ubicacionDireccion)) {
+      if (
+        tarea.ubicacionDireccion &&
+        typeof tarea.ubicacionDireccion.lat === 'number' &&
+        typeof tarea.ubicacionDireccion.lng === 'number'
+      ) {
         tarea.ubicacionMapa = {
           lat: tarea.ubicacionDireccion.lat,
           lng: tarea.ubicacionDireccion.lng,
