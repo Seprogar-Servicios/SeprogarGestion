@@ -1,3 +1,4 @@
+import { API_BASE_URL } from '../../config/api';
 import { getResponseErrorMessage } from '../../utils/errorMessage';
 import React, { useEffect, useState } from 'react';
 import { useAppSelector } from '../../store';
@@ -86,7 +87,7 @@ const AdminConsorcioCalendar: React.FC = () => {
         endDate: lastDay.toISOString().split('T')[0]
       });
 
-      const response = await fetch(`/api/tareas-consorcio?${params}`, {
+      const response = await fetch(API_BASE_URL + `/tareas-consorcio?${params}`, {
         headers: {
           'Authorization': `Bearer ${token}`
         }
@@ -166,7 +167,7 @@ const AdminConsorcioCalendar: React.FC = () => {
     
     try {
       const token = localStorage.getItem('accessToken');
-      const response = await fetch('/api/tareas-consorcio', {
+      const response = await fetch(API_BASE_URL + '/tareas-consorcio', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

@@ -10,7 +10,7 @@ const options = {
     },
     servers: [
       { url: 'http://localhost:4000/api', description: 'Local dev' },
-      { url: 'https://futurgas-backend.onrender.com/api', description: 'Producción' }
+      { url: 'https://seprogar-backend.onrender.com/api', description: 'Producción' }
     ],
     components: {
       securitySchemes: {

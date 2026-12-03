@@ -1,6 +1,9 @@
 import axios from 'axios';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000/api';
+/** Base de la API (incluye /api). Usar también en fetch() de consorcio. */
+export const API_BASE_URL = (
+  import.meta.env.VITE_API_URL || 'http://localhost:4000/api'
+).replace(/\/$/, '');
 
 // Create axios instance
 const api = axios.create({

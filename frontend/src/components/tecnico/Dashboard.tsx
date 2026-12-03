@@ -1,3 +1,4 @@
+import { API_BASE_URL } from '../../config/api';
 import { getResponseErrorMessage, getErrorMessage } from '../../utils/errorMessage';
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -48,7 +49,7 @@ const TecnicoDashboard: React.FC = () => {
     try {
       const token = localStorage.getItem('accessToken');
 
-      const response = await fetch('/api/tareas-consorcio/mis-tareas', {
+      const response = await fetch(API_BASE_URL + '/tareas-consorcio/mis-tareas', {
         headers: {
           Authorization: `Bearer ${token}`,
           'Content-Type': 'application/json',
@@ -74,7 +75,7 @@ const TecnicoDashboard: React.FC = () => {
       setLoading(true);
       const token = localStorage.getItem('accessToken');
 
-      const response = await fetch(`/api/tareas?usuario=${user?._id}`, {
+      const response = await fetch(API_BASE_URL + `/tareas?usuario=${user?._id}`, {
         headers: {
           Authorization: `Bearer ${token}`,
           'Content-Type': 'application/json',

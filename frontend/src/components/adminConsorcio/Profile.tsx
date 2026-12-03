@@ -1,3 +1,4 @@
+import { API_BASE_URL } from '../../config/api';
 import { getResponseErrorMessage } from '../../utils/errorMessage';
 import React, { useState } from 'react';
 import { useAppSelector } from '../../store';
@@ -60,7 +61,7 @@ const AdminConsorcioProfile: React.FC = () => {
     
     try {
       const token = localStorage.getItem('accessToken');
-      const response = await fetch(`/api/usuarios/profile`, {
+      const response = await fetch(API_BASE_URL + `/usuarios/profile`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',

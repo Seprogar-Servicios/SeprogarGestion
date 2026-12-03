@@ -1,3 +1,4 @@
+import { API_BASE_URL } from '../../config/api';
 import { getResponseErrorMessage, getErrorMessage } from '../../utils/errorMessage';
 import React, { useEffect, useState, useRef, useCallback, memo } from 'react';
 import { useAppSelector, useAppDispatch } from '../../store';
@@ -199,7 +200,7 @@ const TareaConsorcioManagement: React.FC = () => {
     debounce(async (taskId: string, photoFilename: string) => {
       try {
         const token = localStorage.getItem('accessToken');
-        const response = await fetch(`/api/tareas-consorcio/${taskId}/fotos/${photoFilename}`, {
+        const response = await fetch(API_BASE_URL + `/tareas-consorcio/${taskId}/fotos/${photoFilename}`, {
           method: 'DELETE',
           headers: {
             'Authorization': `Bearer ${token}`
@@ -277,7 +278,7 @@ const TareaConsorcioManagement: React.FC = () => {
         formData.append('fotos', photo);
       });
 
-      const response = await fetch(`/api/tareas-consorcio/${taskId}/fotos`, {
+      const response = await fetch(API_BASE_URL + `/tareas-consorcio/${taskId}/fotos`, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${localStorage.getItem('accessToken')}`
@@ -308,7 +309,7 @@ const TareaConsorcioManagement: React.FC = () => {
     
     try {
       const token = localStorage.getItem('accessToken');
-      const response = await fetch('/api/tareas-consorcio', {
+      const response = await fetch(API_BASE_URL + '/tareas-consorcio', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -400,7 +401,7 @@ const TareaConsorcioManagement: React.FC = () => {
 
     try {
       const token = localStorage.getItem('accessToken');
-      const response = await fetch(`/api/tareas-consorcio/${editingTask._id}`, {
+      const response = await fetch(API_BASE_URL + `/tareas-consorcio/${editingTask._id}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -442,7 +443,7 @@ const TareaConsorcioManagement: React.FC = () => {
 
     try {
       const token = localStorage.getItem('accessToken');
-      const response = await fetch(`/api/tareas-consorcio/${taskToDelete._id}`, {
+      const response = await fetch(API_BASE_URL + `/tareas-consorcio/${taskToDelete._id}`, {
         method: 'DELETE',
         headers: {
           'Authorization': `Bearer ${token}`
@@ -468,7 +469,7 @@ const TareaConsorcioManagement: React.FC = () => {
 
     try {
       const token = localStorage.getItem('accessToken');
-      const response = await fetch(`/api/tareas-consorcio/${taskToAssign._id}`, {
+      const response = await fetch(API_BASE_URL + `/tareas-consorcio/${taskToAssign._id}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -529,7 +530,7 @@ const TareaConsorcioManagement: React.FC = () => {
       updateData.tecnicos = formData.tecnicos;
       
       const token = localStorage.getItem('accessToken');
-      const response = await fetch(`/api/tareas-consorcio/${editingTask._id}`, {
+      const response = await fetch(API_BASE_URL + `/tareas-consorcio/${editingTask._id}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -590,7 +591,7 @@ const TareaConsorcioManagement: React.FC = () => {
         ...(searchTerm && { search: searchTerm })
       });
 
-      const response = await fetch(`/api/tareas-consorcio?${params}`, {
+      const response = await fetch(API_BASE_URL + `/tareas-consorcio?${params}`, {
         headers: {
           'Authorization': `Bearer ${localStorage.getItem('accessToken')}`
         }

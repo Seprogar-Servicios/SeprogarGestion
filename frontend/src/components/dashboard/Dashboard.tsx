@@ -1,3 +1,4 @@
+import { API_BASE_URL } from '../../config/api';
 import React, { useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '../../store';
@@ -82,7 +83,7 @@ const Dashboard: React.FC = () => {
     try {
       const token = localStorage.getItem('accessToken');
       
-      const response = await fetch('/api/tareas-consorcio', {
+      const response = await fetch(API_BASE_URL + '/tareas-consorcio', {
         headers: {
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json'

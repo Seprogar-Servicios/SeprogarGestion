@@ -1,3 +1,4 @@
+import { API_BASE_URL } from '../../config/api';
 import { getResponseErrorMessage, getErrorMessage } from '../../utils/errorMessage';
 import React, { useEffect, useState } from 'react';
 import { 
@@ -43,7 +44,7 @@ const TecnicoTareasConsorcio: React.FC = () => {
         ...(estadoFilter && { estado: estadoFilter })
       });
 
-      const response = await fetch(`/api/tareas-consorcio/mis-tareas?${params}`, {
+      const response = await fetch(API_BASE_URL + `/tareas-consorcio/mis-tareas?${params}`, {
         headers: {
           'Authorization': `Bearer ${token}`
         }
@@ -82,7 +83,7 @@ const TecnicoTareasConsorcio: React.FC = () => {
     
     try {
       const token = localStorage.getItem('accessToken');
-      const response = await fetch(`/api/tareas-consorcio/${confirmAction.taskId}`, {
+      const response = await fetch(API_BASE_URL + `/tareas-consorcio/${confirmAction.taskId}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',

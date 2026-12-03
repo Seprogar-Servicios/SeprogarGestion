@@ -1,3 +1,4 @@
+import { API_BASE_URL } from '../../config/api';
 import { getErrorMessage } from '../../utils/errorMessage';
 import { showError } from '../../utils/toastUtils';
 import React, { useEffect, useState } from 'react';
@@ -45,7 +46,7 @@ const AdminConsorcioDashboard: React.FC = () => {
       setLoading(true);
       const token = localStorage.getItem('accessToken');
 
-      const response = await fetch('/api/tareas-consorcio', {
+      const response = await fetch(API_BASE_URL + '/tareas-consorcio', {
         headers: {
           Authorization: `Bearer ${token}`,
           'Content-Type': 'application/json',

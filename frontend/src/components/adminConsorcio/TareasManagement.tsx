@@ -1,3 +1,4 @@
+import { API_BASE_URL } from '../../config/api';
 import { getResponseErrorMessage } from '../../utils/errorMessage';
 import React, { useEffect, useState } from 'react';
 import { useAppSelector } from '../../store';
@@ -116,7 +117,7 @@ const AdminConsorcioTareasManagement: React.FC = () => {
         ...(searchTerm && { search: searchTerm })
       });
 
-      const response = await fetch(`/api/tareas-consorcio?${params}`, {
+      const response = await fetch(API_BASE_URL + `/tareas-consorcio?${params}`, {
         headers: {
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json'
@@ -158,7 +159,7 @@ const AdminConsorcioTareasManagement: React.FC = () => {
     
     try {
       const token = localStorage.getItem('accessToken');
-      const response = await fetch('/api/tareas-consorcio', {
+      const response = await fetch(API_BASE_URL + '/tareas-consorcio', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -194,7 +195,7 @@ const AdminConsorcioTareasManagement: React.FC = () => {
   const handleConfirmTask = async (taskId: string) => {
     try {
       const token = localStorage.getItem('accessToken');
-      const response = await fetch(`/api/tareas-consorcio/${taskId}`, {
+      const response = await fetch(API_BASE_URL + `/tareas-consorcio/${taskId}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -229,7 +230,7 @@ const AdminConsorcioTareasManagement: React.FC = () => {
   const handleRejectTask = async (taskId: string) => {
     try {
       const token = localStorage.getItem('accessToken');
-      const response = await fetch(`/api/tareas-consorcio/${taskId}`, {
+      const response = await fetch(API_BASE_URL + `/tareas-consorcio/${taskId}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -290,7 +291,7 @@ const AdminConsorcioTareasManagement: React.FC = () => {
       const formData = new FormData();
       formData.append('comprobante', comprobanteFile);
       
-      const response = await fetch(`/api/tareas-consorcio/${taskForComprobante._id}/comprobante`, {
+      const response = await fetch(API_BASE_URL + `/tareas-consorcio/${taskForComprobante._id}/comprobante`, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${token}`
