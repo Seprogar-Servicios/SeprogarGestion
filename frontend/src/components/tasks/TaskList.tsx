@@ -158,11 +158,7 @@ const TaskList: React.FC = () => {
     tecnicos: [] as string[],
     estado: 'pendiente' as 'pendiente' | 'en progreso' | 'completada' | 'cancelada'
   });
-  const [ubicacionCoords, setUbicacionCoords] = useState<{
-    lat: number;
-    lng: number;
-    placeId?: string;
-  } | null>(null);
+  const [ubicacionCoords, setUbicacionCoords] = useState<{ lat: number; lng: number } | null>(null);
   
   // Función para actualizar la franja horaria cuando cambian las horas
   const actualizarFranjaHoraria = (inicio: string, fin: string) => {
@@ -287,7 +283,6 @@ const TaskList: React.FC = () => {
               ubicacionDireccion: {
                 lat: ubicacionCoords.lat,
                 lng: ubicacionCoords.lng,
-                ...(ubicacionCoords.placeId ? { placeId: ubicacionCoords.placeId } : {}),
               },
             }
           : {}),
@@ -326,7 +321,6 @@ const TaskList: React.FC = () => {
               ubicacionDireccion: {
                 lat: ubicacionCoords.lat,
                 lng: ubicacionCoords.lng,
-                ...(ubicacionCoords.placeId ? { placeId: ubicacionCoords.placeId } : {}),
               },
             }
           : { ubicacionDireccion: null }),
@@ -1794,11 +1788,7 @@ const TaskList: React.FC = () => {
                     }}
                     onSelect={(s) => {
                       setFormData((prev) => ({ ...prev, direccion: s.label }));
-                      setUbicacionCoords({
-                        lat: s.lat,
-                        lng: s.lng,
-                        ...(s.placeId ? { placeId: s.placeId } : {}),
-                      });
+                      setUbicacionCoords({ lat: s.lat, lng: s.lng });
                     }}
                     inputClassName="!py-3 !bg-gray-50 dark:!bg-gray-700 !border-0"
                   />
