@@ -1,6 +1,6 @@
 import { getErrorMessage } from '../../utils/errorMessage';
 import { showError } from '../../utils/toastUtils';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { fetchTasks } from '../../store/slices/tasksSlice';
 import { fetchUsers } from '../../store/slices/usersSlice';
@@ -54,7 +54,7 @@ import {
 } from '../../utils/analyticsHelpers';
 import { DATE_PRESETS, formatDelta, previousPeriod } from '../../utils/analyticsPeriod';
 import { exportKpisCsv, exportTasksCsv } from '../../utils/analyticsExport';
-import type { Reclamo, Task } from '../../types';
+import type { PagoManual, Reclamo, Recibo, TareaLiquidacion, Task, User } from '../../types';
 import api from '../../config/api';
 
 type TabId = 'operativo' | 'financiero' | 'cierre' | 'consorcio';
@@ -84,14 +84,17 @@ const ChartCard: React.FC<{
 const Analytics: React.FC = () => {
   const dispatch = useAppDispatch();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { tasks, loading: tasksLoading } = useAppSelector((state) => state.tasks);
-  const { users, loading: usersLoading } = useAppSelector((state) => state.users);
-  const { liquidaciones } = useAppSelector((state) => state.tareaLiquidacion);
-  const { pagos } = useAppSelector((state) => state.pagoManual);
-  const { recibos } = useAppSelector((state) => state.recibos);
   const { user } = useAppSelector((state) => state.auth);
 
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [users, setUsers] = useState<User[]>([]);
+  const [liquidaciones, setLiquidaciones] = useState<TareaLiquidacion[]>([]);
+  const [pagos, setPagos] = useState<PagoManual[]>([]);
+  const [recibos, setRecibos] = useState<Recibo[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [refreshToken, setRefreshToken] = useState(0);
+  const hasLoadedRef = useRef(false);
   const [showFilters, setShowFilters] = useState(false);
   const initialTab = TAB_FROM_QUERY[searchParams.get('tab') || ''] || 'operativo';
   const [tab, setTab] = useState<TabId>(initialTab);
@@ -125,38 +128,64 @@ const Analytics: React.FC = () => {
   const [userFilter, setUserFilter] = useState<string[]>([]);
 
   useEffect(() => {
+    let cancelled = false;
+
     const loadData = async () => {
-      setIsLoading(true);
+      if (!hasLoadedRef.current) setIsLoading(true);
+      else setIsRefreshing(true);
+
       try {
-        await dispatch(fetchTasks({})).unwrap();
+        const loadedTasks = await dispatch(fetchTasks({})).unwrap();
+        if (cancelled) return;
+        setTasks(Array.isArray(loadedTasks) ? loadedTasks : []);
+
         if (isAdminRole(user)) {
-          await Promise.all([
-            dispatch(fetchUsers()),
-            dispatch(fetchLiquidaciones()),
-            dispatch(fetchPagosManuales()),
-            dispatch(fetchRecibos()),
+          const [loadedUsers, loadedLiq, loadedPagos, loadedRecibos] = await Promise.all([
+            dispatch(fetchUsers({ force: true })).unwrap(),
+            dispatch(fetchLiquidaciones()).unwrap(),
+            dispatch(fetchPagosManuales()).unwrap(),
+            dispatch(fetchRecibos()).unwrap(),
           ]);
+          if (cancelled) return;
+          setUsers(Array.isArray(loadedUsers) ? loadedUsers : []);
+          setLiquidaciones(Array.isArray(loadedLiq) ? loadedLiq : []);
+          setPagos(Array.isArray(loadedPagos) ? loadedPagos : []);
+          setRecibos(Array.isArray(loadedRecibos) ? loadedRecibos : []);
+
           try {
             const res = await api.get<{ success: boolean; data: Reclamo[] }>('/reclamos');
+            if (cancelled) return;
             setReclamos(res.data.data || []);
             setReclamosError(null);
-          } catch (err: any) {
+          } catch (err: unknown) {
+            if (cancelled) return;
             setReclamos([]);
             setReclamosError(
-              err?.response?.data?.message || 'No se pudieron cargar los reclamos'
+              getErrorMessage(err, 'No se pudieron cargar los reclamos')
             );
           }
         }
+        if (!cancelled) hasLoadedRef.current = true;
       } catch (error) {
-        console.error('Error al cargar los datos:', error);
-      showError(getErrorMessage(error, 'Error al cargar los datos del análisis'));
-      showError(getErrorMessage(error, 'Error al cargar los datos del análisis'));
+        if (!cancelled) {
+          console.error('Error al cargar los datos:', error);
+          showError(getErrorMessage(error, 'Error al cargar los datos del análisis'));
+        }
       } finally {
-        setIsLoading(false);
+        if (!cancelled) {
+          setIsLoading(false);
+          setIsRefreshing(false);
+        }
       }
     };
+
     loadData();
-  }, [dispatch, user?.rol]);
+    return () => {
+      cancelled = true;
+    };
+    // user se lee para isAdminRole; solo re-cargar si cambia el rol o Actualizar
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dispatch, user?.rol, refreshToken]);
 
   const tecnicos = useMemo(
     () => (Array.isArray(users) ? users.filter((u) => u.rol === 'usuario') : []),
@@ -299,7 +328,7 @@ const Analytics: React.FC = () => {
     setDetail({ title, subtitle, tasks: list });
   };
 
-  if (isLoading || tasksLoading || usersLoading) {
+  if (isLoading) {
     return (
       <div className="flex justify-center items-center h-64">
         <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500" />
@@ -366,6 +395,16 @@ const Analytics: React.FC = () => {
           icon={<BarChart3 className="h-5 w-5" />}
           actions={
             <div className="flex items-center gap-2 flex-wrap justify-end">
+              <button
+                type="button"
+                onClick={() => setRefreshToken((n) => n + 1)}
+                disabled={isRefreshing}
+                className="inline-flex items-center px-3 py-2.5 text-sm font-medium rounded-lg border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 bg-white dark:bg-gray-700 hover:bg-slate-50 disabled:opacity-60"
+                title="Recargar datos del análisis"
+              >
+                <RefreshCw className={`h-4 w-4 mr-2 ${isRefreshing ? 'animate-spin' : ''}`} />
+                Actualizar
+              </button>
               {tab !== 'consorcio' && (
                 <button
                   type="button"
@@ -741,7 +780,9 @@ const Analytics: React.FC = () => {
           </>
         )}
 
-        {tab === 'consorcio' && <ConsorcioAnalytics embedded />}
+        {tab === 'consorcio' && (
+          <ConsorcioAnalytics embedded refreshToken={refreshToken} />
+        )}
 
         {tab === 'cierre' && (
           <>

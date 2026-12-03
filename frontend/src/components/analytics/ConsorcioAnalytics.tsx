@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { fetchUsers } from '../../store/slices/usersSlice';
 import {
@@ -22,7 +22,7 @@ import {
   Download,
 } from 'lucide-react';
 import { format, subMonths, startOfMonth, endOfMonth } from 'date-fns';
-import type { TareaConsorcio } from '../../types';
+import type { TareaConsorcio, User } from '../../types';
 import AdminPageHeader from '../common/AdminPageHeader';
 import { isAdminRole } from '../../utils/roles';
 import api from '../../config/api';
@@ -31,6 +31,8 @@ import { DATE_PRESETS } from '../../utils/analyticsPeriod';
 import { exportConsorcioCsv, exportKpisCsv } from '../../utils/analyticsExport';
 import SimpleCategoryChart from './SimpleCategoryChart';
 import ConsorcioDrilldownPanel, { type ConsorcioDrilldown } from './ConsorcioDrilldownPanel';
+import { getErrorMessage } from '../../utils/errorMessage';
+import { showError } from '../../utils/toastUtils';
 
 const ESTADO_KEYS = [
   'presupuesto',
@@ -77,6 +79,8 @@ interface Props {
   description?: string;
   /** Sin header propio (cuando se embebe en hub de Análisis) */
   embedded?: boolean;
+  /** Incrementar desde el padre para forzar recarga (hub Análisis) */
+  refreshToken?: number;
 }
 
 const ConsorcioAnalytics: React.FC<Props> = ({
@@ -84,11 +88,15 @@ const ConsorcioAnalytics: React.FC<Props> = ({
   title = 'Análisis de Consorcio',
   description = 'Embudo operativo, cobranza e ingresos por administrador',
   embedded = false,
+  refreshToken = 0,
 }) => {
   const dispatch = useAppDispatch();
-  const { users } = useAppSelector((state) => state.users);
   const { user } = useAppSelector((state) => state.auth);
+  const [users, setUsers] = useState<User[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [localRefreshToken, setLocalRefreshToken] = useState(0);
+  const hasLoadedRef = useRef(false);
   const [showFilters, setShowFilters] = useState(false);
   const [detail, setDetail] = useState<ConsorcioDrilldown | null>(null);
 
@@ -101,14 +109,20 @@ const ConsorcioAnalytics: React.FC<Props> = ({
   const [statusFilter, setStatusFilter] = useState<string[]>([...ESTADO_KEYS]);
   const [adminConsorcioFilter, setAdminConsorcioFilter] = useState<string[]>([]);
 
+  const effectiveRefresh = embedded ? refreshToken : localRefreshToken;
+
   useEffect(() => {
     let cancelled = false;
 
     const loadData = async () => {
-      setIsLoading(true);
+      if (!hasLoadedRef.current) setIsLoading(true);
+      else setIsRefreshing(true);
+
       try {
         if (isAdminRole(user) && !hideAdminFilter) {
-          await dispatch(fetchUsers());
+          const loadedUsers = await dispatch(fetchUsers({ force: true })).unwrap();
+          if (cancelled) return;
+          setUsers(Array.isArray(loadedUsers) ? loadedUsers : []);
         }
 
         const pageSize = 2000;
@@ -140,16 +154,22 @@ const ConsorcioAnalytics: React.FC<Props> = ({
           page += 1;
         }
 
+        if (cancelled) return;
         setTruncated(totalItems > 0 ? all.length < totalItems : all.length >= pageSize * maxPages);
         setTareas(all);
+        hasLoadedRef.current = true;
       } catch (error) {
         if (!cancelled) {
           console.error('Error al cargar los datos:', error);
           setTareas([]);
           setTruncated(false);
+          showError(getErrorMessage(error, 'Error al cargar el análisis de consorcio'));
         }
       } finally {
-        if (!cancelled) setIsLoading(false);
+        if (!cancelled) {
+          setIsLoading(false);
+          setIsRefreshing(false);
+        }
       }
     };
 
@@ -157,7 +177,8 @@ const ConsorcioAnalytics: React.FC<Props> = ({
     return () => {
       cancelled = true;
     };
-  }, [dispatch, user?.rol, hideAdminFilter]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- snapshot; reload solo con Actualizar / rol
+  }, [dispatch, user?.rol, hideAdminFilter, effectiveRefresh]);
 
   const filteredTasks = useMemo(() => {
     let filtered = [...tareas];
@@ -311,6 +332,18 @@ const ConsorcioAnalytics: React.FC<Props> = ({
 
   const filtersButton = (
     <div className="flex items-center gap-2 flex-wrap justify-end">
+      {!embedded && (
+        <button
+          type="button"
+          onClick={() => setLocalRefreshToken((n) => n + 1)}
+          disabled={isRefreshing || isLoading}
+          className="inline-flex items-center px-3 py-2.5 text-sm font-medium rounded-lg border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 bg-white dark:bg-gray-700 hover:bg-slate-50 disabled:opacity-60"
+          title="Recargar datos del análisis"
+        >
+          <RefreshCw className={`h-4 w-4 mr-2 ${isRefreshing ? 'animate-spin' : ''}`} />
+          Actualizar
+        </button>
+      )}
       <button
         type="button"
         onClick={exportCurrent}
