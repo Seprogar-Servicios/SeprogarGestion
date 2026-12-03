@@ -74,7 +74,7 @@ const Dashboard: React.FC = () => {
   }) || [];
   
   const [currentFilters, setCurrentFilters] = useState<TaskFilters>({
-    upcomingFilter: 'opsWindow',
+    upcomingFilter: 'day',
   });
 
   const fetchConsorcioResumen = async () => {

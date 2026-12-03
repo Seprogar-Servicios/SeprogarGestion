@@ -39,7 +39,7 @@ const TasksFilter: React.FC<TasksFilterProps> = ({ filters, onFiltersChange }) =
       delete newFilters.tecnico;
       delete newFilters.ventana;
       if (!fechaDesde && !fechaEjecucion) {
-        newFilters.upcomingFilter = filters.upcomingFilter || 'opsWindow';
+        newFilters.upcomingFilter = filters.upcomingFilter || 'day';
       }
     }
 
@@ -71,7 +71,7 @@ const TasksFilter: React.FC<TasksFilterProps> = ({ filters, onFiltersChange }) =
     setEstado('');
     setFechaDesde('');
     setFechaEjecucion('');
-    onFiltersChange({ upcomingFilter: 'opsWindow' });
+    onFiltersChange({ upcomingFilter: 'day' });
   };
 
   const { user } = useAppSelector((state) => state.auth);
@@ -103,7 +103,7 @@ const TasksFilter: React.FC<TasksFilterProps> = ({ filters, onFiltersChange }) =
                   } else {
                     delete newFilters.tecnico;
                     delete newFilters.ventana;
-                    newFilters.upcomingFilter = 'opsWindow';
+                    newFilters.upcomingFilter = 'day';
                   }
 
                   if (fechaDesde && !e.target.value) {

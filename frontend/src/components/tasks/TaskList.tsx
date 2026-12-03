@@ -158,7 +158,11 @@ const TaskList: React.FC = () => {
     tecnicos: [] as string[],
     estado: 'pendiente' as 'pendiente' | 'en progreso' | 'completada' | 'cancelada'
   });
-  const [ubicacionCoords, setUbicacionCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [ubicacionCoords, setUbicacionCoords] = useState<{
+    lat: number;
+    lng: number;
+    placeId?: string;
+  } | null>(null);
   
   // Función para actualizar la franja horaria cuando cambian las horas
   const actualizarFranjaHoraria = (inicio: string, fin: string) => {
@@ -172,11 +176,11 @@ const TaskList: React.FC = () => {
     return '';
   };
 
-  // Initialize filters on component mount — 3 semanas (rápido al entrar)
+  // Initialize filters on component mount — Hoy por defecto (rápido al entrar)
   useEffect(() => {
     if (!initialFiltersLoaded) {
       const initialFilters: TaskFilters = {
-        upcomingFilter: 'opsWindow',
+        upcomingFilter: 'day',
       };
 
       if (user && !isAdminRole(user)) {
@@ -283,6 +287,7 @@ const TaskList: React.FC = () => {
               ubicacionDireccion: {
                 lat: ubicacionCoords.lat,
                 lng: ubicacionCoords.lng,
+                ...(ubicacionCoords.placeId ? { placeId: ubicacionCoords.placeId } : {}),
               },
             }
           : {}),
@@ -321,6 +326,7 @@ const TaskList: React.FC = () => {
               ubicacionDireccion: {
                 lat: ubicacionCoords.lat,
                 lng: ubicacionCoords.lng,
+                ...(ubicacionCoords.placeId ? { placeId: ubicacionCoords.placeId } : {}),
               },
             }
           : { ubicacionDireccion: null }),
@@ -1788,7 +1794,11 @@ const TaskList: React.FC = () => {
                     }}
                     onSelect={(s) => {
                       setFormData((prev) => ({ ...prev, direccion: s.label }));
-                      setUbicacionCoords({ lat: s.lat, lng: s.lng });
+                      setUbicacionCoords({
+                        lat: s.lat,
+                        lng: s.lng,
+                        ...(s.placeId ? { placeId: s.placeId } : {}),
+                      });
                     }}
                     inputClassName="!py-3 !bg-gray-50 dark:!bg-gray-700 !border-0"
                   />

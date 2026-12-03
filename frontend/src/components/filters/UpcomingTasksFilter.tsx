@@ -21,9 +21,9 @@ const UpcomingTasksFilter: React.FC<UpcomingTasksFilterProps> = ({
   // Rápidos: Ayer / Hoy / Mañana + semana operativa. Histórico vía búsqueda/técnico.
   const filterOptions: FilterOption[] = [
     { value: 'yesterday', label: 'Ayer', icon: Sunset },
-    { value: 'day', label: 'Hoy', icon: Sun },
+    { value: 'day', label: 'Hoy', icon: Sun, default: true },
     { value: 'tomorrow', label: 'Mañana', icon: Sunrise },
-    { value: 'opsWindow', label: 'Esta semana (±1)', icon: Zap, default: true },
+    { value: 'opsWindow', label: 'Esta semana (±1)', icon: Zap },
     { value: 'today', label: 'Creadas hoy', icon: Calendar },
     { value: 'past', label: 'Tareas antiguas', icon: Clock },
     { value: 'current', label: 'Tareas actuales', icon: Calendar },
@@ -50,7 +50,7 @@ const UpcomingTasksFilter: React.FC<UpcomingTasksFilterProps> = ({
 
   const getActiveFilterLabel = () => {
     const activeFilter = filterOptions.find((opt) => opt.value === filters.upcomingFilter);
-    return activeFilter?.label || 'Esta semana (±1)';
+    return activeFilter?.label || 'Hoy';
   };
 
   const showHistoryHint =
