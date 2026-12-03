@@ -2,6 +2,7 @@ const TareaConsorcio = require('../models/TareaConsorcio');
 const Usuario = require('../models/User');
 const mongoose = require('mongoose');
 const { sendNotification } = require('../utils/push');
+const { isPrivilegedAdmin } = require('../utils/roles');
 
 /**
  * @swagger
@@ -150,7 +151,7 @@ const getTareasConsorcio = async (req, res) => {
     if (estado) {
       filtro.estado = estado;
     }
-    if (administradorConsorcio && req.user.rol === 'admin') {
+    if (administradorConsorcio && isPrivilegedAdmin(req.user)) {
       filtro.administradorConsorcio = administradorConsorcio;
     }
 
@@ -248,12 +249,12 @@ const updateTareaConsorcio = async (req, res) => {
       });
     }
 
-    // Verificar permisos
-    const puedeActualizar = 
-      req.user.rol === 'admin' ||
-      (req.user.rol === 'adminConsorcio' && 
+    // Verificar permisos (admin y super_admin tienen poder completo)
+    const puedeActualizar =
+      isPrivilegedAdmin(req.user) ||
+      (req.user.rol === 'adminConsorcio' &&
        tarea.administradorConsorcio.toString() === req.user._id.toString()) ||
-      (req.user.rol === 'usuario' && 
+      (req.user.rol === 'usuario' &&
        tarea.tecnicos.some(tecnico => tecnico.toString() === req.user._id.toString()));
 
     if (!puedeActualizar) {
@@ -265,13 +266,16 @@ const updateTareaConsorcio = async (req, res) => {
     // Validar cambios de estado según el rol
     if (updateData.estado) {
       const estadosPermitidos = {
-        admin: ['confirmado', 'pendiente', 'PENDIENTE_PAGO', 'FACTURADO', 'PAGADO'],
+        admin: ['confirmado', 'pendiente', 'PENDIENTE_PAGO', 'FACTURADO', 'PAGADO', 'en_progreso', 'completada', 'cancelada', 'presupuesto'],
+        super_admin: ['confirmado', 'pendiente', 'PENDIENTE_PAGO', 'FACTURADO', 'PAGADO', 'en_progreso', 'completada', 'cancelada', 'presupuesto'],
         adminConsorcio: ['confirmado', 'pendiente', 'cancelada'],
         usuario: ['en_progreso', 'completada'] // Los técnicos pueden iniciar y completar tareas
       };
 
-      if (req.user.rol !== 'admin' && 
-          !estadosPermitidos[req.user.rol]?.includes(updateData.estado)) {
+      if (
+        !isPrivilegedAdmin(req.user) &&
+        !estadosPermitidos[req.user.rol]?.includes(updateData.estado)
+      ) {
         return res.status(403).json({
           message: 'No tienes permisos para cambiar a este estado'
         });
@@ -323,9 +327,9 @@ const uploadFotos = async (req, res) => {
     }
 
     // Verificar permisos
-    const puedeSubirFotos = 
-      req.user.rol === 'admin' ||
-      (req.user.rol === 'adminConsorcio' && 
+    const puedeSubirFotos =
+      isPrivilegedAdmin(req.user) ||
+      (req.user.rol === 'adminConsorcio' &&
        tarea.administradorConsorcio.toString() === req.user._id.toString());
 
     if (!puedeSubirFotos) {
@@ -403,7 +407,7 @@ const uploadComprobantePago = async (req, res) => {
     await tarea.save();
 
     // Notificar al admin para validar
-    const admins = await Usuario.find({ rol: 'admin' });
+    const admins = await Usuario.find({ rol: { $in: ['admin', 'super_admin'] } });
     for (const admin of admins) {
       if (admin.notificationToken) {
         await sendNotification(
@@ -506,8 +510,8 @@ const deleteTareaConsorcio = async (req, res) => {
       });
     }
 
-    // Solo admin puede eliminar
-    if (req.user.rol !== 'admin') {
+    // Solo admin / super_admin pueden eliminar
+    if (!isPrivilegedAdmin(req.user)) {
       return res.status(403).json({
         message: 'No tienes permisos para eliminar esta tarea'
       });
@@ -549,7 +553,7 @@ const getTareasConsorcioCalendario = async (req, res) => {
       filtro.tecnicos = req.user._id;
     }
     
-    if (administradorConsorcio && req.user.rol === 'admin') {
+    if (administradorConsorcio && isPrivilegedAdmin(req.user)) {
       filtro.administradorConsorcio = administradorConsorcio;
     }
 
@@ -655,9 +659,9 @@ const deleteFoto = async (req, res) => {
     }
 
     // Verificar permisos
-    const puedeEliminarFotos = 
-      req.user.rol === 'admin' ||
-      (req.user.rol === 'adminConsorcio' && 
+    const puedeEliminarFotos =
+      isPrivilegedAdmin(req.user) ||
+      (req.user.rol === 'adminConsorcio' &&
        tarea.administradorConsorcio.toString() === req.user._id.toString());
 
     if (!puedeEliminarFotos) {
