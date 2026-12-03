@@ -50,6 +50,26 @@ const getUpcomingDateRange = (filter: string) => {
       };
     }
 
+    case 'yesterday': {
+      const yesterday = new Date(today);
+      yesterday.setDate(today.getDate() - 1);
+      const ymd = getLocalDateString(yesterday);
+      return {
+        fechaDesde: ymd,
+        fechaHasta: ymd,
+      };
+    }
+
+    case 'tomorrow': {
+      const tomorrow = new Date(today);
+      tomorrow.setDate(today.getDate() + 1);
+      const ymd = getLocalDateString(tomorrow);
+      return {
+        fechaDesde: ymd,
+        fechaHasta: ymd,
+      };
+    }
+
     case 'today': {
       // Tareas creadas hoy
       const createdToday = new Date();
@@ -164,10 +184,11 @@ export const fetchTasks = createAsyncThunk(
     try {
       const params = new URLSearchParams();
       const searching = Boolean(filters.q && String(filters.q).trim().length >= 2);
+      // Histórico amplio: búsqueda o ventana=none (filtro técnico admin lo setea en UI)
+      const expandHistory = searching || filters.ventana === 'none';
 
-      // Búsqueda de histórico: no aplicar ventana de fechas
       if (
-        !searching &&
+        !expandHistory &&
         filters.upcomingFilter &&
         filters.upcomingFilter !== 'custom'
       ) {
@@ -185,9 +206,14 @@ export const fetchTasks = createAsyncThunk(
         }
       }
 
+      if (expandHistory && !searching && !filters.fechaDesde && !filters.fechaHasta) {
+        params.set('ventana', 'none');
+      }
+
       Object.entries(filters).forEach(([key, value]) => {
         if (value === undefined || value === null || key === 'upcomingFilter') return;
         if (searching && (key === 'fechaDesde' || key === 'fechaHasta')) return;
+        if (key === 'ventana' && params.has('ventana')) return;
 
         if (key === 'tecnico') {
           params.append('usuario', String(value));

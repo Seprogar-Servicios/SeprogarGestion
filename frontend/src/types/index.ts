@@ -198,6 +198,8 @@ export interface TaskFilters {
   /** Ventana operativa / presets de UpcomingTasksFilter */
   upcomingFilter?:
     | 'day'
+    | 'yesterday'
+    | 'tomorrow'
     | 'opsWindow'
     | 'today'
     | 'past'
@@ -210,6 +212,15 @@ export interface TaskFilters {
   usuario?: string;
   /** Búsqueda texto (número, título, cliente, dirección) — histórico sin acotar fechas */
   q?: string;
+  /** Tope de filas (backend default 500, máx 1000) */
+  limit?: number;
+  /** Página 1-based (listados / dump Análisis) */
+  page?: number;
+  /**
+   * `none` = sin ventana operativa (histórico / análisis).
+   * Por defecto el backend aplica 3 semanas si no hay q/fechas/técnico.
+   */
+  ventana?: 'none' | 'ops';
 }
 
 // TareaConsorcio types

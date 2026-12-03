@@ -2,7 +2,6 @@ import { getErrorMessage } from '../../utils/errorMessage';
 import { showError } from '../../utils/toastUtils';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '../../store';
-import { fetchTasks } from '../../store/slices/tasksSlice';
 import { fetchUsers } from '../../store/slices/usersSlice';
 import { fetchLiquidaciones } from '../../store/slices/tareaLiquidacionSlice';
 import { fetchPagosManuales } from '../../store/slices/pagoManualSlice';
@@ -135,9 +134,27 @@ const Analytics: React.FC = () => {
       else setIsRefreshing(true);
 
       try {
-        const loadedTasks = await dispatch(fetchTasks({})).unwrap();
+        // Dump completo paginado (estadística real). Solo al abrir Análisis; no toca Redux del listado.
+        const pageSize = 1000;
+        const maxPages = 50;
+        let page = 1;
+        let allTasks: Task[] = [];
+        while (page <= maxPages) {
+          const res = await api.get<{
+            success: boolean;
+            data: Task[];
+            meta?: { hasMore?: boolean };
+          }>('/tareas', {
+            params: { ventana: 'none', limit: pageSize, page },
+          });
+          if (cancelled) return;
+          const chunk = Array.isArray(res.data?.data) ? res.data.data : [];
+          allTasks = allTasks.concat(chunk);
+          if (chunk.length < pageSize || res.data?.meta?.hasMore === false) break;
+          page += 1;
+        }
         if (cancelled) return;
-        setTasks(Array.isArray(loadedTasks) ? loadedTasks : []);
+        setTasks(allTasks);
 
         if (isAdminRole(user)) {
           const [loadedUsers, loadedLiq, loadedPagos, loadedRecibos] = await Promise.all([

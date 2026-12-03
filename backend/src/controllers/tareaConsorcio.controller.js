@@ -129,42 +129,63 @@ const createTareaConsorcio = async (req, res) => {
   }
 };
 
+/** Filtro base por rol (listado / resumen). */
+function buildConsorcioRoleFilter(user, query = {}) {
+  const filtro = {};
+  if (user.rol === 'adminConsorcio') {
+    filtro.administradorConsorcio = user._id;
+  } else if (user.rol === 'usuario') {
+    filtro.tecnicos = user._id;
+  }
+  if (query.estado) {
+    filtro.estado = query.estado;
+  }
+  if (query.administradorConsorcio && isPrivilegedAdmin(user)) {
+    filtro.administradorConsorcio = query.administradorConsorcio;
+  }
+  if (query.fechaDesde || query.fechaHasta) {
+    filtro.fechaEjecucion = {};
+    if (query.fechaDesde) filtro.fechaEjecucion.$gte = query.fechaDesde;
+    if (query.fechaHasta) filtro.fechaEjecucion.$lte = query.fechaHasta;
+  }
+  return filtro;
+}
+
+/** KPIs de consorcio sin devolver filas — Dashboard. */
+const getTareasConsorcioResumen = async (req, res) => {
+  try {
+    const match = buildConsorcioRoleFilter(req.user, req.query);
+    const byEstado = await TareaConsorcio.aggregate([
+      { $match: match },
+      { $group: { _id: '$estado', count: { $sum: 1 } } },
+    ]);
+
+    const counts = { total: 0, byEstado: {} };
+    for (const row of byEstado) {
+      const key = row._id || 'desconocido';
+      counts.byEstado[key] = row.count;
+      counts.total += row.count;
+    }
+
+    // Alias legacy del dashboard: "pendientes de confirmación" ≈ presupuesto
+    counts.pendiente_confirmacion = counts.byEstado.presupuesto || 0;
+
+    res.json({ success: true, data: counts });
+  } catch (error) {
+    console.error('Error al obtener resumen de consorcio:', error);
+    res.status(500).json({
+      message: 'Error al obtener el resumen de consorcio',
+      error: error.message,
+    });
+  }
+};
+
 // Obtener todas las tareas de consorcio (con filtros por rol)
 const getTareasConsorcio = async (req, res) => {
   try {
-    const { page = 1, limit = 10, estado, administradorConsorcio, fechaDesde, fechaHasta } = req.query;
+    const { page = 1, limit = 10 } = req.query;
     const skip = (page - 1) * limit;
-
-    let filtro = {};
-
-    // Filtrar según el rol del usuario
-    if (req.user.rol === 'adminConsorcio') {
-      // AdminConsorcio solo ve sus tareas
-      filtro.administradorConsorcio = req.user._id;
-    } else if (req.user.rol === 'usuario') {
-      // Técnico solo ve tareas asignadas a él
-      filtro.tecnicos = req.user._id;
-    }
-    // Admin ve todas
-
-    // Aplicar filtros adicionales
-    if (estado) {
-      filtro.estado = estado;
-    }
-    if (administradorConsorcio && isPrivilegedAdmin(req.user)) {
-      filtro.administradorConsorcio = administradorConsorcio;
-    }
-
-    // Filtro por fecha de ejecución
-    if (fechaDesde || fechaHasta) {
-      filtro.fechaEjecucion = {};
-      if (fechaDesde) {
-        filtro.fechaEjecucion.$gte = fechaDesde;
-      }
-      if (fechaHasta) {
-        filtro.fechaEjecucion.$lte = fechaHasta;
-      }
-    }
+    const filtro = buildConsorcioRoleFilter(req.user, req.query);
 
     const tareas = await TareaConsorcio.find(filtro)
       .populate('administradorConsorcio', 'nombre email')
@@ -709,6 +730,7 @@ const deleteFoto = async (req, res) => {
 module.exports = {
   createTareaConsorcio,
   getTareasConsorcio,
+  getTareasConsorcioResumen,
   getTareaConsorcioById,
   updateTareaConsorcio,
   uploadFotos,

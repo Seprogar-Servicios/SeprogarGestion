@@ -1,5 +1,5 @@
 import React from 'react';
-import { Clock, Calendar, List, Filter, AlertCircle, Zap, Sun } from 'lucide-react';
+import { Clock, Calendar, Filter, AlertCircle, Zap, Sun, Sunrise, Sunset } from 'lucide-react';
 import type { TaskFilters } from '../../types';
 
 type FilterOption = {
@@ -18,10 +18,12 @@ const UpcomingTasksFilter: React.FC<UpcomingTasksFilterProps> = ({
   filters,
   onFiltersChange,
 }) => {
-  // Orden: día → semana → resto → Todas al final (mejor carga por defecto)
+  // Rápidos: Ayer / Hoy / Mañana + semana operativa. Histórico vía búsqueda/técnico.
   const filterOptions: FilterOption[] = [
-    { value: 'day', label: 'Hoy', icon: Sun, default: true },
-    { value: 'opsWindow', label: 'Esta semana (±1)', icon: Zap },
+    { value: 'yesterday', label: 'Ayer', icon: Sunset },
+    { value: 'day', label: 'Hoy', icon: Sun },
+    { value: 'tomorrow', label: 'Mañana', icon: Sunrise },
+    { value: 'opsWindow', label: 'Esta semana (±1)', icon: Zap, default: true },
     { value: 'today', label: 'Creadas hoy', icon: Calendar },
     { value: 'past', label: 'Tareas antiguas', icon: Clock },
     { value: 'current', label: 'Tareas actuales', icon: Calendar },
@@ -29,7 +31,6 @@ const UpcomingTasksFilter: React.FC<UpcomingTasksFilterProps> = ({
     { value: 'next48h', label: 'Próximas 48h', icon: Clock },
     { value: 'nextWeek', label: 'Próxima semana', icon: Calendar },
     { value: 'nextMonth', label: 'Próximo mes', icon: Calendar },
-    { value: '', label: 'Todas las tareas', icon: List },
   ];
 
   const handleUpcomingFilterChange = (upcomingFilter: string) => {
@@ -37,35 +38,27 @@ const UpcomingTasksFilter: React.FC<UpcomingTasksFilterProps> = ({
       return;
     }
 
-    if (!upcomingFilter) {
-      const { fechaDesde, fechaHasta, upcomingFilter: _, ...restFilters } = filters;
-      onFiltersChange({
-        ...restFilters,
-        fechaDesde: undefined,
-        fechaHasta: undefined,
-        upcomingFilter: undefined,
-      });
-      return;
-    }
-
-    const { fechaDesde, fechaHasta, ...restFilters } = filters;
+    const { fechaDesde, fechaHasta, ventana, ...restFilters } = filters;
     onFiltersChange({
       ...restFilters,
       fechaDesde: undefined,
       fechaHasta: undefined,
+      ventana: undefined,
       upcomingFilter: upcomingFilter as TaskFilters['upcomingFilter'],
     });
   };
 
   const getActiveFilterLabel = () => {
-    if (!filters.upcomingFilter) return 'Todas las tareas';
     const activeFilter = filterOptions.find((opt) => opt.value === filters.upcomingFilter);
-    return activeFilter?.label || '';
+    return activeFilter?.label || 'Esta semana (±1)';
   };
 
-  const isAllActive = !filters.upcomingFilter;
   const showHistoryHint =
-    filters.upcomingFilter === 'day' || filters.upcomingFilter === 'opsWindow';
+    filters.upcomingFilter === 'day' ||
+    filters.upcomingFilter === 'yesterday' ||
+    filters.upcomingFilter === 'tomorrow' ||
+    filters.upcomingFilter === 'opsWindow' ||
+    !filters.upcomingFilter;
 
   return (
     <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-4">
@@ -78,14 +71,14 @@ const UpcomingTasksFilter: React.FC<UpcomingTasksFilterProps> = ({
 
       <div className="flex flex-wrap gap-2">
         {filterOptions.map((option) => {
-          const isActive = option.value
-            ? filters.upcomingFilter === option.value
-            : isAllActive;
+          const isActive =
+            filters.upcomingFilter === option.value ||
+            (!filters.upcomingFilter && option.default);
           const Icon = option.icon;
 
           return (
             <button
-              key={option.value || 'all'}
+              key={option.value}
               type="button"
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-lg transition-colors cursor-pointer ${
                 isActive
@@ -109,7 +102,11 @@ const UpcomingTasksFilter: React.FC<UpcomingTasksFilterProps> = ({
           <span>
             <strong>Filtro activo:</strong> {getActiveFilterLabel()}
             {showHistoryHint ? (
-              <> · Histórico: buscá por número o elegí «Todas».</>
+              <>
+                {' '}
+                · Histórico: buscá por número/cliente o filtrá por técnico (trae el
+                histórico de ese filtro).
+              </>
             ) : null}
           </span>
         </p>

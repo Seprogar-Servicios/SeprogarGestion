@@ -42,8 +42,11 @@ const Dashboard: React.FC = () => {
   const { users } = useAppSelector((state) => state.users);
   const { especialidades } = useAppSelector((state) => state.especialidades);
   
-  // Estado para tareas de consorcio
-  const [tareasConsorcio, setTareasConsorcio] = useState<any[]>([]);
+  // KPIs de consorcio (conteos, sin listado completo)
+  const [consorcioResumen, setConsorcioResumen] = useState<{
+    total: number;
+    pendiente_confirmacion: number;
+  } | null>(null);
   const [resumen, setResumen] = useState<TasksResumen | null>(null);
   
   const today = new Date();
@@ -71,34 +74,36 @@ const Dashboard: React.FC = () => {
   }) || [];
   
   const [currentFilters, setCurrentFilters] = useState<TaskFilters>({
-    upcomingFilter: 'day',
+    upcomingFilter: 'opsWindow',
   });
 
-  // Función para obtener tareas de consorcio
-  const fetchTareasConsorcio = async () => {
+  const fetchConsorcioResumen = async () => {
     if (!isAdminRole(user)) {
       return;
     }
-    
+
     try {
       const token = localStorage.getItem('accessToken');
-      
-      const response = await fetch(API_BASE_URL + '/tareas-consorcio', {
+      const response = await fetch(API_BASE_URL + '/tareas-consorcio/resumen', {
         headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        }
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
       });
 
       if (response.ok) {
         const data = await response.json();
-        setTareasConsorcio(data.tareas || []);
+        const payload = data?.data || {};
+        setConsorcioResumen({
+          total: Number(payload.total) || 0,
+          pendiente_confirmacion: Number(payload.pendiente_confirmacion) || 0,
+        });
       } else {
-        setTareasConsorcio([]);
+        setConsorcioResumen(null);
       }
     } catch (error) {
-      console.error('Error al cargar tareas de consorcio:', error);
-      setTareasConsorcio([]);
+      console.error('Error al cargar resumen de consorcio:', error);
+      setConsorcioResumen(null);
     }
   };
 
@@ -111,7 +116,7 @@ const Dashboard: React.FC = () => {
     if (isAdminRole(user)) {
       dispatch(fetchUsers());
       dispatch(fetchEspecialidades());
-      fetchTareasConsorcio();
+      fetchConsorcioResumen();
     }
   }, [dispatch, user?.rol, currentFilters]);
 
@@ -145,9 +150,8 @@ const Dashboard: React.FC = () => {
   const pendingRate = totalTasks > 0 ? Math.round((pendingTasks / totalTasks) * 100) : 0;
   const canceledRate = totalTasks > 0 ? Math.round((canceledTasks / totalTasks) * 100) : 0;
 
-  // Calculate consorcio tasks statistics
-  const totalConsorcioTasks = tareasConsorcio.length || 0;
-  const consorcioPendientesConfirmacion = tareasConsorcio.filter(t => t.estado === 'pendiente_confirmacion').length;
+  const totalConsorcioTasks = consorcioResumen?.total ?? 0;
+  const consorcioPendientesConfirmacion = consorcioResumen?.pendiente_confirmacion ?? 0;
 
   const stats = [
     {

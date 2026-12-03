@@ -10,6 +10,7 @@ router.use(authenticateToken);
 // CRUD básico
 router.post('/', tareaConsorcioCtrl.createTareaConsorcio);
 router.get('/', tareaConsorcioCtrl.getTareasConsorcio);
+router.get('/resumen', tareaConsorcioCtrl.getTareasConsorcioResumen);
 router.get('/mis-tareas', tareaConsorcioCtrl.getMisTareas);
 router.get('/calendario', tareaConsorcioCtrl.getTareasConsorcioCalendario);
 router.get('/:id', tareaConsorcioCtrl.getTareaConsorcioById);

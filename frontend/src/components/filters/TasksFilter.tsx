@@ -27,26 +27,20 @@ const TasksFilter: React.FC<TasksFilterProps> = ({ filters, onFiltersChange }) =
   }, []);
 
   const handleApplyFilters = () => {
-    const newFilters: TaskFilters = {};
+    const newFilters: TaskFilters = { ...filters };
 
-    // Apply tecnico filter if selected
     if (tecnico) {
       newFilters.tecnico = tecnico;
-    }
-
-    // Apply estado filter if selected
-    if (estado) {
-      newFilters.estado = estado;
-    }
-
-    // Handle date filter
-    if (fechaDesde) {
-      newFilters.fechaDesde = fechaDesde;
-    }
-
-    // Handle fechaEjecucion filter
-    if (fechaEjecucion) {
-      newFilters.fechaEjecucion = fechaEjecucion;
+      newFilters.ventana = 'none';
+      delete newFilters.upcomingFilter;
+      delete newFilters.fechaDesde;
+      delete newFilters.fechaHasta;
+    } else {
+      delete newFilters.tecnico;
+      delete newFilters.ventana;
+      if (!fechaDesde && !fechaEjecucion) {
+        newFilters.upcomingFilter = filters.upcomingFilter || 'opsWindow';
+      }
     }
 
     if (estado) {
@@ -55,17 +49,29 @@ const TasksFilter: React.FC<TasksFilterProps> = ({ filters, onFiltersChange }) =
       delete newFilters.estado;
     }
 
+    if (fechaDesde) {
+      newFilters.fechaDesde = fechaDesde;
+      delete newFilters.upcomingFilter;
+      delete newFilters.ventana;
+    }
+
+    if (fechaEjecucion) {
+      newFilters.fechaEjecucion = fechaEjecucion;
+      newFilters.fechaDesde = fechaEjecucion;
+      newFilters.fechaHasta = fechaEjecucion;
+      delete newFilters.upcomingFilter;
+      delete newFilters.ventana;
+    }
+
     onFiltersChange(newFilters);
   };
 
   const handleClearFilters = () => {
-    // Reset all local states
     setTecnico('');
     setEstado('');
     setFechaDesde('');
     setFechaEjecucion('');
-    // Clear all filters
-    onFiltersChange({});
+    onFiltersChange({ upcomingFilter: 'opsWindow' });
   };
 
   const { user } = useAppSelector((state) => state.auth);
@@ -86,20 +92,24 @@ const TasksFilter: React.FC<TasksFilterProps> = ({ filters, onFiltersChange }) =
                 value={tecnico}
                 onChange={(e) => {
                   setTecnico(e.target.value);
-                  // Aplicar filtros automáticamente al cambiar el técnico
+                  // Técnico elegido → histórico de ese técnico (sin ventana de 3 semanas)
                   const newFilters: TaskFilters = { ...filters };
                   if (e.target.value) {
                     newFilters.tecnico = e.target.value;
+                    newFilters.ventana = 'none';
+                    delete newFilters.fechaDesde;
+                    delete newFilters.fechaHasta;
+                    delete newFilters.upcomingFilter;
                   } else {
                     delete newFilters.tecnico;
+                    delete newFilters.ventana;
+                    newFilters.upcomingFilter = 'opsWindow';
                   }
-                  
-                  if (fechaDesde) {
+
+                  if (fechaDesde && !e.target.value) {
                     newFilters.fechaDesde = fechaDesde;
-                  } else {
-                    delete newFilters.fechaDesde;
                   }
-                  
+
                   onFiltersChange(newFilters);
                 }}
                 className="w-full border border-gray-300 dark:border-gray-600 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"

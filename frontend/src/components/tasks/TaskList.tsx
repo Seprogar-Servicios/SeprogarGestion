@@ -172,11 +172,11 @@ const TaskList: React.FC = () => {
     return '';
   };
 
-  // Initialize filters on component mount — ventana operativa por defecto
+  // Initialize filters on component mount — 3 semanas (rápido al entrar)
   useEffect(() => {
     if (!initialFiltersLoaded) {
       const initialFilters: TaskFilters = {
-        upcomingFilter: 'day',
+        upcomingFilter: 'opsWindow',
       };
 
       if (user && !isAdminRole(user)) {

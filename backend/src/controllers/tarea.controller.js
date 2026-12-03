@@ -140,6 +140,7 @@ exports.createTarea = async (req, res) => {
 
     // Ubicación: SOLO coords del autocomplete (opcional).
     // No geocodificar texto libre al crear: puede ser impreciso y romper mapa/recomendaciones.
+    const { buildUbicacionDireccion } = require('../utils/geoCoords');
     const incomingMap = datosAjustados.ubicacionMapa;
     const incomingDir = datosAjustados.ubicacionDireccion;
     if (
@@ -147,11 +148,11 @@ exports.createTarea = async (req, res) => {
       typeof incomingDir.lat === 'number' &&
       typeof incomingDir.lng === 'number'
     ) {
-      datosAjustados.ubicacionDireccion = {
+      datosAjustados.ubicacionDireccion = buildUbicacionDireccion({
         lat: incomingDir.lat,
         lng: incomingDir.lng,
-        actualizadoAt: new Date(),
-      };
+        placeId: incomingDir.placeId,
+      });
     }
     if (
       incomingMap &&
@@ -165,11 +166,11 @@ exports.createTarea = async (req, res) => {
         actualizadoAt: new Date(),
       };
       if ((incomingMap.fuente || 'direccion') === 'direccion' && !datosAjustados.ubicacionDireccion) {
-        datosAjustados.ubicacionDireccion = {
+        datosAjustados.ubicacionDireccion = buildUbicacionDireccion({
           lat: incomingMap.lat,
           lng: incomingMap.lng,
-          actualizadoAt: new Date(),
-        };
+          placeId: incomingMap.placeId || incomingDir?.placeId,
+        });
       }
     }
     
@@ -281,6 +282,36 @@ exports.createTarea = async (req, res) => {
 const TAREA_LIST_SELECT =
   'numero titulo descripcion estado tecnicos fechaCreacion fechaModificacion fechaEjecucion franja_horaria creadoPor cliente cuentaCliente fechaCompletado numeroTitular direccion direccionExtra entreCalles especialidad proveedor vip ubicacionMapa ubicacionDireccion origen';
 
+const TAREA_LIST_DEFAULT_LIMIT = 500;
+const TAREA_LIST_MAX_LIMIT = 1000;
+
+/** Ventana operativa: semana anterior + actual + siguiente (lun–dom), YYYY-MM-DD. */
+function getOpsWindowYmd(now = new Date()) {
+  const today = new Date(now);
+  today.setHours(0, 0, 0, 0);
+  const dayOfWeek = today.getDay();
+  const diffToMon = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+  const mondayThis = new Date(today);
+  mondayThis.setDate(today.getDate() + diffToMon);
+  const mondayPrev = new Date(mondayThis);
+  mondayPrev.setDate(mondayThis.getDate() - 7);
+  const sundayNext = new Date(mondayThis);
+  sundayNext.setDate(mondayThis.getDate() + 13);
+  const ymd = (d) =>
+    [
+      d.getFullYear(),
+      String(d.getMonth() + 1).padStart(2, '0'),
+      String(d.getDate()).padStart(2, '0'),
+    ].join('-');
+  return { fechaDesde: ymd(mondayPrev), fechaHasta: ymd(sundayNext) };
+}
+
+function parseListLimit(limit) {
+  const n = limit != null && limit !== '' ? parseInt(limit, 10) : TAREA_LIST_DEFAULT_LIMIT;
+  if (!Number.isFinite(n) || n <= 0) return TAREA_LIST_DEFAULT_LIMIT;
+  return Math.min(n, TAREA_LIST_MAX_LIMIT);
+}
+
 // Listar tareas con filtros (usuario, estado, fecha, cliente, q)
 exports.getTareas = async (req, res) => {
   try {
@@ -294,10 +325,13 @@ exports.getTareas = async (req, res) => {
       numero,
       q,
       limit,
+      page,
+      ventana,
     } = req.query;
     const filtro = {};
 
     // No admin: solo tareas propias (asignadas). Impide IDOR vía ?usuario=
+    const adminFilterByTech = isPrivilegedAdmin(req.user) && Boolean(usuario);
     if (!isPrivilegedAdmin(req.user)) {
       filtro.tecnicos = req.user._id;
     } else if (usuario) {
@@ -321,9 +355,18 @@ exports.getTareas = async (req, res) => {
       ];
     }
 
-    // Con búsqueda de texto: no acotar por fechas (histórico accesible).
-    // Sin búsqueda: aplicar ventana de fechas si viene en query.
-    if (!searching && (fechaDesde || fechaHasta)) {
+    // Ventana operativa (3 semanas) solo en navegación “rápida”.
+    // Se omite con: búsqueda, fechas explícitas, filtro admin por técnico, o ventana=none (p. ej. Análisis).
+    const skipOpsWindow =
+      searching ||
+      Boolean(fechaDesde || fechaHasta) ||
+      adminFilterByTech ||
+      String(ventana || '') === 'none';
+
+    if (!skipOpsWindow) {
+      const ops = getOpsWindowYmd();
+      filtro.fechaEjecucion = { $gte: ops.fechaDesde, $lte: ops.fechaHasta };
+    } else if (!searching && (fechaDesde || fechaHasta)) {
       if (useCreatedAt === 'true') {
         const dateFilter = {};
         if (fechaDesde) dateFilter.$gte = new Date(fechaDesde);
@@ -343,7 +386,11 @@ exports.getTareas = async (req, res) => {
       }
     }
 
-    let query = Tarea.find(filtro)
+    const parsedLimit = parseListLimit(limit);
+    const parsedPage = Math.max(1, parseInt(page, 10) || 1);
+    const skip = (parsedPage - 1) * parsedLimit;
+
+    const tareas = await Tarea.find(filtro)
       .select(TAREA_LIST_SELECT)
       .populate({
         path: 'tecnicos',
@@ -354,15 +401,19 @@ exports.getTareas = async (req, res) => {
       .populate('proveedor', 'nombre')
       .populate('creadoPor', 'nombre email')
       .sort({ fechaEjecucion: 1 })
+      .skip(skip)
+      .limit(parsedLimit)
       .lean();
 
-    const parsedLimit = limit ? parseInt(limit, 10) : null;
-    if (parsedLimit && parsedLimit > 0) {
-      query = query.limit(parsedLimit);
-    }
-
-    const tareas = await query;
-    res.json({ success: true, data: tareas });
+    res.json({
+      success: true,
+      data: tareas,
+      meta: {
+        limit: parsedLimit,
+        page: parsedPage,
+        hasMore: tareas.length === parsedLimit,
+      },
+    });
   } catch (err) {
     console.error('Error completo al obtener tareas:', err);
     res.status(500).json({ message: 'Error al obtener tareas', error: err.message });
@@ -520,16 +571,17 @@ exports.updateTarea = async (req, res) => {
     }
 
     // Coords fijas de dirección (autocomplete opcional) — independientes del pin en vivo
+    const { buildUbicacionDireccion: buildDirCoords } = require('../utils/geoCoords');
     if (
       datosActualizados.ubicacionDireccion &&
       typeof datosActualizados.ubicacionDireccion.lat === 'number' &&
       typeof datosActualizados.ubicacionDireccion.lng === 'number'
     ) {
-      datosActualizados.ubicacionDireccion = {
+      datosActualizados.ubicacionDireccion = buildDirCoords({
         lat: datosActualizados.ubicacionDireccion.lat,
         lng: datosActualizados.ubicacionDireccion.lng,
-        actualizadoAt: new Date(),
-      };
+        placeId: datosActualizados.ubicacionDireccion.placeId,
+      });
     } else if (
       Object.prototype.hasOwnProperty.call(datosActualizados, 'ubicacionDireccion') &&
       datosActualizados.ubicacionDireccion == null
@@ -551,11 +603,13 @@ exports.updateTarea = async (req, res) => {
         actualizadoAt: new Date(),
       };
       if (fuente === 'direccion') {
-        datosActualizados.ubicacionDireccion = {
+        datosActualizados.ubicacionDireccion = buildDirCoords({
           lat: datosActualizados.ubicacionMapa.lat,
           lng: datosActualizados.ubicacionMapa.lng,
-          actualizadoAt: new Date(),
-        };
+          placeId:
+            datosActualizados.ubicacionMapa.placeId ||
+            datosActualizados.ubicacionDireccion?.placeId,
+        });
       }
     } else if (
       Object.prototype.hasOwnProperty.call(datosActualizados, 'direccion') &&
@@ -883,18 +937,15 @@ exports.recomendarTecnicos = async (req, res) => {
       )
       .lean();
 
-    // Usar solo coords ya guardadas (mapa o dirección confirmada). Nunca geocodificar.
+    // Usar solo coords ya guardadas y vigentes. Nunca geocodificar.
+    const { areCoordsValid: coordsOk } = require('../utils/geoCoords');
     for (const t of tareasDia) {
       const hasMap =
         t.ubicacionMapa &&
         typeof t.ubicacionMapa.lat === 'number' &&
         typeof t.ubicacionMapa.lng === 'number';
       if (hasMap) continue;
-      if (
-        t.ubicacionDireccion &&
-        typeof t.ubicacionDireccion.lat === 'number' &&
-        typeof t.ubicacionDireccion.lng === 'number'
-      ) {
+      if (coordsOk(t.ubicacionDireccion)) {
         t.ubicacionMapa = {
           lat: t.ubicacionDireccion.lat,
           lng: t.ubicacionDireccion.lng,
@@ -994,7 +1045,8 @@ exports.getMapaDia = async (req, res) => {
       .populate('tecnicos', 'nombre telefono direccion color localidad')
       .lean();
 
-    // Solo coords ya confirmadas. Nunca geocodificar texto libre ni persistir inventos.
+    // Solo coords ya confirmadas y no vencidas (~7d). Nunca geocodificar texto libre.
+    const { areCoordsValid } = require('../utils/geoCoords');
     let geocoded = 0;
     let sinCoords = 0;
 
@@ -1006,11 +1058,7 @@ exports.getMapaDia = async (req, res) => {
 
       if (hasCoords) continue;
 
-      if (
-        tarea.ubicacionDireccion &&
-        typeof tarea.ubicacionDireccion.lat === 'number' &&
-        typeof tarea.ubicacionDireccion.lng === 'number'
-      ) {
+      if (areCoordsValid(tarea.ubicacionDireccion)) {
         tarea.ubicacionMapa = {
           lat: tarea.ubicacionDireccion.lat,
           lng: tarea.ubicacionDireccion.lng,

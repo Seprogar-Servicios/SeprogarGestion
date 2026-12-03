@@ -1,6 +1,7 @@
 import { getErrorMessage } from '../../utils/errorMessage';
 import React, { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Plus, RefreshCw, Search, Trash2, X } from 'lucide-react';
+import { format, subMonths } from 'date-fns';
 import api from '../../config/api';
 import AdminPageHeader from '../common/AdminPageHeader';
 import { preventEnterSubmit } from '../../utils/formGuards';
@@ -61,7 +62,14 @@ const ReclamosManagement: React.FC = () => {
   useEffect(() => {
     load();
     dispatch(fetchUsers());
-    dispatch(fetchTasks({}));
+    // Ventana acotada para el selector (no dump histórico completo)
+    dispatch(
+      fetchTasks({
+        fechaDesde: format(subMonths(new Date(), 12), 'yyyy-MM-dd'),
+        fechaHasta: format(new Date(), 'yyyy-MM-dd'),
+        limit: 500,
+      })
+    );
   }, [dispatch]);
 
   const openCreate = () => {
