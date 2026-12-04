@@ -145,6 +145,8 @@ const taskToEvent = (task: Task): EventInput | null => {
   };
 };
 
+const MOBILE_MQ = '(max-width: 639px)';
+
 const TaskCalendar: React.FC = () => {
   const dispatch = useAppDispatch();
   const { tasks, loading } = useAppSelector((state) => state.tasks);
@@ -161,6 +163,18 @@ const TaskCalendar: React.FC = () => {
   const [visibleRange, setVisibleRange] = useState<{ desde: string; hasta: string } | null>(null);
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
   const [quickCreate, setQuickCreate] = useState<QuickCreateDefaults | null>(null);
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia(MOBILE_MQ).matches : false
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia(MOBILE_MQ);
+    const onChange = () => setIsMobile(mq.matches);
+    onChange();
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
 
   const clearSlotHover = useCallback(() => {
     slotHoverRef.current?.remove();
@@ -392,7 +406,24 @@ const TaskCalendar: React.FC = () => {
     const timeLabel = customTime || fallbackTime;
     const isMonth = arg.view.type === 'dayGridMonth';
     const isList = arg.view.type.startsWith('list');
-    const tech = isMonth ? techShort : techLabel;
+    const tech = isMonth || isMobile ? techShort : techLabel;
+
+    // Celular: chips compactos (técnico + título; VIP mínimo). Detalle completo al tocar el evento.
+    if (isMobile && !isList) {
+      return (
+        <div
+          className={`fc-event-tech-wrap is-mobile-compact ${isMonth ? 'is-month' : 'is-timed'}`}
+          title={`${techLabel}${timeLabel ? ` · ${timeLabel}` : ''} · ${arg.event.title}`}
+        >
+          <div className="fc-event-tech-name">{tech}</div>
+          {!isMonth && timeLabel ? (
+            <span className="fc-event-tech-time">{timeLabel}</span>
+          ) : null}
+          <span className="fc-event-tech-task">{arg.event.title}</span>
+          {isVip ? <span className="fc-event-flag fc-event-flag-vip">VIP</span> : null}
+        </div>
+      );
+    }
 
     const badges = (
       <div className="fc-event-flags">
@@ -436,7 +467,7 @@ const TaskCalendar: React.FC = () => {
         </div>
       </div>
     );
-  }, [canSeeProveedor]);
+  }, [canSeeProveedor, isMobile]);
 
   const filterTrailing = (
     <>
@@ -456,9 +487,11 @@ const TaskCalendar: React.FC = () => {
       <AdminPageHeader
         title="Calendario"
         description={
-          canCreate
-            ? 'Clic o arrastre en la grilla para crear una tarea'
-            : 'Tus tareas programadas'
+          isMobile
+            ? undefined
+            : canCreate
+              ? 'Clic o arrastre en la grilla para crear una tarea'
+              : 'Tus tareas programadas'
         }
         eyebrow="Operación"
         icon={<Calendar className="h-5 w-5" />}
@@ -493,7 +526,7 @@ const TaskCalendar: React.FC = () => {
         ref={shellRef}
         className={`task-calendar-shell flex-1 min-h-0 bg-white dark:bg-gray-800 rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden ${
           isDarkMode ? 'dark' : ''
-        } ${canCreate ? 'task-calendar-can-create' : ''}`}
+        } ${canCreate ? 'task-calendar-can-create' : ''} ${isMobile ? 'is-mobile' : ''}`}
         onMouseMove={canCreate ? updateSlotHover : undefined}
         onMouseLeave={clearSlotHover}
       >
@@ -503,11 +536,28 @@ const TaskCalendar: React.FC = () => {
           initialView="timeGridDay"
           locale={esLocale}
           firstDay={0}
-          headerToolbar={{
-            left: 'prev,next today',
-            center: 'title',
-            right: 'dayGridMonth,timeGridWeek,timeGridDay,listWeek',
-          }}
+          headerToolbar={
+            isMobile
+              ? {
+                  left: 'prev,next',
+                  center: 'title',
+                  right: 'timeGridDay,listWeek',
+                }
+              : {
+                  left: 'prev,next today',
+                  center: 'title',
+                  right: 'dayGridMonth,timeGridWeek,timeGridDay,listWeek',
+                }
+          }
+          footerToolbar={
+            isMobile
+              ? {
+                  left: 'today',
+                  center: '',
+                  right: 'dayGridMonth,timeGridWeek',
+                }
+              : false
+          }
           buttonText={{
             today: 'Hoy',
             month: 'Mes',
@@ -518,7 +568,7 @@ const TaskCalendar: React.FC = () => {
           height="100%"
           stickyHeaderDates
           nowIndicator
-          dayMaxEvents={3}
+          dayMaxEvents={isMobile ? 2 : 3}
           moreLinkText={(n) => `+${n} más`}
           slotMinTime="00:00:00"
           slotMaxTime="24:00:00"

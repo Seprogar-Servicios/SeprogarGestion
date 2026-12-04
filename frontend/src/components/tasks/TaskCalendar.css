@@ -536,3 +536,119 @@
   border-radius: 9999px;
   display: inline-block;
 }
+
+/* ——— Solo celular: menos densidad visual, misma data al tocar ——— */
+@media (max-width: 639px) {
+  .task-calendar-shell {
+    padding: 0.25rem 0.35rem 0.5rem;
+  }
+
+  .task-calendar-shell .fc .fc-toolbar {
+    gap: 0.35rem;
+    margin-bottom: 0.4rem !important;
+    padding: 0;
+  }
+
+  .task-calendar-shell .fc .fc-toolbar-title {
+    font-size: 0.95rem;
+    font-weight: 500;
+    max-width: 42vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .task-calendar-shell .fc .fc-button {
+    padding: 0.28rem 0.55rem;
+    font-size: 0.7rem;
+  }
+
+  .task-calendar-shell .fc .fc-prev-button,
+  .task-calendar-shell .fc .fc-next-button {
+    padding: 0.28rem 0.45rem !important;
+  }
+
+  .task-calendar-shell .fc .fc-toolbar.fc-footer-toolbar {
+    margin-top: 0.35rem !important;
+    margin-bottom: 0 !important;
+  }
+
+  .task-calendar-shell .fc .fc-col-header-cell-cushion {
+    font-size: 0.6rem;
+    padding: 2px 3px;
+    letter-spacing: 0.02em;
+  }
+
+  .task-calendar-shell .fc .fc-daygrid-day-number {
+    font-size: 0.68rem;
+    padding: 2px 4px;
+  }
+
+  .task-calendar-shell .fc .fc-daygrid-day.fc-day-today .fc-daygrid-day-number {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  .task-calendar-shell .fc .fc-event {
+    font-size: 0.65rem;
+    padding: 0 2px;
+    border-radius: 3px;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.14);
+  }
+
+  .task-calendar-shell .fc .fc-timegrid-event .fc-event-main {
+    padding: 1px 3px;
+  }
+
+  .task-calendar-shell .fc .fc-timegrid-slot {
+    height: 2.15rem !important;
+  }
+
+  .task-calendar-shell .fc .fc-timegrid-slot-label-cushion {
+    font-size: 0.55rem;
+  }
+
+  .task-calendar-shell .fc-event-tech-wrap.is-mobile-compact {
+    gap: 0;
+  }
+
+  .task-calendar-shell .fc-event-tech-wrap.is-mobile-compact .fc-event-tech-name {
+    font-size: 0.6rem;
+    font-weight: 800;
+  }
+
+  .task-calendar-shell .fc-event-tech-wrap.is-mobile-compact .fc-event-tech-time {
+    font-size: 0.55rem;
+    line-height: 1.1;
+  }
+
+  .task-calendar-shell .fc-event-tech-wrap.is-mobile-compact .fc-event-tech-task {
+    font-size: 0.55rem;
+    line-height: 1.15;
+  }
+
+  .task-calendar-shell .fc-event-tech-wrap.is-mobile-compact.is-month {
+    gap: 3px;
+  }
+
+  .task-calendar-shell .fc-event-tech-wrap.is-mobile-compact.is-month .fc-event-tech-meta,
+  .task-calendar-shell .fc-event-tech-wrap.is-mobile-compact.is-month .fc-event-tech-task {
+    font-size: 0.55rem;
+  }
+
+  .task-calendar-shell .fc-event-tech-wrap.is-mobile-compact .fc-event-flag-vip {
+    font-size: 0.5rem;
+    padding: 0 0.22rem;
+    margin-left: 2px;
+  }
+
+  .task-calendar-shell .fc .fc-more-link {
+    font-size: 0.65rem;
+    font-weight: 600;
+  }
+
+  .task-calendar-shell .fc .fc-list-event-title,
+  .task-calendar-shell .fc .fc-list-event-time {
+    font-size: 0.8rem;
+  }
+}
