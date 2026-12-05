@@ -1,5 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { toast } from 'react-toastify';
 import {
   Users,
   Search,
@@ -19,16 +20,20 @@ import {
   List,
   LayoutList,
   AlertTriangle,
+  Play,
+  Loader2,
 } from 'lucide-react';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { fetchUsers } from '../../store/slices/usersSlice';
-import { fetchTasks } from '../../store/slices/tasksSlice';
+import { fetchTasks, updateTask } from '../../store/slices/tasksSlice';
 import AdminPageHeader from '../common/AdminPageHeader';
 import { getErrorMessage } from '../../utils/errorMessage';
-import { showError } from '../../utils/toastUtils';
+import { showError, showSuccess } from '../../utils/toastUtils';
 import { normalizeColor, textColorForBg } from '../../utils/tecnicoColors';
 import { parseFranjaHoraria, toFechaEjecucionYmd } from '../../utils/franjaHoraria';
 import type { Task, TaskFilters, User } from '../../types';
+
+type TaskEstado = Task['estado'];
 
 type DatePreset = 'yesterday' | 'day' | 'tomorrow' | 'opsWindow';
 type ViewMode = 'list' | 'agenda';
@@ -158,69 +163,158 @@ const TaskCard: React.FC<{
   task: Task;
   overdue?: boolean;
   timeLabel?: string;
-}> = ({ task, overdue, timeLabel }) => (
-  <Link
-    to={`/tasks/${task._id}`}
-    className="block rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800 p-3.5 hover:border-blue-400 dark:hover:border-blue-500 hover:shadow-sm transition-all"
-    style={{
-      borderLeftWidth: 4,
-      borderLeftColor: overdue ? '#dc2626' : borderColorForEstado(task.estado),
-    }}
-  >
-    <div className="flex flex-wrap items-start gap-2 justify-between">
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-2 mb-1">
-          <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-700">
-            #{task.numero}
-          </span>
-          <h3 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-white truncate">
-            {task.titulo}
-          </h3>
-          {task.vip ? (
-            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">
-              VIP
+  savingEstado?: TaskEstado | null;
+  onChangeEstado?: (task: Task, estado: TaskEstado) => void;
+  onCancelar?: (task: Task) => void;
+}> = ({ task, overdue, timeLabel, savingEstado, onChangeEstado, onCancelar }) => {
+  const busy = Boolean(savingEstado);
+  const savingThis = savingEstado;
+
+  return (
+    <div
+      className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800 p-3.5 hover:border-blue-400 dark:hover:border-blue-500 hover:shadow-sm transition-all"
+      style={{
+        borderLeftWidth: 4,
+        borderLeftColor: overdue ? '#dc2626' : borderColorForEstado(task.estado),
+      }}
+    >
+      <div className="flex flex-col sm:flex-row sm:items-start gap-3 justify-between">
+        <Link to={`/tasks/${task._id}`} className="min-w-0 flex-1 group">
+          <div className="flex flex-wrap items-center gap-2 mb-1">
+            <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-700">
+              #{task.numero}
             </span>
-          ) : null}
-          {overdue ? (
-            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-200">
-              Atrasada
+            <h3 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-white truncate group-hover:text-blue-600 dark:group-hover:text-blue-400">
+              {task.titulo}
+            </h3>
+            {task.vip ? (
+              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">
+                VIP
+              </span>
+            ) : null}
+            {overdue ? (
+              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-200">
+                Atrasada
+              </span>
+            ) : null}
+            <span
+              className={`inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full ${statusChip(
+                task.estado
+              )}`}
+            >
+              {task.estado === 'completada' ? <CheckCircle className="h-3 w-3" /> : null}
+              {task.estado === 'cancelada' ? <XCircle className="h-3 w-3" /> : null}
+              {task.estado}
             </span>
-          ) : null}
-          <span
-            className={`inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full ${statusChip(
-              task.estado
-            )}`}
+          </div>
+          <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-600 dark:text-slate-400">
+            {task.fechaEjecucion ? (
+              <span className="inline-flex items-center gap-1">
+                <Calendar className="h-3.5 w-3.5" />
+                {String(task.fechaEjecucion).slice(0, 10)}
+              </span>
+            ) : null}
+            {timeLabel || task.franja_horaria ? (
+              <span className="inline-flex items-center gap-1">
+                <Clock className="h-3.5 w-3.5" />
+                {timeLabel || task.franja_horaria}
+              </span>
+            ) : null}
+            {task.cliente ? <span>{task.cliente}</span> : null}
+            {task.direccion ? (
+              <span className="inline-flex items-center gap-1 truncate max-w-[220px]">
+                <MapPin className="h-3.5 w-3.5 flex-shrink-0" />
+                {task.direccion}
+              </span>
+            ) : null}
+          </div>
+        </Link>
+
+        {onChangeEstado ? (
+          <div
+            className="flex flex-wrap gap-1.5 sm:justify-end sm:max-w-[14rem] shrink-0"
+            onClick={(e) => e.preventDefault()}
           >
-            {task.estado === 'completada' ? <CheckCircle className="h-3 w-3" /> : null}
-            {task.estado === 'cancelada' ? <XCircle className="h-3 w-3" /> : null}
-            {task.estado}
-          </span>
-        </div>
-        <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-600 dark:text-slate-400">
-          {task.fechaEjecucion ? (
-            <span className="inline-flex items-center gap-1">
-              <Calendar className="h-3.5 w-3.5" />
-              {String(task.fechaEjecucion).slice(0, 10)}
-            </span>
-          ) : null}
-          {timeLabel || task.franja_horaria ? (
-            <span className="inline-flex items-center gap-1">
-              <Clock className="h-3.5 w-3.5" />
-              {timeLabel || task.franja_horaria}
-            </span>
-          ) : null}
-          {task.cliente ? <span>{task.cliente}</span> : null}
-          {task.direccion ? (
-            <span className="inline-flex items-center gap-1 truncate max-w-[220px]">
-              <MapPin className="h-3.5 w-3.5 flex-shrink-0" />
-              {task.direccion}
-            </span>
-          ) : null}
-        </div>
+            {task.estado === 'pendiente' ? (
+              <>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => onChangeEstado(task, 'en progreso')}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-white bg-amber-500 hover:bg-amber-600 disabled:opacity-60"
+                >
+                  {savingThis === 'en progreso' ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Play className="h-3.5 w-3.5" />
+                  )}
+                  Iniciar
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => onCancelar?.(task)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-red-300 dark:border-red-700 text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-900/30 disabled:opacity-60"
+                >
+                  Cancelar
+                </button>
+              </>
+            ) : null}
+            {task.estado === 'en progreso' ? (
+              <>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => onChangeEstado(task, 'completada')}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-white bg-green-600 hover:bg-green-700 disabled:opacity-60"
+                >
+                  {savingThis === 'completada' ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <CheckCircle className="h-3.5 w-3.5" />
+                  )}
+                  Completar
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => onChangeEstado(task, 'pendiente')}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-60"
+                >
+                  {savingThis === 'pendiente' ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : null}
+                  Pendiente
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => onCancelar?.(task)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-red-300 dark:border-red-700 text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-900/30 disabled:opacity-60"
+                >
+                  Cancelar
+                </button>
+              </>
+            ) : null}
+            {task.estado === 'completada' || task.estado === 'cancelada' ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => onChangeEstado(task, 'pendiente')}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-60"
+              >
+                {savingThis === 'pendiente' ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : null}
+                Reabrir
+              </button>
+            ) : null}
+          </div>
+        ) : null}
       </div>
     </div>
-  </Link>
-);
+  );
+};
 
 const TecnicoTasksPage: React.FC = () => {
   const dispatch = useAppDispatch();
@@ -236,10 +330,113 @@ const TecnicoTasksPage: React.FC = () => {
   const [techsPageSize, setTechsPageSize] = useState<number>(DEFAULT_TECHS_PAGE_SIZE);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [loading, setLoading] = useState(false);
+  const [savingTaskId, setSavingTaskId] = useState<string | null>(null);
+  const [savingEstado, setSavingEstado] = useState<TaskEstado | null>(null);
 
   useEffect(() => {
     dispatch(fetchUsers({ force: true }));
   }, [dispatch]);
+
+  const changeEstado = useCallback(
+    async (task: Task, nuevoEstado: TaskEstado) => {
+      if (nuevoEstado === task.estado || savingTaskId) return;
+      setSavingTaskId(task._id);
+      setSavingEstado(nuevoEstado);
+      try {
+        const tecnicos = Array.isArray(task.tecnicos) ? task.tecnicos : [];
+        const updated = await dispatch(
+          updateTask({
+            id: task._id,
+            data: {
+              numero: task.numero,
+              titulo: task.titulo,
+              cliente: task.cliente || '',
+              direccion: task.direccion || '',
+              direccionExtra: task.direccionExtra || '',
+              entreCalles: task.entreCalles || '',
+              descripcion: task.descripcion || '',
+              numeroTitular: task.numeroTitular || '',
+              fechaEjecucion: task.fechaEjecucion || '',
+              franja_horaria: task.franja_horaria || '',
+              estado: nuevoEstado,
+              tecnicos: tecnicos.map((t) => (typeof t === 'string' ? t : t._id)),
+              vip: Boolean(task.vip),
+            },
+          })
+        ).unwrap();
+        setTasks((prev) => prev.map((t) => (t._id === updated._id ? updated : t)));
+        showSuccess(
+          nuevoEstado === 'en progreso'
+            ? 'Tarea iniciada'
+            : nuevoEstado === 'completada'
+              ? 'Tarea completada'
+              : `Estado: ${nuevoEstado}`
+        );
+      } catch (error) {
+        showError(getErrorMessage(error, 'No se pudo cambiar el estado'));
+      } finally {
+        setSavingTaskId(null);
+        setSavingEstado(null);
+      }
+    },
+    [dispatch, savingTaskId]
+  );
+
+  const confirmCancelar = useCallback(
+    (task: Task) => {
+      if (savingTaskId) return;
+      const CustomToast = ({ closeToast }: { closeToast?: () => void }) => (
+        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-xl border border-gray-200 dark:border-gray-700 overflow-hidden w-full">
+          <div className="p-5">
+            <div className="flex items-start gap-3">
+              <div className="flex-shrink-0 flex items-center justify-center h-10 w-10 rounded-full bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400">
+                <XCircle className="h-5 w-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-medium text-gray-900 dark:text-white">
+                  Cancelar tarea
+                </h3>
+                <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">
+                  ¿Confirmás cancelar {task.numero ? `#${task.numero}` : 'esta tarea'}
+                  {task.titulo ? ` · ${task.titulo}` : ''}?
+                </p>
+              </div>
+            </div>
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={closeToast}
+                className="px-3 py-1.5 text-sm font-medium rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200"
+              >
+                Volver
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  closeToast?.();
+                  void changeEstado(task, 'cancelada');
+                }}
+                className="px-3 py-1.5 text-sm font-medium text-white bg-red-600 hover:bg-red-700 rounded-md"
+              >
+                Sí, cancelar
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+
+      toast(<CustomToast />, {
+        position: 'top-center',
+        autoClose: false,
+        closeButton: false,
+        closeOnClick: false,
+        draggable: false,
+        className: '!bg-transparent !shadow-none !p-0 !m-0 !w-auto',
+        bodyClassName: '!p-0 !m-0',
+      });
+    },
+    [changeEstado, savingTaskId]
+  );
 
   const tecnicos = useMemo(() => {
     const list = Array.isArray(users)
@@ -711,7 +908,13 @@ const TecnicoTasksPage: React.FC = () => {
                 <ul className="space-y-2">
                   {tasks.map((task) => (
                     <li key={task._id}>
-                      <TaskCard task={task} overdue={isTaskOverdue(task)} />
+                      <TaskCard
+                        task={task}
+                        overdue={isTaskOverdue(task)}
+                        savingEstado={savingTaskId === task._id ? savingEstado : null}
+                        onChangeEstado={changeEstado}
+                        onCancelar={confirmCancelar}
+                      />
                     </li>
                   ))}
                 </ul>
@@ -754,6 +957,11 @@ const TecnicoTasksPage: React.FC = () => {
                                   task={block.task}
                                   overdue={isTaskOverdue(block.task)}
                                   timeLabel="Sin horario"
+                                  savingEstado={
+                                    savingTaskId === block.task._id ? savingEstado : null
+                                  }
+                                  onChangeEstado={changeEstado}
+                                  onCancelar={confirmCancelar}
                                 />
                               );
                             }
@@ -763,6 +971,11 @@ const TecnicoTasksPage: React.FC = () => {
                                 task={block.item.task}
                                 overdue={isTaskOverdue(block.item.task)}
                                 timeLabel={block.item.label}
+                                savingEstado={
+                                  savingTaskId === block.item.task._id ? savingEstado : null
+                                }
+                                onChangeEstado={changeEstado}
+                                onCancelar={confirmCancelar}
                               />
                             );
                           })}
