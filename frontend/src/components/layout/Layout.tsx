@@ -202,6 +202,7 @@ const Layout: React.FC = () => {
           { name: 'Mapa en vivo', href: '/admin/mapa-vivo', icon: MapPin },
           { name: 'Mapa del día', href: '/admin/mapa-dia', icon: Route },
           { name: 'Recomendación', href: '/admin/recomendar-tecnico', icon: Lightbulb },
+          { name: 'Técnicos', href: '/admin/tecnicos', icon: Users },
           { name: 'Tareas', href: '/tasks', icon: Calendar },
           { name: 'Tareas de Consorcio', href: '/admin/tareas-consorcio', icon: Building },
           { name: 'Avisos', href: '/admin/avisos', icon: Bell },

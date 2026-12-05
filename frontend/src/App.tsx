@@ -18,6 +18,7 @@ import Liquidaciones from './components/admin/Liquidaciones';
 import LiveMap from './components/admin/LiveMap';
 import DayMap from './components/admin/DayMap';
 import TecnicoRecommendPage from './components/admin/TecnicoRecommendPage';
+import TecnicoTasksPage from './components/admin/TecnicoTasksPage';
 import AvisosManagement from './components/admin/AvisosManagement';
 import ReclamosManagement from './components/admin/ReclamosManagement';
 import CatalogoHub from './components/admin/CatalogoHub';
@@ -145,6 +146,11 @@ const AppRoutes = () => {
         <Route path="/admin/recomendar-tecnico" element={
           <ProtectedRoute requiredRole="admin">
             <TecnicoRecommendPage />
+          </ProtectedRoute>
+        } />
+        <Route path="/admin/tecnicos" element={
+          <ProtectedRoute requiredRole="admin">
+            <TecnicoTasksPage />
           </ProtectedRoute>
         } />
 
