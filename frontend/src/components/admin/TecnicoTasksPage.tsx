@@ -16,6 +16,9 @@ import {
   Calendar,
   ChevronLeft,
   ChevronRight,
+  List,
+  LayoutList,
+  AlertTriangle,
 } from 'lucide-react';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { fetchUsers } from '../../store/slices/usersSlice';
@@ -24,12 +27,15 @@ import AdminPageHeader from '../common/AdminPageHeader';
 import { getErrorMessage } from '../../utils/errorMessage';
 import { showError } from '../../utils/toastUtils';
 import { normalizeColor, textColorForBg } from '../../utils/tecnicoColors';
+import { parseFranjaHoraria, toFechaEjecucionYmd } from '../../utils/franjaHoraria';
 import type { Task, TaskFilters, User } from '../../types';
 
 type DatePreset = 'yesterday' | 'day' | 'tomorrow' | 'opsWindow';
+type ViewMode = 'list' | 'agenda';
 
 const TECHS_PAGE_SIZE_OPTIONS = [20, 50, 100] as const;
 const DEFAULT_TECHS_PAGE_SIZE = 20;
+const GAP_MINUTES = 30;
 
 const DATE_PRESETS: { value: DatePreset; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { value: 'yesterday', label: 'Ayer', icon: Sunset },
@@ -37,6 +43,40 @@ const DATE_PRESETS: { value: DatePreset; label: string; icon: React.ComponentTyp
   { value: 'tomorrow', label: 'Mañana', icon: Sunrise },
   { value: 'opsWindow', label: 'Semana (±1)', icon: Zap },
 ];
+
+const pad2 = (n: number) => String(n).padStart(2, '0');
+
+const todayYmdLocal = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+};
+
+const hmToMinutes = (hm: string) => {
+  const [h, m] = hm.split(':').map(Number);
+  return h * 60 + m;
+};
+
+const minutesToHm = (mins: number) => {
+  const h = Math.floor(mins / 60) % 24;
+  const m = mins % 60;
+  return `${pad2(h)}:${pad2(m)}`;
+};
+
+const isTaskOverdue = (task: Task, now = new Date()): boolean => {
+  if (task.estado === 'completada' || task.estado === 'cancelada') return false;
+  const ymd = toFechaEjecucionYmd(task.fechaEjecucion);
+  if (!ymd) return false;
+  const today = todayYmdLocal();
+  if (ymd > today) return false;
+  if (ymd < today) return true;
+
+  const franja = parseFranjaHoraria(task.franja_horaria);
+  if (!franja) return false; // hoy sin horario: no marcar atrasada por reloj
+  if (franja.crossesMidnight) return false;
+
+  const nowMins = now.getHours() * 60 + now.getMinutes();
+  return nowMins > hmToMinutes(franja.endTime);
+};
 
 const statusChip = (estado: string) => {
   if (estado === 'completada') {
@@ -51,12 +91,144 @@ const statusChip = (estado: string) => {
   return 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200';
 };
 
+const borderColorForEstado = (estado: string) => {
+  if (estado === 'completada') return '#22c55e';
+  if (estado === 'en progreso') return '#3b82f6';
+  if (estado === 'cancelada') return '#ef4444';
+  return '#f59e0b';
+};
+
+type TimedItem = {
+  task: Task;
+  startMin: number;
+  endMin: number;
+  label: string;
+};
+
+type AgendaBlock =
+  | { kind: 'task'; item: TimedItem }
+  | { kind: 'gap'; from: string; to: string; minutes: number }
+  | { kind: 'unscheduled'; task: Task };
+
+const buildAgendaBlocks = (tasks: Task[]): AgendaBlock[] => {
+  const timed: TimedItem[] = [];
+  const unscheduled: Task[] = [];
+
+  for (const task of tasks) {
+    const franja = parseFranjaHoraria(task.franja_horaria);
+    if (!franja || franja.crossesMidnight) {
+      unscheduled.push(task);
+      continue;
+    }
+    const startMin = hmToMinutes(franja.startTime);
+    let endMin = hmToMinutes(franja.endTime);
+    if (endMin <= startMin) endMin = startMin + 60;
+    timed.push({
+      task,
+      startMin,
+      endMin,
+      label: `${franja.startTime} – ${franja.endTime}`,
+    });
+  }
+
+  timed.sort((a, b) => a.startMin - b.startMin || a.endMin - b.endMin);
+
+  const blocks: AgendaBlock[] = [];
+  for (const task of unscheduled) {
+    blocks.push({ kind: 'unscheduled', task });
+  }
+
+  let cursor = -1;
+  for (const item of timed) {
+    if (cursor >= 0 && item.startMin - cursor >= GAP_MINUTES) {
+      blocks.push({
+        kind: 'gap',
+        from: minutesToHm(cursor),
+        to: minutesToHm(item.startMin),
+        minutes: item.startMin - cursor,
+      });
+    }
+    blocks.push({ kind: 'task', item });
+    cursor = Math.max(cursor, item.endMin);
+  }
+  return blocks;
+};
+
+const TaskCard: React.FC<{
+  task: Task;
+  overdue?: boolean;
+  timeLabel?: string;
+}> = ({ task, overdue, timeLabel }) => (
+  <Link
+    to={`/tasks/${task._id}`}
+    className="block rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800 p-3.5 hover:border-blue-400 dark:hover:border-blue-500 hover:shadow-sm transition-all"
+    style={{
+      borderLeftWidth: 4,
+      borderLeftColor: overdue ? '#dc2626' : borderColorForEstado(task.estado),
+    }}
+  >
+    <div className="flex flex-wrap items-start gap-2 justify-between">
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-2 mb-1">
+          <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-700">
+            #{task.numero}
+          </span>
+          <h3 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-white truncate">
+            {task.titulo}
+          </h3>
+          {task.vip ? (
+            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">
+              VIP
+            </span>
+          ) : null}
+          {overdue ? (
+            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-200">
+              Atrasada
+            </span>
+          ) : null}
+          <span
+            className={`inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full ${statusChip(
+              task.estado
+            )}`}
+          >
+            {task.estado === 'completada' ? <CheckCircle className="h-3 w-3" /> : null}
+            {task.estado === 'cancelada' ? <XCircle className="h-3 w-3" /> : null}
+            {task.estado}
+          </span>
+        </div>
+        <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-600 dark:text-slate-400">
+          {task.fechaEjecucion ? (
+            <span className="inline-flex items-center gap-1">
+              <Calendar className="h-3.5 w-3.5" />
+              {String(task.fechaEjecucion).slice(0, 10)}
+            </span>
+          ) : null}
+          {timeLabel || task.franja_horaria ? (
+            <span className="inline-flex items-center gap-1">
+              <Clock className="h-3.5 w-3.5" />
+              {timeLabel || task.franja_horaria}
+            </span>
+          ) : null}
+          {task.cliente ? <span>{task.cliente}</span> : null}
+          {task.direccion ? (
+            <span className="inline-flex items-center gap-1 truncate max-w-[220px]">
+              <MapPin className="h-3.5 w-3.5 flex-shrink-0" />
+              {task.direccion}
+            </span>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  </Link>
+);
+
 const TecnicoTasksPage: React.FC = () => {
   const dispatch = useAppDispatch();
   const { users, loading: usersLoading } = useAppSelector((s) => s.users);
 
   const [tecnicoId, setTecnicoId] = useState('');
   const [datePreset, setDatePreset] = useState<DatePreset>('day');
+  const [viewMode, setViewMode] = useState<ViewMode>('list');
   const [estado, setEstado] = useState('');
   const [search, setSearch] = useState('');
   const [techQuery, setTechQuery] = useState('');
@@ -95,12 +267,10 @@ const TecnicoTasksPage: React.FC = () => {
     return filteredTecnicos.slice(start, start + techsPageSize);
   }, [filteredTecnicos, techPage, techsPageSize, techTotalPages]);
 
-  // Al buscar o cambiar tamaño de página, volver a la 1
   useEffect(() => {
     setTechPage(1);
   }, [techQuery, techsPageSize]);
 
-  // Si el filtro achica resultados, no quedar en una página vacía
   useEffect(() => {
     if (techPage > techTotalPages) setTechPage(techTotalPages);
   }, [techPage, techTotalPages]);
@@ -135,7 +305,6 @@ const TecnicoTasksPage: React.FC = () => {
         };
         if (q.length >= 2) {
           filters.q = q;
-          // Búsqueda: histórico de ese técnico (sin ventana de fechas)
         } else {
           filters.upcomingFilter = datePreset;
           if (estado) filters.estado = estado;
@@ -144,7 +313,6 @@ const TecnicoTasksPage: React.FC = () => {
         const loaded = await dispatch(fetchTasks(filters)).unwrap();
         if (cancelled) return;
         let rows = Array.isArray(loaded) ? loaded : [];
-        // Si hay búsqueda + estado, filtrar en cliente (la API con q no siempre combina estado)
         if (q.length >= 2 && estado) {
           rows = rows.filter((t) => t.estado === estado);
         }
@@ -166,29 +334,70 @@ const TecnicoTasksPage: React.FC = () => {
     };
   }, [dispatch, tecnicoId, datePreset, estado, search]);
 
-  const counts = useMemo(() => {
-    const base = { total: tasks.length, pendiente: 0, 'en progreso': 0, completada: 0, cancelada: 0 };
+  const followUp = useMemo(() => {
+    const base = {
+      total: tasks.length,
+      pendiente: 0,
+      'en progreso': 0,
+      completada: 0,
+      cancelada: 0,
+      atrasadas: 0,
+      vipAbiertas: 0,
+    };
     for (const t of tasks) {
       const key = t.estado as keyof typeof base;
-      if (key in base && key !== 'total') base[key] += 1;
+      if (key in base && typeof base[key] === 'number' && key !== 'total') {
+        (base as Record<string, number>)[key] += 1;
+      }
+      if (isTaskOverdue(t)) base.atrasadas += 1;
+      if (t.vip && t.estado !== 'completada' && t.estado !== 'cancelada') {
+        base.vipAbiertas += 1;
+      }
     }
-    return base;
+
+    let semaforo: 'verde' | 'amarillo' | 'rojo' = 'verde';
+    if (base.atrasadas > 0 || base.vipAbiertas > 0) semaforo = 'rojo';
+    else if (base.pendiente > 0 || base['en progreso'] > 0) semaforo = 'amarillo';
+    else if (base.total === 0) semaforo = 'amarillo';
+
+    return { ...base, semaforo };
+  }, [tasks]);
+
+  const agendaByDay = useMemo(() => {
+    const map = new Map<string, Task[]>();
+    for (const t of tasks) {
+      const ymd = toFechaEjecucionYmd(t.fechaEjecucion) || 'sin-fecha';
+      if (!map.has(ymd)) map.set(ymd, []);
+      map.get(ymd)!.push(t);
+    }
+    return [...map.entries()].sort(([a], [b]) => a.localeCompare(b));
   }, [tasks]);
 
   const techColor = normalizeColor(selectedTecnico?.color);
   const techText = techColor ? textColorForBg(techColor) : undefined;
 
+  const semaforoStyles = {
+    verde: 'bg-green-500',
+    amarillo: 'bg-amber-400',
+    rojo: 'bg-red-500',
+  } as const;
+
+  const semaforoLabel = {
+    verde: 'Al día',
+    amarillo: 'Con carga',
+    rojo: 'Requiere atención',
+  } as const;
+
   return (
     <div className="pb-6 animate-fadeIn space-y-4">
       <AdminPageHeader
         title="Técnicos"
-        description="Elegí un técnico y mirá sus tareas del día, otros días o la semana"
+        description="Seguimiento por técnico: día, semana, lista o agenda con huecos"
         eyebrow="Operación"
         icon={<Users className="h-5 w-5" />}
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 min-h-[60vh]">
-        {/* Lista de técnicos */}
         <aside className="lg:col-span-4 xl:col-span-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800 overflow-hidden flex flex-col max-h-[70vh] lg:max-h-none">
           <div className="p-3 border-b border-slate-200 dark:border-slate-700 space-y-2">
             <div className="relative">
@@ -293,7 +502,6 @@ const TecnicoTasksPage: React.FC = () => {
           ) : null}
         </aside>
 
-        {/* Panel de tareas */}
         <section className="lg:col-span-8 xl:col-span-9 space-y-3">
           {!tecnicoId ? (
             <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-600 bg-white/60 dark:bg-gray-800/60 p-10 text-center">
@@ -308,7 +516,7 @@ const TecnicoTasksPage: React.FC = () => {
           ) : (
             <>
               <div
-                className="rounded-2xl border border-slate-200 dark:border-slate-700 p-4 flex flex-wrap items-center gap-3 justify-between"
+                className="rounded-2xl border border-slate-200 dark:border-slate-700 p-4 space-y-3"
                 style={
                   techColor
                     ? {
@@ -318,73 +526,145 @@ const TecnicoTasksPage: React.FC = () => {
                     : undefined
                 }
               >
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <h2 className="text-lg font-bold text-slate-900 dark:text-white truncate">
-                      {selectedTecnico?.nombre || 'Técnico'}
-                    </h2>
-                    {techColor ? (
+                <div className="flex flex-wrap items-center gap-3 justify-between">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
                       <span
-                        className="text-[10px] font-bold px-2 py-0.5 rounded-full"
-                        style={{ background: techColor, color: techText }}
-                      >
-                        Color agenda
+                        className={`h-2.5 w-2.5 rounded-full ${semaforoStyles[followUp.semaforo]}`}
+                        title={semaforoLabel[followUp.semaforo]}
+                      />
+                      <h2 className="text-lg font-bold text-slate-900 dark:text-white truncate">
+                        {selectedTecnico?.nombre || 'Técnico'}
+                      </h2>
+                      <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                        {semaforoLabel[followUp.semaforo]}
                       </span>
-                    ) : null}
-                  </div>
-                  <div className="mt-1 flex flex-wrap gap-3 text-xs text-slate-600 dark:text-slate-300">
-                    {selectedTecnico?.telefono ? (
-                      <span className="inline-flex items-center gap-1">
-                        <Phone className="h-3.5 w-3.5" />
-                        {selectedTecnico.telefono}
-                      </span>
-                    ) : null}
-                    {selectedTecnico?.localidad ? (
-                      <span className="inline-flex items-center gap-1">
-                        <MapPin className="h-3.5 w-3.5" />
-                        {selectedTecnico.localidad}
-                      </span>
-                    ) : null}
+                      {techColor ? (
+                        <span
+                          className="text-[10px] font-bold px-2 py-0.5 rounded-full"
+                          style={{ background: techColor, color: techText }}
+                        >
+                          Color agenda
+                        </span>
+                      ) : null}
+                    </div>
+                    <div className="mt-1 flex flex-wrap gap-3 text-xs text-slate-600 dark:text-slate-300">
+                      {selectedTecnico?.telefono ? (
+                        <span className="inline-flex items-center gap-1">
+                          <Phone className="h-3.5 w-3.5" />
+                          {selectedTecnico.telefono}
+                        </span>
+                      ) : null}
+                      {selectedTecnico?.localidad ? (
+                        <span className="inline-flex items-center gap-1">
+                          <MapPin className="h-3.5 w-3.5" />
+                          {selectedTecnico.localidad}
+                        </span>
+                      ) : null}
+                    </div>
                   </div>
                 </div>
-                <div className="flex flex-wrap gap-2 text-xs">
-                  <span className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-700 font-medium">
-                    {counts.total} tareas
-                  </span>
-                  <span className="px-2.5 py-1 rounded-lg bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200">
-                    {counts.pendiente} pend.
-                  </span>
-                  <span className="px-2.5 py-1 rounded-lg bg-blue-100 dark:bg-blue-900/40 text-blue-800 dark:text-blue-200">
-                    {counts['en progreso']} prog.
-                  </span>
-                  <span className="px-2.5 py-1 rounded-lg bg-green-100 dark:bg-green-900/40 text-green-800 dark:text-green-200">
-                    {counts.completada} ok
-                  </span>
+
+                {/* Tablero de seguimiento */}
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+                  <div className="rounded-xl bg-white/80 dark:bg-gray-900/50 border border-slate-200/80 dark:border-slate-600 px-3 py-2">
+                    <p className="text-[10px] uppercase tracking-wide text-slate-500">Total</p>
+                    <p className="text-lg font-bold text-slate-900 dark:text-white">{followUp.total}</p>
+                  </div>
+                  <div className="rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200/60 dark:border-amber-800 px-3 py-2">
+                    <p className="text-[10px] uppercase tracking-wide text-amber-700 dark:text-amber-300">
+                      Pendientes
+                    </p>
+                    <p className="text-lg font-bold text-amber-800 dark:text-amber-200">
+                      {followUp.pendiente}
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-blue-50 dark:bg-blue-900/20 border border-blue-200/60 dark:border-blue-800 px-3 py-2">
+                    <p className="text-[10px] uppercase tracking-wide text-blue-700 dark:text-blue-300">
+                      En progreso
+                    </p>
+                    <p className="text-lg font-bold text-blue-800 dark:text-blue-200">
+                      {followUp['en progreso']}
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-green-50 dark:bg-green-900/20 border border-green-200/60 dark:border-green-800 px-3 py-2">
+                    <p className="text-[10px] uppercase tracking-wide text-green-700 dark:text-green-300">
+                      Completadas
+                    </p>
+                    <p className="text-lg font-bold text-green-800 dark:text-green-200">
+                      {followUp.completada}
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-red-50 dark:bg-red-900/25 border border-red-200/60 dark:border-red-800 px-3 py-2">
+                    <p className="text-[10px] uppercase tracking-wide text-red-700 dark:text-red-300 flex items-center gap-1">
+                      <AlertTriangle className="h-3 w-3" /> Atrasadas
+                    </p>
+                    <p className="text-lg font-bold text-red-800 dark:text-red-200">
+                      {followUp.atrasadas}
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-violet-50 dark:bg-violet-900/20 border border-violet-200/60 dark:border-violet-800 px-3 py-2">
+                    <p className="text-[10px] uppercase tracking-wide text-violet-700 dark:text-violet-300">
+                      VIP abiertas
+                    </p>
+                    <p className="text-lg font-bold text-violet-800 dark:text-violet-200">
+                      {followUp.vipAbiertas}
+                    </p>
+                  </div>
                 </div>
               </div>
 
               <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800 p-3 space-y-3">
-                <div className="flex flex-wrap gap-2">
-                  {DATE_PRESETS.map((p) => {
-                    const Icon = p.icon;
-                    const active = datePreset === p.value && search.trim().length < 2;
-                    return (
-                      <button
-                        key={p.value}
-                        type="button"
-                        disabled={search.trim().length >= 2}
-                        onClick={() => setDatePreset(p.value)}
-                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-lg transition-colors disabled:opacity-40 ${
-                          active
-                            ? 'bg-blue-600 text-white'
-                            : 'bg-slate-50 dark:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-600'
-                        }`}
-                      >
-                        <Icon className="h-3.5 w-3.5" />
-                        {p.label}
-                      </button>
-                    );
-                  })}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap gap-2">
+                    {DATE_PRESETS.map((p) => {
+                      const Icon = p.icon;
+                      const active = datePreset === p.value && search.trim().length < 2;
+                      return (
+                        <button
+                          key={p.value}
+                          type="button"
+                          disabled={search.trim().length >= 2}
+                          onClick={() => setDatePreset(p.value)}
+                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-lg transition-colors disabled:opacity-40 ${
+                            active
+                              ? 'bg-blue-600 text-white'
+                              : 'bg-slate-50 dark:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-600'
+                          }`}
+                        >
+                          <Icon className="h-3.5 w-3.5" />
+                          {p.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-600 p-0.5 bg-slate-50 dark:bg-slate-900">
+                    <button
+                      type="button"
+                      onClick={() => setViewMode('list')}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md ${
+                        viewMode === 'list'
+                          ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm'
+                          : 'text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      <List className="h-3.5 w-3.5" />
+                      Lista
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setViewMode('agenda')}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md ${
+                        viewMode === 'agenda'
+                          ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm'
+                          : 'text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      <LayoutList className="h-3.5 w-3.5" />
+                      Agenda
+                    </button>
+                  </div>
                 </div>
 
                 <div className="flex flex-col sm:flex-row gap-2">
@@ -427,80 +707,70 @@ const TecnicoTasksPage: React.FC = () => {
                   <Calendar className="h-8 w-8 mx-auto mb-2 opacity-60" />
                   No hay tareas para este filtro
                 </div>
-              ) : (
+              ) : viewMode === 'list' ? (
                 <ul className="space-y-2">
                   {tasks.map((task) => (
                     <li key={task._id}>
-                      <Link
-                        to={`/tasks/${task._id}`}
-                        className="block rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800 p-3.5 hover:border-blue-400 dark:hover:border-blue-500 hover:shadow-sm transition-all"
-                        style={{
-                          borderLeftWidth: 4,
-                          borderLeftColor:
-                            task.estado === 'completada'
-                              ? '#22c55e'
-                              : task.estado === 'en progreso'
-                                ? '#3b82f6'
-                                : task.estado === 'cancelada'
-                                  ? '#ef4444'
-                                  : '#f59e0b',
-                        }}
-                      >
-                        <div className="flex flex-wrap items-start gap-2 justify-between">
-                          <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-2 mb-1">
-                              <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-700">
-                                #{task.numero}
-                              </span>
-                              <h3 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-white truncate">
-                                {task.titulo}
-                              </h3>
-                              {task.vip ? (
-                                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">
-                                  VIP
-                                </span>
-                              ) : null}
-                              <span
-                                className={`inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full ${statusChip(
-                                  task.estado
-                                )}`}
-                              >
-                                {task.estado === 'completada' ? (
-                                  <CheckCircle className="h-3 w-3" />
-                                ) : null}
-                                {task.estado === 'cancelada' ? (
-                                  <XCircle className="h-3 w-3" />
-                                ) : null}
-                                {task.estado}
-                              </span>
-                            </div>
-                            <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-600 dark:text-slate-400">
-                              {task.fechaEjecucion ? (
-                                <span className="inline-flex items-center gap-1">
-                                  <Calendar className="h-3.5 w-3.5" />
-                                  {String(task.fechaEjecucion).slice(0, 10)}
-                                </span>
-                              ) : null}
-                              {task.franja_horaria ? (
-                                <span className="inline-flex items-center gap-1">
-                                  <Clock className="h-3.5 w-3.5" />
-                                  {task.franja_horaria}
-                                </span>
-                              ) : null}
-                              {task.cliente ? <span>{task.cliente}</span> : null}
-                              {task.direccion ? (
-                                <span className="inline-flex items-center gap-1 truncate max-w-[220px]">
-                                  <MapPin className="h-3.5 w-3.5 flex-shrink-0" />
-                                  {task.direccion}
-                                </span>
-                              ) : null}
-                            </div>
-                          </div>
-                        </div>
-                      </Link>
+                      <TaskCard task={task} overdue={isTaskOverdue(task)} />
                     </li>
                   ))}
                 </ul>
+              ) : (
+                <div className="space-y-4">
+                  {agendaByDay.map(([ymd, dayTasks]) => {
+                    const blocks = buildAgendaBlocks(dayTasks);
+                    return (
+                      <div
+                        key={ymd}
+                        className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800 overflow-hidden"
+                      >
+                        <div className="px-3.5 py-2 border-b border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/50 flex items-center gap-2">
+                          <Calendar className="h-4 w-4 text-blue-600" />
+                          <span className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+                            {ymd === 'sin-fecha' ? 'Sin fecha' : ymd}
+                          </span>
+                          <span className="text-xs text-slate-500">
+                            {dayTasks.length} tarea{dayTasks.length === 1 ? '' : 's'}
+                          </span>
+                        </div>
+                        <div className="p-3 space-y-2">
+                          {blocks.map((block, idx) => {
+                            if (block.kind === 'gap') {
+                              return (
+                                <div
+                                  key={`gap-${ymd}-${idx}`}
+                                  className="rounded-lg border border-dashed border-slate-300 dark:border-slate-600 px-3 py-2 text-xs text-slate-500 dark:text-slate-400 flex items-center gap-2"
+                                >
+                                  <Clock className="h-3.5 w-3.5" />
+                                  Hueco libre {block.from} – {block.to}
+                                  <span className="text-slate-400">({block.minutes} min)</span>
+                                </div>
+                              );
+                            }
+                            if (block.kind === 'unscheduled') {
+                              return (
+                                <TaskCard
+                                  key={block.task._id}
+                                  task={block.task}
+                                  overdue={isTaskOverdue(block.task)}
+                                  timeLabel="Sin horario"
+                                />
+                              );
+                            }
+                            return (
+                              <TaskCard
+                                key={block.item.task._id}
+                                task={block.item.task}
+                                overdue={isTaskOverdue(block.item.task)}
+                                timeLabel={block.item.label}
+                              />
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               )}
             </>
           )}
