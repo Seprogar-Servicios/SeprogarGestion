@@ -14,6 +14,8 @@ import {
   AlertCircle,
   Phone,
   Calendar,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { fetchUsers } from '../../store/slices/usersSlice';
@@ -25,6 +27,9 @@ import { normalizeColor, textColorForBg } from '../../utils/tecnicoColors';
 import type { Task, TaskFilters, User } from '../../types';
 
 type DatePreset = 'yesterday' | 'day' | 'tomorrow' | 'opsWindow';
+
+const TECHS_PAGE_SIZE_OPTIONS = [20, 50, 100] as const;
+const DEFAULT_TECHS_PAGE_SIZE = 20;
 
 const DATE_PRESETS: { value: DatePreset; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { value: 'yesterday', label: 'Ayer', icon: Sunset },
@@ -55,6 +60,8 @@ const TecnicoTasksPage: React.FC = () => {
   const [estado, setEstado] = useState('');
   const [search, setSearch] = useState('');
   const [techQuery, setTechQuery] = useState('');
+  const [techPage, setTechPage] = useState(1);
+  const [techsPageSize, setTechsPageSize] = useState<number>(DEFAULT_TECHS_PAGE_SIZE);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [loading, setLoading] = useState(false);
 
@@ -79,6 +86,32 @@ const TecnicoTasksPage: React.FC = () => {
         (t.telefono || '').toLowerCase().includes(q)
     );
   }, [tecnicos, techQuery]);
+
+  const techTotalPages = Math.max(1, Math.ceil(filteredTecnicos.length / techsPageSize));
+
+  const pagedTecnicos = useMemo(() => {
+    const page = Math.min(Math.max(1, techPage), techTotalPages);
+    const start = (page - 1) * techsPageSize;
+    return filteredTecnicos.slice(start, start + techsPageSize);
+  }, [filteredTecnicos, techPage, techsPageSize, techTotalPages]);
+
+  // Al buscar o cambiar tamaño de página, volver a la 1
+  useEffect(() => {
+    setTechPage(1);
+  }, [techQuery, techsPageSize]);
+
+  // Si el filtro achica resultados, no quedar en una página vacía
+  useEffect(() => {
+    if (techPage > techTotalPages) setTechPage(techTotalPages);
+  }, [techPage, techTotalPages]);
+
+  const selectTecnico = (id: string) => {
+    setTecnicoId(id);
+    const idx = filteredTecnicos.findIndex((t) => t._id === id);
+    if (idx >= 0) {
+      setTechPage(Math.floor(idx / techsPageSize) + 1);
+    }
+  };
 
   const selectedTecnico: User | undefined = useMemo(
     () => tecnicos.find((t) => t._id === tecnicoId),
@@ -157,7 +190,7 @@ const TecnicoTasksPage: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 min-h-[60vh]">
         {/* Lista de técnicos */}
         <aside className="lg:col-span-4 xl:col-span-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800 overflow-hidden flex flex-col max-h-[70vh] lg:max-h-none">
-          <div className="p-3 border-b border-slate-200 dark:border-slate-700">
+          <div className="p-3 border-b border-slate-200 dark:border-slate-700 space-y-2">
             <div className="relative">
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
               <input
@@ -168,19 +201,37 @@ const TecnicoTasksPage: React.FC = () => {
                 className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-gray-900 text-slate-900 dark:text-white"
               />
             </div>
-            <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-              {usersLoading ? 'Cargando…' : `${filteredTecnicos.length} técnicos`}
-            </p>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {usersLoading
+                  ? 'Cargando…'
+                  : `${filteredTecnicos.length} técnico${filteredTecnicos.length === 1 ? '' : 's'}`}
+              </p>
+              <label className="flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400">
+                Por pág.
+                <select
+                  value={techsPageSize}
+                  onChange={(e) => setTechsPageSize(Number(e.target.value))}
+                  className="rounded-md border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 px-1.5 py-0.5 text-[11px] text-slate-800 dark:text-slate-100"
+                >
+                  {TECHS_PAGE_SIZE_OPTIONS.map((n) => (
+                    <option key={n} value={n}>
+                      {n}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
           </div>
-          <div className="flex-1 overflow-y-auto p-2 space-y-1">
-            {filteredTecnicos.map((t) => {
+          <div className="flex-1 overflow-y-auto p-2 space-y-1 min-h-0">
+            {pagedTecnicos.map((t) => {
               const active = t._id === tecnicoId;
               const c = normalizeColor(t.color);
               return (
                 <button
                   key={t._id}
                   type="button"
-                  onClick={() => setTecnicoId(t._id)}
+                  onClick={() => selectTecnico(t._id)}
                   className={`w-full text-left px-3 py-2.5 rounded-xl transition-colors flex items-center gap-2.5 ${
                     active
                       ? 'bg-blue-600 text-white shadow-sm'
@@ -215,6 +266,31 @@ const TecnicoTasksPage: React.FC = () => {
               <p className="text-sm text-slate-500 p-3">No hay técnicos con ese filtro.</p>
             ) : null}
           </div>
+          {filteredTecnicos.length > 0 ? (
+            <div className="p-2 border-t border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2">
+              <button
+                type="button"
+                disabled={techPage <= 1}
+                onClick={() => setTechPage((p) => Math.max(1, p - 1))}
+                className="inline-flex items-center gap-0.5 px-2 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-600 text-slate-700 dark:text-slate-200 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-700"
+              >
+                <ChevronLeft className="h-3.5 w-3.5" />
+                Ant.
+              </button>
+              <span className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                {Math.min(techPage, techTotalPages)} / {techTotalPages}
+              </span>
+              <button
+                type="button"
+                disabled={techPage >= techTotalPages}
+                onClick={() => setTechPage((p) => Math.min(techTotalPages, p + 1))}
+                className="inline-flex items-center gap-0.5 px-2 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-600 text-slate-700 dark:text-slate-200 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-700"
+              >
+                Sig.
+                <ChevronRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          ) : null}
         </aside>
 
         {/* Panel de tareas */}
