@@ -76,13 +76,23 @@ tareaLiquidacionSchema.virtual('repartida').get(function() {
   return this.gananciaTotal - this.gananciaMaterial;
 });
 
+function porcentajeTecnicoDeLiquidacion(doc) {
+  const raw = doc?.tarea?.tecnicos?.[0]?.porcentajeTecnico;
+  let porcentaje = raw == null || Number.isNaN(Number(raw)) ? 0.7 : Number(raw);
+  // Compat: si alguien guardó 70 en vez de 0.7
+  if (porcentaje > 1) porcentaje = porcentaje / 100;
+  return Math.min(1, Math.max(0, porcentaje));
+}
+
 tareaLiquidacionSchema.virtual('pagoTecnico').get(function() {
-  const porcentaje = this.tarea?.tecnicos?.[0]?.porcentajeTecnico || 0.7;
+  const porcentaje = porcentajeTecnicoDeLiquidacion(this);
   return this.repartida * porcentaje;
 });
 
 tareaLiquidacionSchema.virtual('futurgas').get(function() {
-  return (this.repartida * 0.3) + this.gananciaMaterial;
+  const porcentaje = porcentajeTecnicoDeLiquidacion(this);
+  const porcentajeEmpresa = 1 - porcentaje;
+  return (this.repartida * porcentajeEmpresa) + this.gananciaMaterial;
 });
 
 tareaLiquidacionSchema.virtual('pago15Dias').get(function() {

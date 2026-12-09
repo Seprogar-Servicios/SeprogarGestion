@@ -225,7 +225,7 @@ const AvisosManagement: React.FC = () => {
 
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-3 sm:p-6 bg-black/50 backdrop-blur-sm">
-          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl w-full max-w-md lg:max-w-lg max-h-[90vh] overflow-y-auto">
+          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl w-full max-w-2xl lg:max-w-3xl xl:max-w-4xl max-h-[90vh] overflow-y-auto">
             <div className="p-6">
               <div className="flex items-center justify-between mb-6 bg-gradient-to-r from-amber-500 to-orange-600 p-4 -mx-6 -mt-6 rounded-t-xl">
                 <h3 className="text-xl font-bold text-white">
@@ -237,6 +237,7 @@ const AvisosManagement: React.FC = () => {
               </div>
 
               <form onSubmit={handleSave} onKeyDown={preventEnterSubmit} className="space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Título *</label>
                   <input
@@ -246,19 +247,6 @@ const AvisosManagement: React.FC = () => {
                     placeholder='Ej. "Técnico no trabaja mañana"'
                     value={form.titulo}
                     onChange={(e) => setForm({ ...form, titulo: e.target.value })}
-                    className="block w-full px-3 py-2.5 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Mensaje *</label>
-                  <textarea
-                    required
-                    rows={4}
-                    maxLength={1000}
-                    placeholder="Detalle del aviso…"
-                    value={form.mensaje}
-                    onChange={(e) => setForm({ ...form, mensaje: e.target.value })}
                     className="block w-full px-3 py-2.5 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
                 </div>
@@ -289,6 +277,20 @@ const AvisosManagement: React.FC = () => {
                       ? `Máximo ${MAX_DURACION_DIAS} días. Después del tiempo indicado deja de mostrarse.`
                       : `Ingresá un número entero y no superes ${MAX_DURACION_DIAS} días.`}
                   </p>
+                </div>
+
+                <div className="md:col-span-2">
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Mensaje *</label>
+                  <textarea
+                    required
+                    rows={4}
+                    maxLength={1000}
+                    placeholder="Detalle del aviso…"
+                    value={form.mensaje}
+                    onChange={(e) => setForm({ ...form, mensaje: e.target.value })}
+                    className="block w-full px-3 py-2.5 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
                 </div>
 
                 <div className="flex justify-end gap-3 pt-4">

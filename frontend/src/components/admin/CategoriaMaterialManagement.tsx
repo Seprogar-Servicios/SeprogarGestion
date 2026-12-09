@@ -304,7 +304,7 @@ const CategoriaMaterialManagement: React.FC<Props> = ({ embedded = false }) => {
       {/* Create/Edit Modal */}
       {showCreateModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-3 sm:p-6 bg-black/50 backdrop-blur-sm">
-          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl w-full max-w-md lg:max-w-lg xl:max-w-xl max-h-[90vh] overflow-y-auto">
+          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl w-full max-w-2xl lg:max-w-3xl xl:max-w-4xl max-h-[90vh] overflow-y-auto">
             <div className="p-6">
               <div className="flex items-center justify-between mb-6 bg-gradient-to-r from-blue-600 to-blue-800 p-4 -mx-6 -mt-6 rounded-t-xl">
                 <div className="flex items-center space-x-3">
@@ -333,6 +333,7 @@ const CategoriaMaterialManagement: React.FC<Props> = ({ embedded = false }) => {
               </div>
               
               <form onSubmit={editingCategoria ? handleUpdateCategoria : handleCreateCategoria} onKeyDown={preventEnterSubmit} className="space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="relative">
                   <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                     Nombre *
@@ -373,6 +374,7 @@ const CategoriaMaterialManagement: React.FC<Props> = ({ embedded = false }) => {
                       className="block w-full pl-10 pr-3 py-2.5 border border-gray-300 dark:border-gray-600 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white transition-colors"
                     />
                   </div>
+                </div>
                 </div>
 
                 <div className="flex justify-end space-x-3 pt-5">

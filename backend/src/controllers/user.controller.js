@@ -5,6 +5,25 @@ const Joi = require('joi');
 const { isSuperAdmin, isPrivilegedAdmin, MAX_SUPER_ADMINS } = require('../utils/roles');
 const { normalizeColor, nextAvailableColor } = require('../utils/tecnicoColors');
 
+/** UI puede mandar 0–100; en DB siempre fracción 0–1. */
+const normalizePorcentajeTecnicoBody = (body) => {
+  if (!body || typeof body !== 'object') return body;
+  if (!Object.prototype.hasOwnProperty.call(body, 'porcentajeTecnico')) return body;
+  const raw = body.porcentajeTecnico;
+  if (raw === '' || raw == null) {
+    delete body.porcentajeTecnico;
+    return body;
+  }
+  let n = Number(raw);
+  if (Number.isNaN(n)) {
+    delete body.porcentajeTecnico;
+    return body;
+  }
+  if (n > 1) n = n / 100;
+  body.porcentajeTecnico = Math.min(1, Math.max(0, Math.round(n * 10000) / 10000));
+  return body;
+};
+
 /** Normaliza especialidades[] + especialidad (legacy = primera). */
 const applyEspecialidadesPayload = (payload) => {
   if (!payload || typeof payload !== 'object') return payload;
@@ -123,6 +142,7 @@ const assertSuperAdminQuota = async ({ creatingSuper, promotingToSuper, demoting
 
 // Crear usuario (admin / super_admin)
 exports.createUser = async (req, res) => {
+  normalizePorcentajeTecnicoBody(req.body);
   const { error } = userRegisterSchema.validate(req.body);
   if (error) return res.status(400).json({ message: error.details[0].message });
   try {
@@ -203,6 +223,7 @@ exports.getUsers = async (req, res) => {
 
 // Actualizar usuario
 exports.updateUser = async (req, res) => {
+  normalizePorcentajeTecnicoBody(req.body);
   const { error } = userUpdateSchema.validate(req.body);
   if (error) return res.status(400).json({ message: error.details[0].message });
   try {

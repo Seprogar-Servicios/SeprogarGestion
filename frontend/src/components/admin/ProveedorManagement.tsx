@@ -203,7 +203,7 @@ const ProveedorManagement: React.FC = () => {
 
       {showCreateModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-3 sm:p-6 bg-black/50 backdrop-blur-sm">
-          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl w-full max-w-md lg:max-w-lg xl:max-w-xl">
+          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl w-full max-w-2xl lg:max-w-3xl xl:max-w-4xl">
             <div className="p-6">
               <div className="flex items-center justify-between mb-6 bg-gradient-to-r from-blue-600 to-blue-800 p-4 -mx-6 -mt-6 rounded-t-xl">
                 <h3 className="text-xl font-bold text-white">
@@ -223,6 +223,7 @@ const ProveedorManagement: React.FC = () => {
               </div>
 
               <form onSubmit={handleSubmit} onKeyDown={preventEnterSubmit} className="space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                     Nombre *
@@ -247,7 +248,7 @@ const ProveedorManagement: React.FC = () => {
                     className="w-full px-3 py-2.5 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
                   />
                 </div>
-                <label className="inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300 cursor-pointer">
+                <label className="inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300 cursor-pointer md:col-span-2">
                   <input
                     type="checkbox"
                     checked={formData.activo}
@@ -256,6 +257,7 @@ const ProveedorManagement: React.FC = () => {
                   />
                   Activo (visible en el select de tareas)
                 </label>
+                </div>
                 <div className="flex justify-end gap-3 pt-2">
                   <button
                     type="button"

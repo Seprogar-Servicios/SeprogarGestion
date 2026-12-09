@@ -126,7 +126,7 @@ const TaskQuickCreateModal: React.FC<TaskQuickCreateModalProps> = ({
       aria-modal="true"
     >
       <div
-        className="relative w-full max-w-md lg:max-w-lg xl:max-w-2xl my-4 rounded-2xl bg-white dark:bg-gray-800 shadow-2xl border border-gray-200 dark:border-gray-700 overflow-hidden"
+        className="relative w-full max-w-2xl lg:max-w-4xl xl:max-w-5xl 2xl:max-w-6xl my-4 rounded-2xl bg-white dark:bg-gray-800 shadow-2xl border border-gray-200 dark:border-gray-700 overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-gray-700">
@@ -147,6 +147,7 @@ const TaskQuickCreateModal: React.FC<TaskQuickCreateModalProps> = ({
           onKeyDown={preventEnterSubmit}
           className="px-5 py-4 space-y-3 max-h-[75vh] overflow-y-auto"
         >
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
           <div>
             <label className="block text-xs font-medium text-gray-600 dark:text-gray-300 mb-1">
               Número *
@@ -164,7 +165,7 @@ const TaskQuickCreateModal: React.FC<TaskQuickCreateModalProps> = ({
             </div>
           </div>
 
-          <div>
+          <div className="md:col-span-1 xl:col-span-2">
             <label className="block text-xs font-medium text-gray-600 dark:text-gray-300 mb-1">
               Título *
             </label>
@@ -177,36 +178,34 @@ const TaskQuickCreateModal: React.FC<TaskQuickCreateModalProps> = ({
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-medium text-gray-600 dark:text-gray-300 mb-1">
-                Fecha
-              </label>
-              <div className="relative">
-                <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-                <input
-                  type="date"
-                  value={form.fechaEjecucion}
-                  onChange={(e) => setForm({ ...form, fechaEjecucion: e.target.value })}
-                  className="w-full pl-9 pr-2 py-2.5 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm"
-                />
-              </div>
+          <div>
+            <label className="block text-xs font-medium text-gray-600 dark:text-gray-300 mb-1">
+              Fecha
+            </label>
+            <div className="relative">
+              <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+              <input
+                type="date"
+                value={form.fechaEjecucion}
+                onChange={(e) => setForm({ ...form, fechaEjecucion: e.target.value })}
+                className="w-full pl-9 pr-2 py-2.5 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm"
+              />
             </div>
-            <div className="flex items-end pb-1">
-              <label className="inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={form.allDay}
-                  onChange={(e) => setForm({ ...form, allDay: e.target.checked })}
-                  className="rounded border-gray-300"
-                />
-                Todo el día
-              </label>
-            </div>
+          </div>
+          <div className="flex items-end pb-1">
+            <label className="inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={form.allDay}
+                onChange={(e) => setForm({ ...form, allDay: e.target.checked })}
+                className="rounded border-gray-300"
+              />
+              Todo el día
+            </label>
           </div>
 
           {!form.allDay && (
-            <div className="grid grid-cols-2 gap-3">
+            <>
               <div>
                 <label className="block text-xs font-medium text-gray-600 dark:text-gray-300 mb-1">
                   Desde
@@ -235,7 +234,7 @@ const TaskQuickCreateModal: React.FC<TaskQuickCreateModalProps> = ({
                   />
                 </div>
               </div>
-            </div>
+            </>
           )}
 
           <div>
@@ -272,16 +271,19 @@ const TaskQuickCreateModal: React.FC<TaskQuickCreateModalProps> = ({
             </select>
           </div>
 
-          <label className="inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={form.vip}
-              onChange={(e) => setForm({ ...form, vip: e.target.checked })}
-              className="h-4 w-4 rounded border-gray-300 text-amber-600 focus:ring-amber-500"
-            />
-            VIP
-          </label>
+          <div className="flex items-end pb-1">
+            <label className="inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={form.vip}
+                onChange={(e) => setForm({ ...form, vip: e.target.checked })}
+                className="h-4 w-4 rounded border-gray-300 text-amber-600 focus:ring-amber-500"
+              />
+              VIP
+            </label>
+          </div>
 
+          <div className="md:col-span-2 xl:col-span-3">
           <AddressAutocomplete
             label="Dirección"
             value={form.direccion}
@@ -296,32 +298,31 @@ const TaskQuickCreateModal: React.FC<TaskQuickCreateModalProps> = ({
               setUbicacionCoords({ lat: s.lat, lng: s.lng });
             }}
           />
+          </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-medium text-gray-600 dark:text-gray-300 mb-1">
-                Datos extras
-              </label>
-              <input
-                type="text"
-                value={form.direccionExtra}
-                onChange={(e) => setForm({ ...form, direccionExtra: e.target.value })}
-                placeholder="Piso 2D, timbre…"
-                className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-gray-600 dark:text-gray-300 mb-1">
-                Entre calles
-              </label>
-              <input
-                type="text"
-                value={form.entreCalles}
-                onChange={(e) => setForm({ ...form, entreCalles: e.target.value })}
-                placeholder="Entre X y Y"
-                className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm"
-              />
-            </div>
+          <div>
+            <label className="block text-xs font-medium text-gray-600 dark:text-gray-300 mb-1">
+              Datos extras
+            </label>
+            <input
+              type="text"
+              value={form.direccionExtra}
+              onChange={(e) => setForm({ ...form, direccionExtra: e.target.value })}
+              placeholder="Piso 2D, timbre…"
+              className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-gray-600 dark:text-gray-300 mb-1">
+              Entre calles
+            </label>
+            <input
+              type="text"
+              value={form.entreCalles}
+              onChange={(e) => setForm({ ...form, entreCalles: e.target.value })}
+              placeholder="Entre X y Y"
+              className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm"
+            />
           </div>
 
           <div>
@@ -343,6 +344,7 @@ const TaskQuickCreateModal: React.FC<TaskQuickCreateModalProps> = ({
                 ))}
               </select>
             </div>
+          </div>
           </div>
 
           <TecnicoMultiSelect

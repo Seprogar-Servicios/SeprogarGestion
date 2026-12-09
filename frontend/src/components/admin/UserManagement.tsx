@@ -28,6 +28,28 @@ import AdminPageHeader from '../common/AdminPageHeader';
 import { preventEnterSubmit } from '../../utils/formGuards';
 import { isAdminRole, isSuperAdmin, roleLabel, MAX_SUPER_ADMINS } from '../../utils/roles';
 import AddressAutocomplete from '../common/AddressAutocomplete';
+
+/** UI usa 0–100; API/DB guarda fracción 0–1. */
+const fractionToPercentInput = (value?: number | null): number | '' => {
+  if (value == null || Number.isNaN(Number(value))) return '';
+  const n = Number(value);
+  if (n > 1) return Math.min(100, Math.max(0, Math.round(n)));
+  return Math.min(100, Math.max(0, Math.round(n * 100)));
+};
+
+const percentInputToFraction = (value: number | '' | undefined): number => {
+  if (value === '' || value == null) return 0;
+  const n = Number(value);
+  if (Number.isNaN(n)) return 0;
+  return Math.min(1, Math.max(0, n / 100));
+};
+
+const parsePercentInput = (raw: string): number | '' => {
+  if (raw.trim() === '') return '';
+  const n = Number(raw);
+  if (Number.isNaN(n)) return '';
+  return Math.min(100, Math.max(0, n));
+};
 import EspecialidadesMultiSelect from '../common/EspecialidadesMultiSelect';
 import TecnicoColorPicker from './TecnicoColorPicker';
 import { nextAvailableColor } from '../../utils/tecnicoColors';
@@ -98,7 +120,8 @@ const UserManagement: React.FC = () => {
     rol: 'super_admin' | 'admin' | 'usuario' | 'tecnico' | 'adminConsorcio';
     password?: string;
     confirmPassword?: string;
-    porcentajeTecnico?: number;
+    /** Porcentaje en UI (0–100). Vacío mientras se edita. */
+    porcentajeTecnico?: number | '';
     color?: string | null;
     especialidades: string[];
   }
@@ -116,7 +139,7 @@ const UserManagement: React.FC = () => {
     rol: 'usuario',
     password: '',
     confirmPassword: '',
-    porcentajeTecnico: 0,
+    porcentajeTecnico: 70 as number | '',
     color: null,
     especialidades: [],
   });
@@ -136,7 +159,7 @@ const UserManagement: React.FC = () => {
     confirmPassword: '',
     rol: 'usuario' as 'super_admin' | 'admin' | 'usuario' | 'adminConsorcio',
     especialidades: [] as string[],
-    porcentajeTecnico: 0,
+    porcentajeTecnico: 70 as number | '',
     color: '' as string,
   });
   const [createAddressCoords, setCreateAddressCoords] = useState<{
@@ -207,6 +230,16 @@ const UserManagement: React.FC = () => {
         }
         if (key === 'especialidades') return;
 
+        if (key === 'porcentajeTecnico') {
+          if (formData.rol !== 'usuario') return;
+          const next = percentInputToFraction(value as number | '');
+          const prev = Number(editingUser.porcentajeTecnico ?? 0);
+          if (Math.abs(prev - next) > 1e-9) {
+            updatedFields.porcentajeTecnico = next;
+          }
+          return;
+        }
+
         if (editingUser[key as keyof User] !== value) {
           updatedFields[key] = value;
         }
@@ -265,7 +298,7 @@ const UserManagement: React.FC = () => {
       rol: 'usuario',
       password: '',
       confirmPassword: '',
-      porcentajeTecnico: 0,
+      porcentajeTecnico: 70,
       color: null,
       especialidades: [],
     });
@@ -283,7 +316,7 @@ const UserManagement: React.FC = () => {
       confirmPassword: '',
       rol: 'usuario' as 'admin' | 'usuario' | 'adminConsorcio',
       especialidades: [],
-      porcentajeTecnico: 0,
+      porcentajeTecnico: 70,
       color: nextAvailableColor(takenColors) || '',
     });
     setCreateAddressCoords(null);
@@ -314,7 +347,10 @@ const UserManagement: React.FC = () => {
         rol: createFormData.rol,
         especialidades:
           createFormData.rol === 'usuario' ? createFormData.especialidades : [],
-        porcentajeTecnico: createFormData.rol === 'usuario' ? createFormData.porcentajeTecnico : undefined,
+        porcentajeTecnico:
+          createFormData.rol === 'usuario'
+            ? percentInputToFraction(createFormData.porcentajeTecnico)
+            : undefined,
         color: createFormData.rol === 'usuario' ? createFormData.color : undefined,
         ...(createAddressCoords
           ? {
@@ -352,7 +388,7 @@ const UserManagement: React.FC = () => {
       rol: target.rol as FormData['rol'],
       password: '',
       confirmPassword: '',
-      porcentajeTecnico: target.porcentajeTecnico || 0,
+      porcentajeTecnico: fractionToPercentInput(target.porcentajeTecnico ?? 0.7),
       color: target.color || nextAvailableColor(takenColors) || '',
       especialidades: especialidadIdsOf(target),
     });
@@ -910,7 +946,7 @@ const UserManagement: React.FC = () => {
       {/* Edit User Modal */}
       {showEditModal && editingUser && (
         <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-3 sm:p-6 bg-black/50 backdrop-blur-sm">
-          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl w-full max-w-md lg:max-w-lg xl:max-w-xl max-h-[90vh] overflow-y-auto">
+          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl w-full max-w-2xl lg:max-w-4xl xl:max-w-5xl 2xl:max-w-6xl max-h-[90vh] overflow-y-auto">
             <div className="p-6">
               <div className="flex items-center justify-between mb-6 bg-gradient-to-r from-blue-600 to-blue-800 p-4 -mx-6 -mt-6 rounded-t-xl">
                 <div className="flex items-center space-x-3">
@@ -936,6 +972,7 @@ const UserManagement: React.FC = () => {
               </div>
               
               <form onSubmit={handleUpdateUser} onKeyDown={preventEnterSubmit} className="space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                 <div className="space-y-1">
                   <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
                     Nombre
@@ -1006,6 +1043,7 @@ const UserManagement: React.FC = () => {
                   </div>
                 </div>
 
+                <div className="md:col-span-2 xl:col-span-3">
                 {(formData.rol === 'usuario' || formData.rol === 'tecnico') ? (
                   <AddressAutocomplete
                     label="Localidad (base del técnico)"
@@ -1041,6 +1079,7 @@ const UserManagement: React.FC = () => {
                     inputClassName="!py-3 !bg-gray-50 dark:!bg-gray-700 !border-0"
                   />
                 )}
+                </div>
 
                 <div>
                   <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
@@ -1084,26 +1123,32 @@ const UserManagement: React.FC = () => {
                     <div className="relative rounded-lg shadow-sm">
                       <input
                         type="number"
-                        step="0.01"
+                        inputMode="numeric"
+                        step="1"
                         min="0"
-                        max="1"
-                        value={formData.porcentajeTecnico || 0}
-                        onChange={(e) => setFormData({ ...formData, porcentajeTecnico: parseFloat(e.target.value) })}
-                        className="block w-full px-3 py-3 border-0 bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-white rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200"
-                        placeholder="0"
+                        max="100"
+                        value={formData.porcentajeTecnico === '' || formData.porcentajeTecnico == null ? '' : formData.porcentajeTecnico}
+                        onChange={(e) =>
+                          setFormData({
+                            ...formData,
+                            porcentajeTecnico: parsePercentInput(e.target.value),
+                          })
+                        }
+                        className="block w-full px-3 py-3 pr-10 border-0 bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-white rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200"
+                        placeholder="Ej: 70"
                       />
                       <div className="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
-                        <span className="text-gray-400 text-sm">({Math.round((formData.porcentajeTecnico || 0) * 100)}%)</span>
+                        <span className="text-gray-400 text-sm">%</span>
                       </div>
                     </div>
                     <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                      Porcentaje del pago que recibe el técnico (0 a 1, donde 0.7 = 70%)
+                      Porcentaje del pago que recibe el técnico (0 a 100)
                     </p>
                   </div>
                 )}
 
                 {formData.rol === 'usuario' && (
-                  <div className="space-y-1 sm:col-span-2">
+                  <div className="space-y-1 md:col-span-2 xl:col-span-3">
                     <EspecialidadesMultiSelect
                       options={especialidades || []}
                       value={formData.especialidades}
@@ -1116,7 +1161,7 @@ const UserManagement: React.FC = () => {
                 )}
 
                 {formData.rol === 'usuario' && (
-                  <div className="space-y-1 sm:col-span-2">
+                  <div className="space-y-1 md:col-span-2 xl:col-span-3">
                     <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
                       Color en calendario
                     </label>
@@ -1128,6 +1173,7 @@ const UserManagement: React.FC = () => {
                     />
                   </div>
                 )}
+                </div>
 
                 {/* Campos de contraseña opcionales */}
                 <div className="border-t border-gray-200 dark:border-gray-700 pt-4">
@@ -1141,7 +1187,7 @@ const UserManagement: React.FC = () => {
                     </p>
                   </div>
                   
-                  <div className="space-y-3">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-1">
                       <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
                         Nueva Contraseña
@@ -1231,7 +1277,7 @@ const UserManagement: React.FC = () => {
       {/* Create User Modal */}
       {showCreateModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-3 sm:p-6 bg-black/50 backdrop-blur-sm">
-          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl w-full max-w-md lg:max-w-lg xl:max-w-xl max-h-[90vh] overflow-y-auto">
+          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl w-full max-w-2xl lg:max-w-4xl xl:max-w-5xl 2xl:max-w-6xl max-h-[90vh] overflow-y-auto">
             <div className="p-6">
               <div className="flex items-center justify-between mb-6 bg-gradient-to-r from-blue-600 to-blue-800 p-4 -mx-6 -mt-6 rounded-t-xl">
                 <div className="flex items-center space-x-3">
@@ -1256,6 +1302,7 @@ const UserManagement: React.FC = () => {
               </div>
               
               <form onSubmit={handleCreateUser} onKeyDown={preventEnterSubmit} className="space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                 <div className="space-y-1">
                   <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
                     Nombre
@@ -1326,6 +1373,7 @@ const UserManagement: React.FC = () => {
                   </div>
                 </div>
 
+                <div className="md:col-span-2 xl:col-span-3">
                 {createFormData.rol === 'usuario' ? (
                   <AddressAutocomplete
                     label="Localidad (base del técnico)"
@@ -1361,6 +1409,7 @@ const UserManagement: React.FC = () => {
                     inputClassName="!py-3 !bg-gray-50 dark:!bg-gray-700 !border-0"
                   />
                 )}
+                </div>
 
                 <div className="space-y-1">
                   <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
@@ -1419,85 +1468,93 @@ const UserManagement: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-1">
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                      Rol
-                    </label>
-                    <div className="relative">
-                      <div className="relative">
-                        <select
-                          value={createFormData.rol}
-                          onChange={(e) => setCreateFormData({ ...createFormData, rol: e.target.value as 'super_admin' | 'admin' | 'usuario' | 'adminConsorcio' })}
-                          className="appearance-none block w-full pl-3 pr-10 py-3 text-base border-0 bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200"
-                        >
-                          <option value="usuario">Tecnico</option>
-                          <option value="admin">Administrador</option>
-                          <option value="adminConsorcio">Admin. de Consorcio</option>
-                          {viewerIsSuper && canAddSuperAdmin && (
-                            <option value="super_admin">Super Admin</option>
-                          )}
-                        </select>
-                        <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-400">
-                          <svg className="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
-                            <path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z" />
-                          </svg>
-                        </div>
-                      </div>
+                <div className="space-y-1">
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                    Rol
+                  </label>
+                  <div className="relative">
+                    <select
+                      value={createFormData.rol}
+                      onChange={(e) => setCreateFormData({ ...createFormData, rol: e.target.value as 'super_admin' | 'admin' | 'usuario' | 'adminConsorcio' })}
+                      className="appearance-none block w-full pl-3 pr-10 py-3 text-base border-0 bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200"
+                    >
+                      <option value="usuario">Tecnico</option>
+                      <option value="admin">Administrador</option>
+                      <option value="adminConsorcio">Admin. de Consorcio</option>
+                      {viewerIsSuper && canAddSuperAdmin && (
+                        <option value="super_admin">Super Admin</option>
+                      )}
+                    </select>
+                    <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-400">
+                      <svg className="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
+                        <path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z" />
+                      </svg>
                     </div>
                   </div>
+                </div>
 
-                  {createFormData.rol === 'usuario' && (
-                    <div className="space-y-1">
-                      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                        Porcentaje Técnico
-                      </label>
-                      <div className="relative rounded-lg shadow-sm">
-                        <input
-                          type="number"
-                          step="0.01"
-                          min="0"
-                          max="1"
-                          value={createFormData.porcentajeTecnico}
-                          onChange={(e) => setCreateFormData({ ...createFormData, porcentajeTecnico: parseFloat(e.target.value) })}
-                          className="block w-full px-3 py-3 border-0 bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-white rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200"
-                          placeholder="0"
-                        />
-                        <div className="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
-                          <span className="text-gray-400 text-sm">({Math.round(createFormData.porcentajeTecnico * 100)}%)</span>
-                        </div>
-                      </div>
-                      <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                        Porcentaje del pago (0 a 1)
-                      </p>
-                    </div>
-                  )}
-
-                  {createFormData.rol === 'usuario' && (
-                    <div className="space-y-1 sm:col-span-2">
-                      <EspecialidadesMultiSelect
-                        options={especialidades || []}
-                        value={createFormData.especialidades}
-                        onChange={(especialidades) =>
-                          setCreateFormData({ ...createFormData, especialidades })
+                {createFormData.rol === 'usuario' && (
+                  <div className="space-y-1">
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                      Porcentaje Técnico
+                    </label>
+                    <div className="relative rounded-lg shadow-sm">
+                      <input
+                        type="number"
+                        inputMode="numeric"
+                        step="1"
+                        min="0"
+                        max="100"
+                        value={
+                          createFormData.porcentajeTecnico === '' ||
+                          createFormData.porcentajeTecnico == null
+                            ? ''
+                            : createFormData.porcentajeTecnico
                         }
-                        hint="Podés asignar varias; el técnico entra en recomendaciones de todas."
+                        onChange={(e) =>
+                          setCreateFormData({
+                            ...createFormData,
+                            porcentajeTecnico: parsePercentInput(e.target.value),
+                          })
+                        }
+                        className="block w-full px-3 py-3 pr-10 border-0 bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-white rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200"
+                        placeholder="Ej: 70"
                       />
+                      <div className="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
+                        <span className="text-gray-400 text-sm">%</span>
+                      </div>
                     </div>
-                  )}
+                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                      Porcentaje del pago (0 a 100)
+                    </p>
+                  </div>
+                )}
 
-                  {createFormData.rol === 'usuario' && (
-                    <div className="space-y-1 sm:col-span-2">
-                      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                        Color en calendario
-                      </label>
-                      <TecnicoColorPicker
-                        value={createFormData.color}
-                        takenColors={takenColors}
-                        onChange={(color) => setCreateFormData({ ...createFormData, color })}
-                      />
-                    </div>
-                  )}
+                {createFormData.rol === 'usuario' && (
+                  <div className="space-y-1 md:col-span-2 xl:col-span-3">
+                    <EspecialidadesMultiSelect
+                      options={especialidades || []}
+                      value={createFormData.especialidades}
+                      onChange={(especialidades) =>
+                        setCreateFormData({ ...createFormData, especialidades })
+                      }
+                      hint="Podés asignar varias; el técnico entra en recomendaciones de todas."
+                    />
+                  </div>
+                )}
+
+                {createFormData.rol === 'usuario' && (
+                  <div className="space-y-1 md:col-span-2 xl:col-span-3">
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                      Color en calendario
+                    </label>
+                    <TecnicoColorPicker
+                      value={createFormData.color}
+                      takenColors={takenColors}
+                      onChange={(color) => setCreateFormData({ ...createFormData, color })}
+                    />
+                  </div>
+                )}
                 </div>
 
 
