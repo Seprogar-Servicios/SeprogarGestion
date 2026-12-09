@@ -116,9 +116,14 @@ const createTareaConsorcio = async (req, res) => {
       );
     }
 
+    const tareaCreada = await TareaConsorcio.findById(nuevaTarea._id)
+      .populate('administradorConsorcio', 'nombre email')
+      .populate('tecnicos', 'nombre email')
+      .populate('creadoPor', 'nombre email');
+
     res.status(201).json({
       message: 'Tarea de consorcio creada exitosamente',
-      tarea: nuevaTarea
+      tarea: tareaCreada
     });
   } catch (error) {
     console.error('Error al crear tarea de consorcio:', error);
@@ -307,6 +312,16 @@ const updateTareaConsorcio = async (req, res) => {
     if (updateData.comprobantePago && req.user.rol === 'adminConsorcio') {
       updateData.comprobantePago.estadoValidacion = 'pendiente';
       updateData.estado = 'PENDIENTE_PAGO';
+    }
+
+    // No pisar ObjectIds con strings vacíos (CastError). El admin de consorcio
+    // no se reasigna desde el formulario de edición: conservar el existente.
+    if (
+      updateData.administradorConsorcio === '' ||
+      updateData.administradorConsorcio == null ||
+      !mongoose.Types.ObjectId.isValid(String(updateData.administradorConsorcio))
+    ) {
+      delete updateData.administradorConsorcio;
     }
 
     const tareaActualizada = await TareaConsorcio.findByIdAndUpdate(

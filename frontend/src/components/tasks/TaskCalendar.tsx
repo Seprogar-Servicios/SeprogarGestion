@@ -77,6 +77,15 @@ const shortTechLabel = (nombre: string): string => {
   return `${parts[0]} ${parts[parts.length - 1][0]}.`;
 };
 
+const especialidadNombreOf = (esp: Task['especialidad']): string => {
+  if (!esp) return '';
+  if (typeof esp === 'string') return esp;
+  if (typeof esp === 'object' && esp && 'nombre' in esp) {
+    return String(esp.nombre || '').trim();
+  }
+  return '';
+};
+
 const pad2 = (n: number) => String(n).padStart(2, '0');
 
 const toLocalYmd = (d: Date) =>
@@ -100,6 +109,7 @@ const taskToEvent = (task: Task): EventInput | null => {
   const estadoLabel = STATUS_LABELS[task.estado] || task.estado;
   const isVip = Boolean(task.vip);
   const proveedorLabel = proveedorNombreOf(task.proveedor);
+  const especialidadLabel = especialidadNombreOf(task.especialidad);
 
   const base: EventInput = {
     id: task._id,
@@ -120,6 +130,7 @@ const taskToEvent = (task: Task): EventInput | null => {
       isVip,
       estado: task.estado,
       proveedorLabel,
+      especialidadLabel,
     },
   };
 
@@ -396,6 +407,7 @@ const TaskCalendar: React.FC = () => {
     const customTime = String(arg.event.extendedProps.timeLabel || '');
     const estadoLabel = String(arg.event.extendedProps.estadoLabel || '');
     const isVip = Boolean(arg.event.extendedProps.isVip);
+    const especialidadLabel = String(arg.event.extendedProps.especialidadLabel || '');
     const proveedorLabel = canSeeProveedor
       ? String(arg.event.extendedProps.proveedorLabel || '')
       : '';
@@ -407,17 +419,28 @@ const TaskCalendar: React.FC = () => {
     const isMonth = arg.view.type === 'dayGridMonth';
     const isList = arg.view.type.startsWith('list');
     const tech = isMonth || isMobile ? techShort : techLabel;
+    const tooltipParts = [
+      techLabel,
+      especialidadLabel,
+      timeLabel,
+      arg.event.title,
+    ].filter(Boolean);
 
-    // Celular: chips compactos (técnico + título; VIP mínimo). Detalle completo al tocar el evento.
+    // Celular: chips compactos (técnico + tipo + título; VIP mínimo). Detalle completo al tocar el evento.
     if (isMobile && !isList) {
       return (
         <div
           className={`fc-event-tech-wrap is-mobile-compact ${isMonth ? 'is-month' : 'is-timed'}`}
-          title={`${techLabel}${timeLabel ? ` · ${timeLabel}` : ''} · ${arg.event.title}`}
+          title={tooltipParts.join(' · ')}
         >
           <div className="fc-event-tech-name">{tech}</div>
           {!isMonth && timeLabel ? (
             <span className="fc-event-tech-time">{timeLabel}</span>
+          ) : null}
+          {especialidadLabel ? (
+            <span className="fc-event-flag fc-event-flag-especialidad" title={especialidadLabel}>
+              {especialidadLabel}
+            </span>
           ) : null}
           <span className="fc-event-tech-task">{arg.event.title}</span>
           {isVip ? <span className="fc-event-flag fc-event-flag-vip">VIP</span> : null}
@@ -428,6 +451,11 @@ const TaskCalendar: React.FC = () => {
     const badges = (
       <div className="fc-event-flags">
         {isVip ? <span className="fc-event-flag fc-event-flag-vip">VIP</span> : null}
+        {especialidadLabel ? (
+          <span className="fc-event-flag fc-event-flag-especialidad" title={especialidadLabel}>
+            {especialidadLabel}
+          </span>
+        ) : null}
         {estadoLabel ? (
           <span className="fc-event-flag fc-event-flag-estado">{estadoLabel}</span>
         ) : null}
@@ -451,7 +479,7 @@ const TaskCalendar: React.FC = () => {
     }
 
     return (
-      <div className={`fc-event-tech-wrap ${isMonth ? 'is-month' : 'is-timed'}`}>
+      <div className={`fc-event-tech-wrap ${isMonth ? 'is-month' : 'is-timed'}`} title={tooltipParts.join(' · ')}>
         <div className="fc-event-tech-name" title={techLabel}>
           {tech}
         </div>

@@ -205,7 +205,7 @@ exports.exportLiquidacionesTecnico = async (req, res) => {
     generateLiquidacionesListPdf(liquidacionesFiltradas, res, {
       title: 'Liquidaciones',
       subtitle: `Técnico: ${tecnicoNombre}  ·  ${new Date().toLocaleDateString('es-AR')}`,
-      mode: 'tecnico',
+      includeTecnico: false,
     });
   } catch (err) {
     if (!res.headersSent) {
@@ -240,10 +240,11 @@ exports.exportLiquidacionesAdmin = async (req, res) => {
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
     res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
 
+    // PDF orientado al técnico (sin Seprogar/ganancias). La UI admin sigue mostrando todo.
     generateLiquidacionesListPdf(liquidacionesFiltradas, res, {
       title: 'Liquidaciones',
-      subtitle: `Listado general  ·  ${new Date().toLocaleDateString('es-AR')}`,
-      mode: 'admin',
+      subtitle: `Listado para técnico  ·  ${new Date().toLocaleDateString('es-AR')}`,
+      includeTecnico: true,
     });
   } catch (err) {
     if (!res.headersSent) {

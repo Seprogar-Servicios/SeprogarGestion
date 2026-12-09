@@ -363,6 +363,15 @@
   max-width: 9rem;
 }
 
+.task-calendar-shell .fc-event-flag-especialidad {
+  background: rgba(255, 255, 255, 0.34);
+  color: inherit;
+  max-width: 8.5rem;
+  text-transform: none;
+  letter-spacing: 0.01em;
+  font-weight: 700;
+}
+
 .task-calendar-shell .fc-event-proveedor {
   font-size: 0.6rem;
   font-weight: 700;

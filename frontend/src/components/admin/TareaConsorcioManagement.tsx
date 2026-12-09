@@ -11,6 +11,26 @@ import AdminPageHeader from '../common/AdminPageHeader';
 import AddressAutocomplete from '../common/AddressAutocomplete';
 import { isAdminRole } from '../../utils/roles';
 
+type AdminConsorcioRef = TareaConsorcio['administradorConsorcio'] | string | null | undefined;
+
+const adminConsorcioIdOf = (admin: AdminConsorcioRef): string => {
+  if (!admin) return '';
+  if (typeof admin === 'string') return admin;
+  if (typeof admin === 'object' && admin._id) return String(admin._id);
+  return '';
+};
+
+const adminConsorcioNombreOf = (
+  admin: AdminConsorcioRef,
+  usersById?: Map<string, string>
+): string => {
+  if (!admin) return '';
+  if (typeof admin === 'object' && admin.nombre) return String(admin.nombre);
+  const id = adminConsorcioIdOf(admin);
+  if (id && usersById?.has(id)) return usersById.get(id) || '';
+  return '';
+};
+
 // Componente LazyImage optimizado con Intersection Observer
 const LazyImage = memo(({ 
   src, 
@@ -327,7 +347,20 @@ const TareaConsorcioManagement: React.FC = () => {
 
       const responseData = await response.json();
       const newTask = responseData.tarea;
-      setTasks([newTask, ...tasks]);
+      // Si el backend no populateó el admin, enriquecerlo con el usuario seleccionado
+      const adminId = adminConsorcioIdOf(newTask?.administradorConsorcio) || formData.administradorConsorcio;
+      const adminUser = users.find((u) => u._id === adminId);
+      const taskForList: TareaConsorcio = {
+        ...newTask,
+        administradorConsorcio: adminUser
+          ? { _id: adminUser._id, nombre: adminUser.nombre }
+          : typeof newTask?.administradorConsorcio === 'object' && newTask?.administradorConsorcio
+            ? newTask.administradorConsorcio
+            : adminId
+              ? { _id: adminId, nombre: 'Administrador asignado' }
+              : newTask.administradorConsorcio,
+      };
+      setTasks([taskForList, ...tasks]);
       
       // Subir fotos si hay seleccionadas
       if (selectedPhotos.length > 0) {
@@ -348,8 +381,18 @@ const TareaConsorcioManagement: React.FC = () => {
   const handleEditTask = (task: TareaConsorcio) => {
     // Buscar la versión más reciente de la tarea en el estado local
     const latestTask = tasks.find(t => t._id === task._id) || task;
+    const adminId = adminConsorcioIdOf(latestTask.administradorConsorcio);
+    const adminNombre = adminConsorcioNombreOf(
+      latestTask.administradorConsorcio,
+      new Map(users.map((u) => [u._id, u.nombre]))
+    );
     
-    setEditingTask(latestTask);
+    setEditingTask({
+      ...latestTask,
+      administradorConsorcio: adminId
+        ? { _id: adminId, nombre: adminNombre || 'Administrador asignado' }
+        : latestTask.administradorConsorcio,
+    });
     
     const tecnicosIds = latestTask.tecnicos ? latestTask.tecnicos.map(t => t._id) : [];
     
@@ -361,7 +404,7 @@ const TareaConsorcioManagement: React.FC = () => {
       direccion: latestTask.direccion,
       fechaEjecucion: latestTask.fechaEjecucion,
       franja_horaria: latestTask.franja_horaria || '',
-      administradorConsorcio: latestTask.administradorConsorcio?._id || '',
+      administradorConsorcio: adminId,
       estado: latestTask.estado || '',
       tecnicos: tecnicosIds
     });
@@ -515,19 +558,30 @@ const TareaConsorcioManagement: React.FC = () => {
     if (!editingTask) return;
     
     try {
-      // Preparar los datos a actualizar
+      // Preparar los datos a actualizar (el admin de consorcio no se edita en este modal)
       const updateData: any = {
-        ...formData,
-        precio: parseFloat(formData.precio) || 0
+        titulo: formData.titulo,
+        descripcion: formData.descripcion,
+        precio: parseFloat(formData.precio) || 0,
+        cliente: formData.cliente,
+        direccion: formData.direccion,
+        fechaEjecucion: formData.fechaEjecucion,
+        franja_horaria: formData.franja_horaria || '',
+        tecnicos: formData.tecnicos,
       };
+
+      const adminId =
+        formData.administradorConsorcio ||
+        adminConsorcioIdOf(editingTask.administradorConsorcio);
+      // Solo enviar si hay un ObjectId válido; nunca mandar "" (rompe el cast en Mongo)
+      if (adminId) {
+        updateData.administradorConsorcio = adminId;
+      }
       
       // Solo incluir el estado si se seleccionó uno diferente a vacío
       if (formData.estado && formData.estado !== '') {
         updateData.estado = formData.estado;
       }
-      
-      // Incluir siempre los técnicos (pueden ser modificados)
-      updateData.tecnicos = formData.tecnicos;
       
       const token = localStorage.getItem('accessToken');
       const response = await fetch(API_BASE_URL + `/tareas-consorcio/${editingTask._id}`, {
@@ -1296,7 +1350,10 @@ const TareaConsorcioManagement: React.FC = () => {
                       Administrador de Consorcio
                     </label>
                     <div className="block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-gray-100 dark:bg-gray-600 text-gray-700 dark:text-gray-300">
-                      {editingTask?.administradorConsorcio?.nombre || 'No asignado'}
+                      {adminConsorcioNombreOf(
+                        editingTask?.administradorConsorcio,
+                        new Map(users.map((u) => [u._id, u.nombre]))
+                      ) || 'No asignado'}
                     </div>
                     <p className="text-xs text-gray-500">El administrador de consorcio no puede ser modificado.</p>
                   </div>
@@ -1609,7 +1666,10 @@ const TareaConsorcioManagement: React.FC = () => {
                 <div>
                   <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Administrador de Consorcio</label>
                   <p className="mt-1 text-sm text-gray-900 dark:text-white">
-                    {viewingTask.administradorConsorcio?.nombre || 'No asignado'}
+                    {adminConsorcioNombreOf(
+                      viewingTask.administradorConsorcio,
+                      new Map(users.map((u) => [u._id, u.nombre]))
+                    ) || 'No asignado'}
                   </p>
                 </div>
 

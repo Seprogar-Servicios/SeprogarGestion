@@ -33,14 +33,23 @@ function drawTableHeader(doc, columns, left, widths) {
   doc.moveDown(0.4);
 }
 
+function tecnicoNombreOf(liquidacion) {
+  const tecnicos = liquidacion?.tarea?.tecnicos;
+  if (!Array.isArray(tecnicos) || tecnicos.length === 0) return '—';
+  const first = tecnicos[0];
+  if (typeof first === 'string') return first;
+  return first?.nombre || '—';
+}
+
 /**
- * PDF listado de liquidaciones (admin o técnico) — estilo Seprogar.
+ * PDF listado de liquidaciones — vista técnico (sin Seprogar/ganancias).
+ * La pantalla admin sigue mostrando todos los campos; el PDF solo lo del técnico.
  */
 function generateLiquidacionesListPdf(liquidaciones, outputStream, options = {}) {
   const {
     title = 'Liquidaciones',
     subtitle = `Generado el ${formatDate(new Date())}`,
-    mode = 'admin', // 'admin' | 'tecnico'
+    includeTecnico = false,
   } = options;
 
   const doc = new PDFDocument({ size: 'A4', margin: 50, layout: 'landscape' });
@@ -51,82 +60,55 @@ function generateLiquidacionesListPdf(liquidaciones, outputStream, options = {})
   const left = 50;
   const usableWidth = doc.page.width - 100;
 
-  if (mode === 'tecnico') {
-    const columns = ['NÚMERO', 'CLIENTE', 'FECHA', 'PAGO TÉCNICO', 'PAGO 15 DÍAS'];
-    const widths = [90, usableWidth - 90 - 110 - 110 - 110, 110, 110, 110];
-    drawTableHeader(doc, columns, left, widths);
+  const columns = includeTecnico
+    ? ['NÚMERO', 'TÉCNICO', 'CLIENTE', 'FECHA', 'PAGO TÉCNICO', 'PAGO 15 DÍAS']
+    : ['NÚMERO', 'CLIENTE', 'FECHA', 'PAGO TÉCNICO', 'PAGO 15 DÍAS'];
 
-    liquidaciones.forEach((l) => {
-      ensurePageSpace(doc, 28);
-      const y = doc.y;
-      const values = [
-        l.tarea?.numero || '—',
-        l.tarea?.cliente || '—',
-        formatDate(l.tarea?.fechaEjecucion),
-        formatCurrency(l.pagoTecnico),
-        formatCurrency(l.pago15Dias),
-      ];
-      let x = left;
-      doc.font('Helvetica').fontSize(9).fillColor(COLORS.text);
-      values.forEach((val, i) => {
-        doc.text(String(val), x, y, {
-          width: widths[i],
-          align: i < 3 ? 'left' : 'right',
-          ellipsis: true,
-        });
-        x += widths[i];
+  const widths = includeTecnico
+    ? [70, 110, usableWidth - 70 - 110 - 100 - 110 - 110, 100, 110, 110]
+    : [90, usableWidth - 90 - 110 - 110 - 110, 110, 110, 110];
+
+  drawTableHeader(doc, columns, left, widths);
+
+  liquidaciones.forEach((l) => {
+    ensurePageSpace(doc, 28);
+    const y = doc.y;
+    const values = includeTecnico
+      ? [
+          l.tarea?.numero || '—',
+          tecnicoNombreOf(l),
+          l.tarea?.cliente || '—',
+          formatDate(l.tarea?.fechaEjecucion),
+          formatCurrency(l.pagoTecnico),
+          formatCurrency(l.pago15Dias),
+        ]
+      : [
+          l.tarea?.numero || '—',
+          l.tarea?.cliente || '—',
+          formatDate(l.tarea?.fechaEjecucion),
+          formatCurrency(l.pagoTecnico),
+          formatCurrency(l.pago15Dias),
+        ];
+    const textAlignCutoff = includeTecnico ? 4 : 3;
+    let x = left;
+    doc.font('Helvetica').fontSize(9).fillColor(COLORS.text);
+    values.forEach((val, i) => {
+      doc.text(String(val), x, y, {
+        width: widths[i],
+        align: i < textAlignCutoff ? 'left' : 'right',
+        ellipsis: true,
       });
-      doc.y = y + 18;
+      x += widths[i];
     });
-  } else {
-    const columns = [
-      'NÚMERO',
-      'CLIENTE',
-      'FECHA',
-      'M.OBRA',
-      'MAT.',
-      'PAGO TEC.',
-      'FUTURGAS',
-      'PAGO 15D',
-    ];
-    const widths = [70, 130, 90, 75, 75, 85, 85, 85];
-    drawTableHeader(doc, columns, left, widths);
+    doc.y = y + 18;
+  });
 
-    liquidaciones.forEach((l) => {
-      ensurePageSpace(doc, 28);
-      const y = doc.y;
-      const values = [
-        l.tarea?.numero || '—',
-        l.tarea?.cliente || '—',
-        formatDate(l.tarea?.fechaEjecucion),
-        formatCurrency(l.manoObra),
-        formatCurrency(l.materiales),
-        formatCurrency(l.pagoTecnico),
-        formatCurrency(l.futurgas),
-        formatCurrency(l.pago15Dias),
-      ];
-      let x = left;
-      doc.font('Helvetica').fontSize(8).fillColor(COLORS.text);
-      values.forEach((val, i) => {
-        doc.text(String(val), x, y, {
-          width: widths[i],
-          align: i < 3 ? 'left' : 'right',
-          ellipsis: true,
-        });
-        x += widths[i];
-      });
-      doc.y = y + 16;
-    });
-  }
-
-  // Totales
   const totals = liquidaciones.reduce(
     (acc, l) => ({
       pagoTecnico: acc.pagoTecnico + (l.pagoTecnico || 0),
       pago15Dias: acc.pago15Dias + (l.pago15Dias || 0),
-      futurgas: acc.futurgas + (l.futurgas || 0),
     }),
-    { pagoTecnico: 0, pago15Dias: 0, futurgas: 0 }
+    { pagoTecnico: 0, pago15Dias: 0 }
   );
 
   ensurePageSpace(doc, 90);
@@ -138,16 +120,14 @@ function generateLiquidacionesListPdf(liquidaciones, outputStream, options = {})
   doc.font('Helvetica-Bold').fontSize(12).fillColor(COLORS.text);
   doc.text(`Pago técnico: ${formatCurrency(totals.pagoTecnico)}`);
   doc.text(`Pago 15 días: ${formatCurrency(totals.pago15Dias)}`);
-  if (mode === 'admin') {
-    doc.text(`Futurgas: ${formatCurrency(totals.futurgas)}`);
-  }
 
   drawDocumentFooter(doc, LEGAL_FOOTER);
   doc.end();
 }
 
 /**
- * PDF de cálculo mensual — estilo Seprogar.
+ * PDF de cálculo mensual — solo montos relevantes para el técnico.
+ * (Sin Seprogar/Futurgas, ganancia material, ganancia total ni repartida.)
  */
 function generateCalculoMensualPdf(totals, outputStream, options = {}) {
   const {
@@ -174,11 +154,7 @@ function generateCalculoMensualPdf(totals, outputStream, options = {}) {
     ['Excedente', totals.excedente],
     ['Material real', totals.materialReal],
     ['Total presupuesto', totals.totalPresupuesto],
-    ['Ganancia material', totals.gananciaMaterial],
-    ['Ganancia total', totals.gananciaTotal],
-    ['Repartida', totals.repartida],
     ['Pago técnico', totals.pagoTecnico],
-    ['Futurgas', totals.futurgas],
     ['Pago 15 días', totals.pago15Dias],
   ];
 
@@ -202,7 +178,7 @@ function generateCalculoMensualPdf(totals, outputStream, options = {}) {
         align: 'right',
       });
     doc.y = y + (isHighlight ? 28 : 22);
-    if (index === rows.length - 3 || index === 4) {
+    if (index === 5) {
       doc.moveDown(0.2);
       drawDivider(doc);
       doc.moveDown(0.5);
