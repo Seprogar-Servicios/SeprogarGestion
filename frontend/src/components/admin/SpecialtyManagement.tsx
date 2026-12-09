@@ -1,5 +1,5 @@
 import { getErrorMessage } from '../../utils/errorMessage';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { fetchEspecialidades, createEspecialidad, updateEspecialidad, deleteEspecialidad } from '../../store/slices/especialidadesSlice';
 import { 
@@ -15,7 +15,11 @@ import { showSuccess, showError } from '../../utils/toastUtils';
 import type { Especialidad } from '../../types';
 import EmptyCrudState from '../common/EmptyCrudState';
 import AdminPageHeader from '../common/AdminPageHeader';
+import SessionSortControls from '../common/SessionSortControls';
+import { useSessionSort } from '../../hooks/useSessionSort';
 import { preventEnterSubmit } from '../../utils/formGuards';
+
+type SpecialtySortKey = 'nombre' | 'createdAt';
 
 const SpecialtyManagement: React.FC = () => {
   const dispatch = useAppDispatch();
@@ -154,6 +158,27 @@ const SpecialtyManagement: React.FC = () => {
     especialidad.descripcion?.toLowerCase().includes(searchTerm.toLowerCase())
   ) || [];
 
+  const specialtySortGetters = useMemo(
+    () => ({
+      nombre: (e: Especialidad) => e.nombre,
+      createdAt: (e: Especialidad) => e.createdAt,
+    }),
+    []
+  );
+
+  const {
+    sortKey,
+    sortDir,
+    setSortKey,
+    toggleDir,
+    sortedItems: sortedEspecialidades,
+  } = useSessionSort<Especialidad, SpecialtySortKey>({
+    storageKey: 'sort.admin.especialidades',
+    defaultKey: 'nombre',
+    items: filteredEspecialidades,
+    getters: specialtySortGetters,
+  });
+
   return (
     <div className="space-y-6">
       <AdminPageHeader
@@ -196,6 +221,16 @@ const SpecialtyManagement: React.FC = () => {
               />
             </div>
           </div>
+          <SessionSortControls
+            options={[
+              { value: 'nombre', label: 'Nombre' },
+              { value: 'createdAt', label: 'Fecha alta' },
+            ]}
+            sortKey={sortKey}
+            sortDir={sortDir}
+            onSortKeyChange={setSortKey}
+            onToggleDir={toggleDir}
+          />
         </div>
       </div>
 
@@ -213,8 +248,8 @@ const SpecialtyManagement: React.FC = () => {
               </div>
             </div>
           ))
-        ) : filteredEspecialidades.length > 0 ? (
-          filteredEspecialidades.map((especialidad) => (
+        ) : sortedEspecialidades.length > 0 ? (
+          sortedEspecialidades.map((especialidad) => (
             <div key={especialidad._id} className="bg-white dark:bg-gray-800 rounded-xl shadow-md overflow-hidden border border-gray-200 dark:border-gray-700 hover:shadow-lg hover:scale-[1.02] transition-all duration-300 transform">
               <div className="px-5 py-4 border-b border-gray-100 dark:border-gray-700 bg-blue-50 dark:bg-blue-900/20">
                 <div className="flex items-center justify-between">
@@ -275,7 +310,7 @@ const SpecialtyManagement: React.FC = () => {
         ) : null}
       </div>
 
-      {filteredEspecialidades.length === 0 && !loading && (
+      {sortedEspecialidades.length === 0 && !loading && (
         <EmptyCrudState
           title={searchTerm ? 'No se encontraron especialidades' : 'No hay especialidades registradas'}
           description={

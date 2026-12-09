@@ -1,6 +1,6 @@
 import { getErrorMessage } from '../../utils/errorMessage';
 import { showError } from '../../utils/toastUtils';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { fetchCategoriasMateriales, createCategoriaMaterial, updateCategoriaMaterial, deleteCategoriaMaterial } from '../../store/slices/categoriaMaterialSlice';
 import { 
@@ -15,7 +15,11 @@ import type { CategoriaMaterial } from '../../types';
 import { toast } from 'react-toastify';
 import EmptyCrudState from '../common/EmptyCrudState';
 import AdminPageHeader from '../common/AdminPageHeader';
+import SessionSortControls from '../common/SessionSortControls';
+import { useSessionSort } from '../../hooks/useSessionSort';
 import { preventEnterSubmit } from '../../utils/formGuards';
+
+type CategoriaSortKey = 'nombre' | 'createdAt';
 
 type Props = { embedded?: boolean };
 
@@ -151,6 +155,27 @@ const CategoriaMaterialManagement: React.FC<Props> = ({ embedded = false }) => {
     return nombreMatch || descripcionMatch;
   });
 
+  const categoriaSortGetters = useMemo(
+    () => ({
+      nombre: (c: CategoriaMaterial) => c.nombre,
+      createdAt: (c: CategoriaMaterial) => c.createdAt,
+    }),
+    []
+  );
+
+  const {
+    sortKey,
+    sortDir,
+    setSortKey,
+    toggleDir,
+    sortedItems: sortedCategorias,
+  } = useSessionSort<CategoriaMaterial, CategoriaSortKey>({
+    storageKey: 'sort.admin.categoriasMaterial',
+    defaultKey: 'nombre',
+    items: filteredCategorias,
+    getters: categoriaSortGetters,
+  });
+
   const createBtn = (
     <button
       data-sepi-target="categorias-create"
@@ -199,6 +224,16 @@ const CategoriaMaterialManagement: React.FC<Props> = ({ embedded = false }) => {
               />
             </div>
           </div>
+          <SessionSortControls
+            options={[
+              { value: 'nombre', label: 'Nombre' },
+              { value: 'createdAt', label: 'Fecha alta' },
+            ]}
+            sortKey={sortKey}
+            sortDir={sortDir}
+            onSortKeyChange={setSortKey}
+            onToggleDir={toggleDir}
+          />
         </div>
       </div>
 
@@ -216,8 +251,8 @@ const CategoriaMaterialManagement: React.FC<Props> = ({ embedded = false }) => {
               </div>
             </div>
           ))
-        ) : filteredCategorias.length > 0 ? (
-          filteredCategorias.map((categoria) => (
+        ) : sortedCategorias.length > 0 ? (
+          sortedCategorias.map((categoria) => (
             <div key={categoria._id} className="bg-white dark:bg-gray-800 rounded-xl shadow-md overflow-hidden border border-gray-200 dark:border-gray-700 hover:shadow-lg hover:scale-[1.02] transition-all duration-300 transform">
               <div className="px-5 py-4 border-b border-gray-100 dark:border-gray-700 bg-blue-50 dark:bg-blue-900/20">
                 <div className="flex items-center justify-between">
@@ -278,7 +313,7 @@ const CategoriaMaterialManagement: React.FC<Props> = ({ embedded = false }) => {
         ) : null}
       </div>
 
-      {filteredCategorias.length === 0 && !loading && (
+      {sortedCategorias.length === 0 && !loading && (
         <EmptyCrudState
           title={searchTerm ? 'No se encontraron categorías' : 'No hay categorías registradas'}
           description={

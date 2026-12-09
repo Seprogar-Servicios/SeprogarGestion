@@ -1,5 +1,5 @@
 import { getErrorMessage } from '../../utils/errorMessage';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { fetchUsers, updateUser, createUser, deleteUser, fetchPendingUsers, approveUser } from '../../store/slices/usersSlice';
 import { fetchEspecialidades } from '../../store/slices/especialidadesSlice';
@@ -25,9 +25,13 @@ import { toast } from 'react-toastify';
 import { showSuccess, showError, showInfo } from '../../utils/toastUtils';
 import EmptyCrudState from '../common/EmptyCrudState';
 import AdminPageHeader from '../common/AdminPageHeader';
+import SessionSortControls from '../common/SessionSortControls';
 import { preventEnterSubmit } from '../../utils/formGuards';
+import { sortItemsBy, useSessionSort } from '../../hooks/useSessionSort';
 import { isAdminRole, isSuperAdmin, roleLabel, MAX_SUPER_ADMINS } from '../../utils/roles';
 import AddressAutocomplete from '../common/AddressAutocomplete';
+
+type UserSortKey = 'nombre' | 'email' | 'rol' | 'createdAt';
 
 /** UI usa 0–100; API/DB guarda fracción 0–1. */
 const fractionToPercentInput = (value?: number | null): number | '' => {
@@ -479,6 +483,34 @@ const UserManagement: React.FC = () => {
     return matchesSearch && matchesRole;
   }) || [];
 
+  const userSortGetters = useMemo(
+    () => ({
+      nombre: (u: User) => u.nombre,
+      email: (u: User) => u.email,
+      rol: (u: User) => u.rol,
+      createdAt: (u: User) => u.createdAt,
+    }),
+    []
+  );
+
+  const {
+    sortKey,
+    sortDir,
+    setSortKey,
+    toggleDir,
+    sortedItems: sortedUsers,
+  } = useSessionSort<User, UserSortKey>({
+    storageKey: 'sort.admin.users',
+    defaultKey: 'nombre',
+    items: filteredUsers,
+    getters: userSortGetters,
+  });
+
+  const sortedPendingUsers = useMemo(
+    () => sortItemsBy(pendingUsers || [], sortKey, sortDir, userSortGetters),
+    [pendingUsers, sortKey, sortDir, userSortGetters]
+  );
+
   return (
     <div className="space-y-6">
       <div data-sepi-target="usuarios-header">
@@ -592,6 +624,19 @@ const UserManagement: React.FC = () => {
               <option value="usuario">Usuarios</option>
             </select>
           </div>
+
+          <SessionSortControls
+            options={[
+              { value: 'nombre', label: 'Nombre' },
+              { value: 'email', label: 'Email' },
+              { value: 'rol', label: 'Rol' },
+              { value: 'createdAt', label: 'Fecha alta' },
+            ]}
+            sortKey={sortKey}
+            sortDir={sortDir}
+            onSortKeyChange={setSortKey}
+            onToggleDir={toggleDir}
+          />
         </div>
       </div>
 
@@ -601,7 +646,7 @@ const UserManagement: React.FC = () => {
         <div className="space-y-4">
           {pendingUsers && pendingUsers.length > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {pendingUsers.map((pendingUser) => (
+              {sortedPendingUsers.map((pendingUser) => (
                 <div key={pendingUser._id} className="bg-white dark:bg-gray-800 rounded-xl shadow-md overflow-hidden border border-gray-200 dark:border-gray-700 hover:shadow-lg hover:scale-[1.02] transition-all duration-300 transform">
                   <div className="bg-yellow-50 dark:bg-yellow-900/20 px-4 py-3 border-b border-yellow-100 dark:border-yellow-900/30">
                     <div className="flex items-center justify-between">
@@ -703,9 +748,9 @@ const UserManagement: React.FC = () => {
                 </div>
               ))}
             </div>
-          ) : filteredUsers && filteredUsers.length > 0 ? (
+          ) : sortedUsers && sortedUsers.length > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {filteredUsers.map((user) => (
+              {sortedUsers.map((user) => (
                 <div key={user._id} className="bg-white dark:bg-gray-800 rounded-xl shadow-md overflow-hidden border border-gray-200 dark:border-gray-700 hover:shadow-lg hover:scale-[1.02] transition-all duration-300 transform">
                   <div className={`px-4 py-3 border-b ${
                     user.rol === 'super_admin'

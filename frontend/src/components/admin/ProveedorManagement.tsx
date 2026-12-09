@@ -1,5 +1,5 @@
 import { getErrorMessage } from '../../utils/errorMessage';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '../../store';
 import {
   fetchProveedores,
@@ -11,7 +11,11 @@ import { Building2, Edit, Plus, Search, Trash2, X } from 'lucide-react';
 import { showSuccess, showError } from '../../utils/toastUtils';
 import type { Proveedor } from '../../types';
 import AdminPageHeader from '../common/AdminPageHeader';
+import SessionSortControls from '../common/SessionSortControls';
+import { useSessionSort } from '../../hooks/useSessionSort';
 import { preventEnterSubmit } from '../../utils/formGuards';
+
+type ProveedorSortKey = 'nombre' | 'activo' | 'createdAt';
 
 const ProveedorManagement: React.FC = () => {
   const dispatch = useAppDispatch();
@@ -82,6 +86,28 @@ const ProveedorManagement: React.FC = () => {
         p.descripcion?.toLowerCase().includes(searchTerm.toLowerCase())
     ) || [];
 
+  const proveedorSortGetters = useMemo(
+    () => ({
+      nombre: (p: Proveedor) => p.nombre,
+      activo: (p: Proveedor) => p.activo !== false,
+      createdAt: (p: Proveedor) => p.createdAt,
+    }),
+    []
+  );
+
+  const {
+    sortKey,
+    sortDir,
+    setSortKey,
+    toggleDir,
+    sortedItems: sortedProveedores,
+  } = useSessionSort<Proveedor, ProveedorSortKey>({
+    storageKey: 'sort.admin.proveedores',
+    defaultKey: 'nombre',
+    items: filtered,
+    getters: proveedorSortGetters,
+  });
+
   return (
     <div className="space-y-6">
       <AdminPageHeader
@@ -106,17 +132,32 @@ const ProveedorManagement: React.FC = () => {
       />
 
       <div className="bg-white dark:bg-gray-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6">
-        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-          Buscar proveedores
-        </label>
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-          <input
-            type="text"
-            placeholder="Buscar por nombre..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="block w-full pl-10 pr-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+        <div className="flex flex-col md:flex-row gap-4 items-end">
+          <div className="flex-1 w-full">
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              Buscar proveedores
+            </label>
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+              <input
+                type="text"
+                placeholder="Buscar por nombre..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="block w-full pl-10 pr-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+              />
+            </div>
+          </div>
+          <SessionSortControls
+            options={[
+              { value: 'nombre', label: 'Nombre' },
+              { value: 'activo', label: 'Activo' },
+              { value: 'createdAt', label: 'Fecha alta' },
+            ]}
+            sortKey={sortKey}
+            sortDir={sortDir}
+            onSortKeyChange={setSortKey}
+            onToggleDir={toggleDir}
           />
         </div>
       </div>
@@ -129,7 +170,7 @@ const ProveedorManagement: React.FC = () => {
                 className="h-32 animate-pulse rounded-xl bg-gray-100 dark:bg-gray-700"
               />
             ))
-          : filtered.map((p) => (
+          : sortedProveedores.map((p) => (
               <div
                 key={p._id}
                 className="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-5"
@@ -173,7 +214,7 @@ const ProveedorManagement: React.FC = () => {
             ))}
       </div>
 
-      {!loading && filtered.length === 0 && (
+      {!loading && sortedProveedores.length === 0 && (
         <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-600 p-10 text-center">
           <Building2 className="mx-auto h-8 w-8 text-slate-400 mb-3" />
           <h3 className="text-lg font-medium text-slate-900 dark:text-white">

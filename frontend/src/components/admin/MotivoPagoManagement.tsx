@@ -1,5 +1,5 @@
 import { getErrorMessage } from '../../utils/errorMessage';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '../../store';
 import {
   fetchMotivosPago,
@@ -12,7 +12,11 @@ import type { MotivoPago } from '../../types';
 import { toast } from 'react-toastify';
 import EmptyCrudState from '../common/EmptyCrudState';
 import AdminPageHeader from '../common/AdminPageHeader';
+import SessionSortControls from '../common/SessionSortControls';
+import { useSessionSort } from '../../hooks/useSessionSort';
 import { preventEnterSubmit } from '../../utils/formGuards';
+
+type MotivoSortKey = 'nombre' | 'activo' | 'createdAt';
 
 type Props = { embedded?: boolean };
 
@@ -94,6 +98,28 @@ const MotivoPagoManagement: React.FC<Props> = ({ embedded = false }) => {
     );
   });
 
+  const motivoSortGetters = useMemo(
+    () => ({
+      nombre: (m: MotivoPago) => m.nombre,
+      activo: (m: MotivoPago) => m.activo,
+      createdAt: (m: MotivoPago) => m.createdAt,
+    }),
+    []
+  );
+
+  const {
+    sortKey,
+    sortDir,
+    setSortKey,
+    toggleDir,
+    sortedItems: sortedMotivos,
+  } = useSessionSort<MotivoPago, MotivoSortKey>({
+    storageKey: 'sort.admin.motivosPago',
+    defaultKey: 'nombre',
+    items: filteredMotivos,
+    getters: motivoSortGetters,
+  });
+
   const createBtn = (
     <button
       data-sepi-target="motivos-create"
@@ -124,14 +150,27 @@ const MotivoPagoManagement: React.FC<Props> = ({ embedded = false }) => {
       )}
 
       <div className="bg-white dark:bg-gray-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-none p-6">
-        <div className="relative max-w-md">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-          <input
-            type="text"
-            placeholder="Buscar por nombre o descripción..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="block w-full pl-10 pr-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+        <div className="flex flex-col md:flex-row gap-4 items-end">
+          <div className="relative flex-1 w-full max-w-md">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+            <input
+              type="text"
+              placeholder="Buscar por nombre o descripción..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="block w-full pl-10 pr-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+            />
+          </div>
+          <SessionSortControls
+            options={[
+              { value: 'nombre', label: 'Nombre' },
+              { value: 'activo', label: 'Activo' },
+              { value: 'createdAt', label: 'Fecha alta' },
+            ]}
+            sortKey={sortKey}
+            sortDir={sortDir}
+            onSortKeyChange={setSortKey}
+            onToggleDir={toggleDir}
           />
         </div>
       </div>
@@ -141,8 +180,8 @@ const MotivoPagoManagement: React.FC<Props> = ({ embedded = false }) => {
           [...Array(3)].map((_, i) => (
             <div key={i} className="bg-white dark:bg-gray-800 rounded-xl p-5 animate-pulse h-40" />
           ))
-        ) : filteredMotivos.length > 0 ? (
-          filteredMotivos.map((motivo) => (
+        ) : sortedMotivos.length > 0 ? (
+          sortedMotivos.map((motivo) => (
             <div
               key={motivo._id}
               className="bg-white dark:bg-gray-800 rounded-xl shadow-md border border-gray-200 dark:border-gray-700 overflow-hidden"

@@ -1,5 +1,5 @@
 import { getErrorMessage } from '../../utils/errorMessage';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { fetchMaterials, createMaterial, updateMaterial, deleteMaterial } from '../../store/slices/materialsSlice';
 import { fetchCategoriasMateriales, createCategoriaMaterial } from '../../store/slices/categoriaMaterialSlice';
@@ -21,8 +21,12 @@ import ExcelJS from 'exceljs';
 import { toast } from 'react-toastify';
 import EmptyCrudState from '../common/EmptyCrudState';
 import AdminPageHeader from '../common/AdminPageHeader';
+import SessionSortControls from '../common/SessionSortControls';
+import { useSessionSort } from '../../hooks/useSessionSort';
 import { preventEnterSubmit } from '../../utils/formGuards';
 import { showSuccess, showError } from '../../utils/toastUtils';
+
+type MaterialSortKey = 'nombre' | 'codigo' | 'precio' | 'categoria' | 'createdAt';
 
 type Props = { embedded?: boolean };
 
@@ -375,6 +379,31 @@ const MaterialManagement: React.FC<Props> = ({ embedded = false }) => {
     material.codigo?.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
+  const materialSortGetters = useMemo(
+    () => ({
+      nombre: (m: Material) => m.nombre,
+      codigo: (m: Material) => m.codigo || '',
+      precio: (m: Material) => m.precio ?? 0,
+      categoria: (m: Material) =>
+        typeof m.categoria === 'string' ? m.categoria : m.categoria?.nombre || '',
+      createdAt: (m: Material) => m.createdAt,
+    }),
+    []
+  );
+
+  const {
+    sortKey,
+    sortDir,
+    setSortKey,
+    toggleDir,
+    sortedItems: sortedMaterials,
+  } = useSessionSort<Material, MaterialSortKey>({
+    storageKey: 'sort.admin.materials',
+    defaultKey: 'nombre',
+    items: filteredMaterials,
+    getters: materialSortGetters,
+  });
+
   const headerActions = (
           <>
             <button
@@ -454,6 +483,19 @@ const MaterialManagement: React.FC<Props> = ({ embedded = false }) => {
               />
             </div>
           </div>
+          <SessionSortControls
+            options={[
+              { value: 'nombre', label: 'Nombre' },
+              { value: 'codigo', label: 'Código' },
+              { value: 'precio', label: 'Precio' },
+              { value: 'categoria', label: 'Categoría' },
+              { value: 'createdAt', label: 'Fecha alta' },
+            ]}
+            sortKey={sortKey}
+            sortDir={sortDir}
+            onSortKeyChange={setSortKey}
+            onToggleDir={toggleDir}
+          />
         </div>
       </div>
 
@@ -471,8 +513,8 @@ const MaterialManagement: React.FC<Props> = ({ embedded = false }) => {
               </div>
             </div>
           ))
-        ) : filteredMaterials.length > 0 ? (
-          filteredMaterials.map((material) => (
+        ) : sortedMaterials.length > 0 ? (
+          sortedMaterials.map((material) => (
             <div key={material._id} className="bg-white dark:bg-gray-800 rounded-xl shadow-md overflow-hidden border border-gray-200 dark:border-gray-700 hover:shadow-lg hover:scale-[1.02] transition-all duration-300 transform">
               <div className="px-5 py-4 border-b border-gray-100 dark:border-gray-700 bg-blue-50 dark:bg-blue-900/20">
                 <div className="flex items-center justify-between">
@@ -561,7 +603,7 @@ const MaterialManagement: React.FC<Props> = ({ embedded = false }) => {
         ) : null}
       </div>
 
-      {filteredMaterials.length === 0 && !loading && (
+      {sortedMaterials.length === 0 && !loading && (
         <EmptyCrudState
           title={searchTerm ? 'No se encontraron materiales' : 'No hay materiales registrados'}
           description={

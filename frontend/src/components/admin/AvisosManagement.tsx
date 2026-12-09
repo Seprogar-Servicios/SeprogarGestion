@@ -1,7 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Bell, Edit, Plus, Trash2, X } from 'lucide-react';
 import api from '../../config/api';
 import AdminPageHeader from '../common/AdminPageHeader';
+import SessionSortControls from '../common/SessionSortControls';
+import { useSessionSort } from '../../hooks/useSessionSort';
 import { preventEnterSubmit } from '../../utils/formGuards';
 import { getErrorMessage } from '../../utils/errorMessage';
 import { showError, showSuccess } from '../../utils/toastUtils';
@@ -13,6 +15,8 @@ import {
   formatVencimiento,
   duracionMs,
 } from '../avisos/avisosUtils';
+
+type AvisoSortKey = 'titulo' | 'venceAt' | 'createdAt' | 'vigente';
 
 type AvisoForm = {
   titulo: string;
@@ -134,6 +138,30 @@ const AvisosManagement: React.FC = () => {
 
   const vigentes = avisos.filter((a) => estaVigente(a));
 
+  const avisoSortGetters = useMemo(
+    () => ({
+      titulo: (a: Aviso) => a.titulo,
+      venceAt: (a: Aviso) => a.venceAt,
+      createdAt: (a: Aviso) => a.createdAt,
+      vigente: (a: Aviso) => estaVigente(a),
+    }),
+    []
+  );
+
+  const {
+    sortKey,
+    sortDir,
+    setSortKey,
+    toggleDir,
+    sortedItems: sortedAvisos,
+  } = useSessionSort<Aviso, AvisoSortKey>({
+    storageKey: 'sort.admin.avisos',
+    defaultKey: 'createdAt',
+    defaultDir: 'desc',
+    items: avisos,
+    getters: avisoSortGetters,
+  });
+
   return (
     <div className="space-y-6">
       <AdminPageHeader
@@ -152,8 +180,24 @@ const AvisosManagement: React.FC = () => {
         }
       />
 
-      <div className="bg-white dark:bg-gray-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-4 text-sm text-slate-600 dark:text-slate-300">
-        Vigentes: <span className="font-semibold">{vigentes.length}</span> · Total: {avisos.length}
+      <div className="bg-white dark:bg-gray-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-4 flex flex-col md:flex-row md:items-end gap-4 justify-between">
+        <div className="text-sm text-slate-600 dark:text-slate-300">
+          Vigentes: <span className="font-semibold">{vigentes.length}</span> · Total: {avisos.length}
+        </div>
+        {avisos.length > 0 && (
+          <SessionSortControls
+            options={[
+              { value: 'createdAt', label: 'Fecha creación' },
+              { value: 'titulo', label: 'Título' },
+              { value: 'venceAt', label: 'Vencimiento' },
+              { value: 'vigente', label: 'Vigencia' },
+            ]}
+            sortKey={sortKey}
+            sortDir={sortDir}
+            onSortKeyChange={setSortKey}
+            onToggleDir={toggleDir}
+          />
+        )}
       </div>
 
       {loading ? (
@@ -168,7 +212,7 @@ const AvisosManagement: React.FC = () => {
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          {avisos.map((aviso) => {
+          {sortedAvisos.map((aviso) => {
             const vigente = estaVigente(aviso);
             return (
               <div
