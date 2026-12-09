@@ -93,7 +93,7 @@ const toLocalYmd = (d: Date) =>
 
 const toLocalHm = (d: Date) => `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
 
-const taskToEvent = (task: Task): EventInput | null => {
+const taskToEvent = (task: Task, opts?: { includeProveedor?: boolean }): EventInput | null => {
   const ymd = toFechaEjecucionYmd(task.fechaEjecucion);
   if (!ymd) return null;
 
@@ -108,7 +108,7 @@ const taskToEvent = (task: Task): EventInput | null => {
   const franja = parseFranjaHoraria(task.franja_horaria);
   const estadoLabel = STATUS_LABELS[task.estado] || task.estado;
   const isVip = Boolean(task.vip);
-  const proveedorLabel = proveedorNombreOf(task.proveedor);
+  const proveedorLabel = opts?.includeProveedor ? proveedorNombreOf(task.proveedor) : '';
   const especialidadLabel = especialidadNombreOf(task.especialidad);
 
   const base: EventInput = {
@@ -351,9 +351,14 @@ const TaskCalendar: React.FC = () => {
         }
         return true;
       })
-      .map(taskToEvent)
+      .map((task) =>
+        taskToEvent(
+          canSeeProveedor ? task : { ...task, proveedor: undefined },
+          { includeProveedor: canSeeProveedor }
+        )
+      )
       .filter((e): e is EventInput => e !== null);
-  }, [tasks, filters.estado, filters.tecnico]);
+  }, [tasks, filters.estado, filters.tecnico, canSeeProveedor]);
 
   const handleEventClick = (info: EventClickArg) => {
     info.jsEvent.preventDefault();
@@ -418,10 +423,18 @@ const TaskCalendar: React.FC = () => {
     const timeLabel = customTime || fallbackTime;
     const isMonth = arg.view.type === 'dayGridMonth';
     const isList = arg.view.type.startsWith('list');
+    const durationMin =
+      arg.event.start && arg.event.end
+        ? Math.max(0, (arg.event.end.getTime() - arg.event.start.getTime()) / 60000)
+        : 0;
+    // En vistas timed, resaltar más cuando la franja da altura de sobra
+    const isRoomy = !isMonth && !isMobile && (isList || durationMin >= 60);
     const tech = isMonth || isMobile ? techShort : techLabel;
     const tooltipParts = [
       techLabel,
       especialidadLabel,
+      estadoLabel,
+      proveedorLabel,
       timeLabel,
       arg.event.title,
     ].filter(Boolean);
@@ -457,7 +470,9 @@ const TaskCalendar: React.FC = () => {
           </span>
         ) : null}
         {estadoLabel ? (
-          <span className="fc-event-flag fc-event-flag-estado">{estadoLabel}</span>
+          <span className="fc-event-flag fc-event-flag-estado" title={estadoLabel}>
+            {estadoLabel}
+          </span>
         ) : null}
         {proveedorLabel && !isMonth ? (
           <span className="fc-event-flag fc-event-flag-proveedor" title={proveedorLabel}>
@@ -469,7 +484,7 @@ const TaskCalendar: React.FC = () => {
 
     if (isList) {
       return (
-        <div className="fc-event-tech-list">
+        <div className={`fc-event-tech-list${isRoomy ? ' is-roomy' : ''}`}>
           {timeLabel ? <span className="fc-event-tech-time">{timeLabel}</span> : null}
           <span className="fc-event-tech-badge">{tech}</span>
           {badges}
@@ -479,7 +494,10 @@ const TaskCalendar: React.FC = () => {
     }
 
     return (
-      <div className={`fc-event-tech-wrap ${isMonth ? 'is-month' : 'is-timed'}`} title={tooltipParts.join(' · ')}>
+      <div
+        className={`fc-event-tech-wrap ${isMonth ? 'is-month' : 'is-timed'}${isRoomy ? ' is-roomy' : ''}`}
+        title={tooltipParts.join(' · ')}
+      >
         <div className="fc-event-tech-name" title={techLabel}>
           {tech}
         </div>

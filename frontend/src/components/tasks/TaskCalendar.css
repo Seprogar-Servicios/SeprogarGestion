@@ -256,6 +256,47 @@
   text-shadow: 0 1px 1px rgba(0, 0, 0, 0.25);
 }
 
+/* Tarjeta timed con espacio: técnico y chips más legibles */
+.task-calendar-shell .fc-event-tech-wrap.is-timed.is-roomy {
+  gap: 3px;
+  padding-top: 1px;
+}
+
+.task-calendar-shell .fc-event-tech-wrap.is-timed.is-roomy .fc-event-tech-name {
+  font-size: 0.8rem;
+  line-height: 1.25;
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 0.12rem 0.4rem;
+  border-radius: 5px;
+  background: rgba(0, 0, 0, 0.28);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18);
+  text-shadow: none;
+}
+
+.task-calendar-shell .fc-event-tech-wrap.is-timed.is-roomy .fc-event-flags {
+  gap: 4px;
+  margin: 2px 0 3px;
+}
+
+.task-calendar-shell .fc-event-tech-wrap.is-timed.is-roomy .fc-event-flag {
+  font-size: 0.68rem;
+  padding: 0.14rem 0.45rem;
+  border-radius: 5px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+}
+
+.task-calendar-shell .fc-event-tech-list.is-roomy .fc-event-tech-badge {
+  font-size: 0.75rem;
+  padding: 0.18rem 0.55rem;
+  background: rgba(0, 0, 0, 0.3);
+}
+
+.task-calendar-shell .fc-event-tech-list.is-roomy .fc-event-flag {
+  font-size: 0.7rem;
+  padding: 0.14rem 0.45rem;
+}
+
 .task-calendar-shell .fc-event-tech-wrap.is-month .fc-event-tech-name {
   font-size: 0.68rem;
   display: inline;
@@ -353,23 +394,59 @@
 }
 
 .task-calendar-shell .fc-event-flag-estado {
-  background: rgba(0, 0, 0, 0.28);
-  color: inherit;
+  background: rgba(0, 0, 0, 0.32);
+  color: #fff;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.25);
+}
+
+.task-calendar-shell .fc-event.estado-pendiente .fc-event-flag-estado {
+  background: #f59e0b;
+  color: #1f1300;
+  text-shadow: none;
+}
+
+.task-calendar-shell .fc-event.estado-en-progreso .fc-event-flag-estado {
+  background: #2563eb;
+  color: #fff;
+}
+
+.task-calendar-shell .fc-event.estado-completada .fc-event-flag-estado {
+  background: #16a34a;
+  color: #fff;
+}
+
+.task-calendar-shell .fc-event.estado-cancelada .fc-event-flag-estado,
+.task-calendar-shell .fc-event.is-cancelled .fc-event-flag-estado {
+  background: #64748b;
+  color: #fff;
 }
 
 .task-calendar-shell .fc-event-flag-proveedor {
-  background: rgba(255, 255, 255, 0.28);
-  color: inherit;
+  background: rgba(15, 23, 42, 0.42);
+  color: #fff;
   max-width: 9rem;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.2);
 }
 
 .task-calendar-shell .fc-event-flag-especialidad {
-  background: rgba(255, 255, 255, 0.34);
-  color: inherit;
+  background: rgba(255, 255, 255, 0.88);
+  color: #0f172a;
   max-width: 8.5rem;
   text-transform: none;
   letter-spacing: 0.01em;
-  font-weight: 700;
+  font-weight: 800;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  text-shadow: none;
+}
+
+.task-calendar-shell .fc-event-tech-wrap.is-timed.is-roomy .fc-event-flag-especialidad {
+  max-width: 12rem;
+}
+
+.task-calendar-shell .fc-event-tech-wrap.is-timed.is-roomy .fc-event-flag-proveedor {
+  max-width: 12rem;
+  background: rgba(15, 23, 42, 0.55);
 }
 
 .task-calendar-shell .fc-event-proveedor {
@@ -379,10 +456,6 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.task-calendar-shell .fc-event.is-cancelled .fc-event-flag-estado {
-  background: rgba(255, 255, 255, 0.28);
 }
 
 .task-calendar-shell .fc-event-tech-wrap.is-month .fc-event-flags {

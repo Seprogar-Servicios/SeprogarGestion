@@ -12,6 +12,25 @@ const {
   rankTecnicos,
 } = require('../utils/tecnicoRecommend');
 
+/** El técnico nunca debe ver el proveedor (UI ni API). */
+function stripProveedorFromTask(task) {
+  if (!task) return task;
+  if (typeof task.toObject === 'function') {
+    const obj = task.toObject({ virtuals: true });
+    delete obj.proveedor;
+    return obj;
+  }
+  const copy = { ...task };
+  delete copy.proveedor;
+  return copy;
+}
+
+function sanitizeTareasProveedor(data, user) {
+  if (isPrivilegedAdmin(user)) return data;
+  if (Array.isArray(data)) return data.map(stripProveedorFromTask);
+  return stripProveedorFromTask(data);
+}
+
 /**
  * @swagger
  * components:
@@ -196,7 +215,11 @@ exports.createTarea = async (req, res) => {
       }
     }
 
-    res.status(201).json({ success: true, data: tarea, message: 'Tarea creada' });
+    res.status(201).json({
+      success: true,
+      data: sanitizeTareasProveedor(tarea, req.user),
+      message: 'Tarea creada',
+    });
   } catch (err) {
     const msg = err?.message || 'Error al crear tarea';
     // CastError de ObjectId (técnico / especialidad / proveedor)
@@ -388,25 +411,33 @@ exports.getTareas = async (req, res) => {
     const parsedLimit = parseListLimit(limit);
     const parsedPage = Math.max(1, parseInt(page, 10) || 1);
     const skip = (parsedPage - 1) * parsedLimit;
+    const canSeeProveedor = isPrivilegedAdmin(req.user);
+    const listSelect = canSeeProveedor
+      ? TAREA_LIST_SELECT
+      : TAREA_LIST_SELECT.replace(' proveedor', '');
 
-    const tareas = await Tarea.find(filtro)
-      .select(TAREA_LIST_SELECT)
+    let query = Tarea.find(filtro)
+      .select(listSelect)
       .populate({
         path: 'tecnicos',
         select: 'nombre email telefono color especialidad porcentajeTecnico localidad',
         populate: { path: 'especialidad', select: 'nombre' },
       })
       .populate('especialidad', 'nombre')
-      .populate('proveedor', 'nombre')
       .populate('creadoPor', 'nombre email')
       .sort({ fechaEjecucion: 1 })
       .skip(skip)
-      .limit(parsedLimit)
-      .lean();
+      .limit(parsedLimit);
+
+    if (canSeeProveedor) {
+      query = query.populate('proveedor', 'nombre');
+    }
+
+    const tareas = await query.lean();
 
     res.json({
       success: true,
-      data: tareas,
+      data: sanitizeTareasProveedor(tareas, req.user),
       meta: {
         limit: parsedLimit,
         page: parsedPage,
@@ -494,7 +525,7 @@ exports.getTareaById = async (req, res) => {
       return res.status(403).json({ message: 'No autorizado' });
     }
 
-    res.json({ success: true, data: tarea });
+    res.json({ success: true, data: sanitizeTareasProveedor(tarea, req.user) });
   } catch (err) {
     res.status(500).json({ message: 'Error al obtener tarea', error: err.message });
   }
@@ -542,9 +573,13 @@ exports.updateTarea = async (req, res) => {
         direccionExtra: tarea.direccionExtra,
         entreCalles: tarea.entreCalles,
         especialidad: tarea.especialidad,
+        proveedor: tarea.proveedor,
         origen: tarea.origen,
         ...(req.body.ubicacionMapa ? { ubicacionMapa: req.body.ubicacionMapa } : {}),
       };
+    } else if (!isAdmin) {
+      // Creador no-admin: no puede tocar proveedor
+      delete datosActualizados.proveedor;
     }
 
     if (datosActualizados.direccion) {
@@ -744,7 +779,11 @@ exports.updateTarea = async (req, res) => {
       .populate('proveedor', 'nombre')
       .populate('creadoPor', 'nombre');
 
-    res.json({ success: true, data: populated, message: 'Tarea actualizada' });
+    res.json({
+      success: true,
+      data: sanitizeTareasProveedor(populated, req.user),
+      message: 'Tarea actualizada',
+    });
   } catch (err) {
     const msg = err?.message || 'Error al actualizar tarea';
     if (err?.name === 'CastError') {
@@ -834,7 +873,7 @@ exports.getTareaByNumero = async (req, res) => {
       return res.status(403).json({ success: false, message: 'No autorizado' });
     }
 
-    res.json({ success: true, data: tarea });
+    res.json({ success: true, data: sanitizeTareasProveedor(tarea, req.user) });
   } catch (err) {
     res.status(500).json({
       success: false,
@@ -1247,26 +1286,33 @@ exports.getTareasCalendario = async (req, res) => {
     if (estado) filtro.estado = estado;
     
     console.log('Filtro aplicado:', JSON.stringify(filtro));
-    
-    const tareas = await Tarea.find(filtro)
-      .select(
-        'titulo estado fechaEjecucion fechaCompletado franja_horaria tecnicos cliente cuentaCliente descripcion numero direccion direccionExtra entreCalles especialidad proveedor vip ubicacionMapa ubicacionDireccion numeroTitular origen'
-      )
+
+    const canSeeProveedor = isPrivilegedAdmin(req.user);
+    const calendarSelect = canSeeProveedor
+      ? 'titulo estado fechaEjecucion fechaCompletado franja_horaria tecnicos cliente cuentaCliente descripcion numero direccion direccionExtra entreCalles especialidad proveedor vip ubicacionMapa ubicacionDireccion numeroTitular origen'
+      : 'titulo estado fechaEjecucion fechaCompletado franja_horaria tecnicos cliente cuentaCliente descripcion numero direccion direccionExtra entreCalles especialidad vip ubicacionMapa ubicacionDireccion numeroTitular origen';
+
+    let calendarQuery = Tarea.find(filtro)
+      .select(calendarSelect)
       .populate({
         path: 'tecnicos',
         select: 'nombre telefono color especialidad',
         populate: { path: 'especialidad', select: 'nombre' },
       })
       .populate('especialidad', 'nombre')
-      .populate('proveedor', 'nombre')
       .populate('creadoPor', 'nombre')
-      .sort({ fechaEjecucion: 1 })
-      .lean();
+      .sort({ fechaEjecucion: 1 });
+
+    if (canSeeProveedor) {
+      calendarQuery = calendarQuery.populate('proveedor', 'nombre');
+    }
+
+    const tareas = await calendarQuery.lean();
     
     console.log(`Se encontraron ${tareas.length} tareas`);
     
     // Devolver tareas completas para el calendario
-    res.json({ success: true, data: tareas });
+    res.json({ success: true, data: sanitizeTareasProveedor(tareas, req.user) });
   } catch (err) {
     console.error('Error en calendario:', err);
     res.status(500).json({ success: false, message: 'Error en vista calendario', error: err.message });

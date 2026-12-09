@@ -116,12 +116,14 @@ const TaskDetails: React.FC = () => {
     }
     dispatch(fetchUsers());
     dispatch(fetchEspecialidades());
-    dispatch(fetchProveedores());
+    if (isAdminRole(user)) {
+      dispatch(fetchProveedores());
+    }
     
     return () => {
       dispatch(clearCurrentTask());
     };
-  }, [dispatch, id]);
+  }, [dispatch, id, user]);
 
   // Update form data when currentTask changes
   useEffect(() => {
