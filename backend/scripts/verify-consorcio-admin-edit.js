@@ -185,6 +185,17 @@ async function main() {
   );
   assert(merged.titulo === 'Tarea editada', 'Flujo completo: título sí se actualiza');
 
+  // 9) Reasignación explícita con ObjectId válido
+  const otroAdmin = new mongoose.Types.ObjectId().toString();
+  const reassigned = sanitizeBackendUpdate({
+    titulo: 'Tarea',
+    administradorConsorcio: otroAdmin,
+  });
+  assert(
+    reassigned.administradorConsorcio === otroAdmin,
+    'BE: permite reasignar encargado con ObjectId válido'
+  );
+
   // 8) ObjectId.isValid('')
   assert(
     mongoose.Types.ObjectId.isValid('') === false,

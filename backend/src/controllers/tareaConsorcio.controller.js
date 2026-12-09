@@ -314,14 +314,25 @@ const updateTareaConsorcio = async (req, res) => {
       updateData.estado = 'PENDIENTE_PAGO';
     }
 
-    // No pisar ObjectIds con strings vacíos (CastError). El admin de consorcio
-    // no se reasigna desde el formulario de edición: conservar el existente.
-    if (
-      updateData.administradorConsorcio === '' ||
-      updateData.administradorConsorcio == null ||
-      !mongoose.Types.ObjectId.isValid(String(updateData.administradorConsorcio))
-    ) {
-      delete updateData.administradorConsorcio;
+    // administradorConsorcio: solo admin/super_admin puede reasignarlo.
+    // Nunca aceptar "" (CastError); si viene vacío se conserva el existente.
+    if (Object.prototype.hasOwnProperty.call(updateData, 'administradorConsorcio')) {
+      const adminId = updateData.administradorConsorcio;
+      const adminIdStr = adminId == null ? '' : String(adminId).trim();
+
+      if (!adminIdStr || !mongoose.Types.ObjectId.isValid(adminIdStr)) {
+        delete updateData.administradorConsorcio;
+      } else if (!isPrivilegedAdmin(req.user)) {
+        delete updateData.administradorConsorcio;
+      } else {
+        const adminConsorcio = await Usuario.findById(adminIdStr);
+        if (!adminConsorcio || adminConsorcio.rol !== 'adminConsorcio') {
+          return res.status(400).json({
+            message: 'El administrador de consorcio especificado no existe o no tiene el rol adecuado'
+          });
+        }
+        updateData.administradorConsorcio = adminIdStr;
+      }
     }
 
     const tareaActualizada = await TareaConsorcio.findByIdAndUpdate(

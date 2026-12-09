@@ -459,12 +459,29 @@ const TareaConsorcioManagement: React.FC = () => {
         throw new Error(await getResponseErrorMessage(response, 'Error al actualizar los técnicos'));
       }
 
-      const updatedTask = await response.json();
-      setTasks(tasks.map(task => task._id === updatedTask._id ? updatedTask : task));
-      
-      // Actualizar el formData y editingTask con los nuevos técnicos
-      setFormData({ ...formData, tecnicos: editTecnicosSelected });
-      setEditingTask({ ...editingTask, tecnicos: editTecnicosSelected.map(id => ({ _id: id, nombre: tecnicoUsers.find(t => t._id === id)?.nombre || '' })) });
+      const responseData = await response.json();
+      const tareaActualizada = responseData.tarea || responseData;
+      const tecnicosActualizados =
+        Array.isArray(tareaActualizada?.tecnicos) && tareaActualizada.tecnicos.length > 0
+          ? tareaActualizada.tecnicos
+          : editTecnicosSelected.map((id) => ({
+              _id: id,
+              nombre: tecnicoUsers.find((t) => t._id === id)?.nombre || '',
+            }));
+
+      setTasks((prev) =>
+        prev.map((task) =>
+          task._id === (tareaActualizada?._id || editingTask._id)
+            ? { ...task, ...tareaActualizada, tecnicos: tecnicosActualizados }
+            : task
+        )
+      );
+      setFormData((prev) => ({ ...prev, tecnicos: editTecnicosSelected }));
+      setEditingTask((prev) =>
+        prev
+          ? { ...prev, ...tareaActualizada, tecnicos: tecnicosActualizados }
+          : prev
+      );
 
       showSuccess('Técnicos actualizados correctamente');
       handleCloseEditTecnicos();
@@ -556,9 +573,17 @@ const TareaConsorcioManagement: React.FC = () => {
   const handleUpdateTask = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingTask) return;
+
+    const adminId =
+      formData.administradorConsorcio ||
+      adminConsorcioIdOf(editingTask.administradorConsorcio);
+
+    if (isAdminRole(user) && !adminId) {
+      showError('Seleccioná el administrador de consorcio');
+      return;
+    }
     
     try {
-      // Preparar los datos a actualizar (el admin de consorcio no se edita en este modal)
       const updateData: any = {
         titulo: formData.titulo,
         descripcion: formData.descripcion,
@@ -570,9 +595,6 @@ const TareaConsorcioManagement: React.FC = () => {
         tecnicos: formData.tecnicos,
       };
 
-      const adminId =
-        formData.administradorConsorcio ||
-        adminConsorcioIdOf(editingTask.administradorConsorcio);
       // Solo enviar si hay un ObjectId válido; nunca mandar "" (rompe el cast en Mongo)
       if (adminId) {
         updateData.administradorConsorcio = adminId;
@@ -1347,15 +1369,22 @@ const TareaConsorcioManagement: React.FC = () => {
                 {isAdminRole(user) && (
                   <div className="space-y-1">
                     <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                      Administrador de Consorcio
+                      Administrador de Consorcio *
                     </label>
-                    <div className="block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-gray-100 dark:bg-gray-600 text-gray-700 dark:text-gray-300">
-                      {adminConsorcioNombreOf(
-                        editingTask?.administradorConsorcio,
-                        new Map(users.map((u) => [u._id, u.nombre]))
-                      ) || 'No asignado'}
-                    </div>
-                    <p className="text-xs text-gray-500">El administrador de consorcio no puede ser modificado.</p>
+                    <select
+                      required
+                      value={formData.administradorConsorcio}
+                      onChange={(e) => setFormData({ ...formData, administradorConsorcio: e.target.value })}
+                      className="block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white"
+                    >
+                      <option value="">Seleccionar encargado</option>
+                      {adminConsorcioUsers.map((admin) => (
+                        <option key={admin._id} value={admin._id}>
+                          {admin.nombre}
+                        </option>
+                      ))}
+                    </select>
+                    <p className="text-xs text-gray-500">Podés corregir el encargado si se asignó mal al crear.</p>
                   </div>
                 )}
 
