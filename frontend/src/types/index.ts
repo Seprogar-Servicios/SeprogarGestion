@@ -224,22 +224,64 @@ export interface TaskFilters {
 }
 
 // TareaConsorcio types
+export type ConsorcioGastoTipo = 'material' | 'repuesto' | 'insumo' | 'traslado' | 'otro';
+
+export interface ConsorcioDesgloseTrabajo {
+  _id?: string;
+  descripcion: string;
+  tecnicos?: Array<{ _id: string; nombre?: string } | string>;
+  ubicacion?: string;
+  cantidad?: number;
+  importe: number;
+  observaciones?: string;
+  orden?: number;
+}
+
+export interface ConsorcioDesgloseGasto {
+  _id?: string;
+  tipo: ConsorcioGastoTipo;
+  descripcion: string;
+  cantidad?: number;
+  importe: number;
+  observaciones?: string;
+  orden?: number;
+}
+
+export interface ConsorcioAdelanto {
+  _id?: string;
+  concepto: string;
+  importe: number;
+  fecha?: string;
+  observaciones?: string;
+  orden?: number;
+}
+
 export interface TareaConsorcio {
   _id: string;
   numero: string;
   titulo: string;
   descripcion: string;
-  precio: number;
+  /** Presupuesto vigente (label UI: Presupuesto) */
+  precio?: number;
+  presupuestoOrigen?: 'manual' | 'desglose';
+  presupuestoAceptadoAt?: string;
+  presupuestoVersion?: number;
+  desgloseTrabajos?: ConsorcioDesgloseTrabajo[];
+  desgloseGastos?: ConsorcioDesgloseGasto[];
+  adelantos?: ConsorcioAdelanto[];
   estado: 'presupuesto' | 'confirmado' | 'pendiente' | 'en_progreso' | 'completada' | 'cancelada' | 'PENDIENTE_PAGO' | 'FACTURADO' | 'PAGADO';
   cliente: string;
+  numeroTitular?: string;
   direccion: string;
   administradorConsorcio: {
     _id: string;
     nombre: string;
+    email?: string;
   };
   tecnicos: Array<{
     _id: string;
     nombre: string;
+    email?: string;
   }>;
   fotos: Array<{
     filename: string;
@@ -265,7 +307,7 @@ export interface TareaConsorcio {
   historialEstados?: Array<{
     estado?: string;
     fecha?: string;
-    usuario?: string;
+    usuario?: string | { _id: string; nombre?: string };
     observaciones?: string;
   }>;
 }

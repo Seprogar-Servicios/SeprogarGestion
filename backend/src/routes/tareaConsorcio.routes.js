@@ -15,6 +15,8 @@ router.get('/mis-tareas', tareaConsorcioCtrl.getMisTareas);
 router.get('/calendario', tareaConsorcioCtrl.getTareasConsorcioCalendario);
 router.get('/:id', tareaConsorcioCtrl.getTareaConsorcioById);
 router.put('/:id', tareaConsorcioCtrl.updateTareaConsorcio);
+router.put('/:id/desglose', tareaConsorcioCtrl.updateDesgloseTareaConsorcio);
+router.put('/:id/cobranzas', tareaConsorcioCtrl.updateCobranzasTareaConsorcio);
 router.delete('/:id', tareaConsorcioCtrl.deleteTareaConsorcio);
 
 // Manejo de archivos

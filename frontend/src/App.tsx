@@ -13,6 +13,7 @@ import UserManagement from './components/admin/UserManagement';
 import SpecialtyManagement from './components/admin/SpecialtyManagement';
 import ProveedorManagement from './components/admin/ProveedorManagement';
 import TareaConsorcioManagement from './components/admin/TareaConsorcioManagement';
+import TareaConsorcioDetails from './components/consorcio/TareaConsorcioDetails';
 import DataImportExport from './components/admin/DataImportExport';
 import Liquidaciones from './components/admin/Liquidaciones';
 import LiveMap from './components/admin/LiveMap';
@@ -92,7 +93,16 @@ const AppRoutes = () => {
             <ProveedorManagement />
           </ProtectedRoute>
         } />
-        <Route path="/admin/tareas-consorcio" element={<TareaConsorcioManagement />} />
+        <Route path="/admin/tareas-consorcio" element={
+          <ProtectedRoute requiredRole="admin">
+            <TareaConsorcioManagement />
+          </ProtectedRoute>
+        } />
+        <Route path="/admin/tareas-consorcio/:id" element={
+          <ProtectedRoute requiredRole="admin">
+            <TareaConsorcioDetails />
+          </ProtectedRoute>
+        } />
         <Route path="/admin/importar-exportar" element={<DataImportExport />} />
         <Route path="/admin/recibos" element={
           <ProtectedRoute requiredRole="admin">
@@ -163,6 +173,11 @@ const AppRoutes = () => {
         <Route path="/adminConsorcio/tareas" element={
           <ProtectedRoute requiredRole="adminConsorcio">
             <AdminConsorcioTareasManagement />
+          </ProtectedRoute>
+        } />
+        <Route path="/adminConsorcio/tareas/:id" element={
+          <ProtectedRoute requiredRole={['adminConsorcio', 'admin']}>
+            <TareaConsorcioDetails />
           </ProtectedRoute>
         } />
         <Route path="/adminConsorcio/calendario" element={

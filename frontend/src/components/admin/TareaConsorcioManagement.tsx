@@ -1,6 +1,7 @@
 import { API_BASE_URL } from '../../config/api';
 import { getResponseErrorMessage, getErrorMessage } from '../../utils/errorMessage';
 import React, { useEffect, useState, useRef, useCallback, memo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAppSelector, useAppDispatch } from '../../store';
 import { fetchUsers } from '../../store/slices/usersSlice';
 import { Plus, Search, Edit, Trash2, FileText, User, DollarSign, Image, CreditCard, RefreshCw, Users, Eye, X } from 'lucide-react';
@@ -10,6 +11,7 @@ import { preventEnterSubmit } from '../../utils/formGuards';
 import AdminPageHeader from '../common/AdminPageHeader';
 import AddressAutocomplete from '../common/AddressAutocomplete';
 import { isAdminRole } from '../../utils/roles';
+import { detallePathForRole, formatPresupuesto } from '../../utils/consorcioBudget';
 
 type AdminConsorcioRef = TareaConsorcio['administradorConsorcio'] | string | null | undefined;
 
@@ -110,6 +112,7 @@ LazyImage.displayName = 'LazyImage';
 
 const TareaConsorcioManagement: React.FC = () => {
   const dispatch = useAppDispatch();
+  const navigate = useNavigate();
   const { user } = useAppSelector((state) => state.auth);
   const { users } = useAppSelector((state) => state.users);
 
@@ -377,39 +380,9 @@ const TareaConsorcioManagement: React.FC = () => {
     }
   };
 
-  // Funciones para manejar la edición
+  // Editar / Ver: ir a la página de detalle (modal de edición vive ahí)
   const handleEditTask = (task: TareaConsorcio) => {
-    // Buscar la versión más reciente de la tarea en el estado local
-    const latestTask = tasks.find(t => t._id === task._id) || task;
-    const adminId = adminConsorcioIdOf(latestTask.administradorConsorcio);
-    const adminNombre = adminConsorcioNombreOf(
-      latestTask.administradorConsorcio,
-      new Map(users.map((u) => [u._id, u.nombre]))
-    );
-    
-    setEditingTask({
-      ...latestTask,
-      administradorConsorcio: adminId
-        ? { _id: adminId, nombre: adminNombre || 'Administrador asignado' }
-        : latestTask.administradorConsorcio,
-    });
-    
-    const tecnicosIds = latestTask.tecnicos ? latestTask.tecnicos.map(t => t._id) : [];
-    
-    setFormData({
-      titulo: latestTask.titulo,
-      descripcion: latestTask.descripcion,
-      precio: latestTask.precio.toString(),
-      cliente: latestTask.cliente,
-      direccion: latestTask.direccion,
-      fechaEjecucion: latestTask.fechaEjecucion,
-      franja_horaria: latestTask.franja_horaria || '',
-      administradorConsorcio: adminId,
-      estado: latestTask.estado || '',
-      tecnicos: tecnicosIds
-    });
-    // Al editar hay que reconfirmar si se cambia; si no se toca, se asume válida
-    setDireccionConfirmada(Boolean(String(latestTask.direccion || '').trim()));
+    navigate(detallePathForRole(user?.rol, task._id));
   };
 
   // Función para asignar técnico
@@ -419,9 +392,9 @@ const TareaConsorcioManagement: React.FC = () => {
     setShowAssignModal(true);
   };
 
-  // Función para ver tarea
+  // Función para ver tarea → página de detalle
   const handleViewTask = (task: TareaConsorcio) => {
-    setViewingTask(task);
+    navigate(detallePathForRole(user?.rol, task._id));
   };
 
   // Funciones para manejar el submodal de técnicos
@@ -849,7 +822,7 @@ const TareaConsorcioManagement: React.FC = () => {
                 <tr>
                   <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Título</th>
                   <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Cliente</th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Precio</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Presupuesto</th>
                   <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Estado</th>
                   <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Fotos</th>
                   <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Comprobante</th>
@@ -868,7 +841,12 @@ const TareaConsorcioManagement: React.FC = () => {
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2">
                         <DollarSign className="h-4 w-4 text-green-600" />
-                        <span className="font-medium">${task.precio?.toFixed(2) || '0.00'}</span>
+                        <span className="font-medium">
+                          {formatPresupuesto(task.precio)}
+                          {!(Number(task.precio) > 0) && (
+                            <span className="ml-1 text-[10px] text-amber-600 dark:text-amber-300">sin proceso</span>
+                          )}
+                        </span>
                       </div>
                     </td>
                     <td className="px-4 py-3">
@@ -1016,7 +994,7 @@ const TareaConsorcioManagement: React.FC = () => {
 
                   <div className="space-y-1">
                     <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                      Precio *
+                      Presupuesto <span className="text-slate-400 font-normal">(opcional)</span>
                     </label>
                     <div className="relative">
                       <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -1025,13 +1003,16 @@ const TareaConsorcioManagement: React.FC = () => {
                       <input
                         type="number"
                         step="0.01"
-                        required
+                        min={0}
                         value={formData.precio}
                         onChange={(e) => setFormData({ ...formData, precio: e.target.value })}
                         className="block w-full pl-8 pr-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white"
-                        placeholder="0.00"
+                        placeholder="Sin presupuesto = no inicia proceso"
                       />
                     </div>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Si no cargás presupuesto, la tarea no se envía al administrador de consorcio hasta que tenga importe.
+                    </p>
                   </div>
                 </div>
 
@@ -1269,7 +1250,7 @@ const TareaConsorcioManagement: React.FC = () => {
 
                   <div className="space-y-1">
                     <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                      Precio *
+                      Presupuesto
                     </label>
                     <div className="relative">
                       <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -1279,13 +1260,13 @@ const TareaConsorcioManagement: React.FC = () => {
                         type="number"
                         step="0.01"
                         min="0"
-                        required
                         value={formData.precio}
                         onChange={(e) => setFormData({ ...formData, precio: e.target.value })}
                         className="block w-full pl-8 pr-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white"
-                        placeholder="0.00"
+                        placeholder="Opcional"
                       />
                     </div>
+                    <p className="text-xs text-slate-500">Sin presupuesto no inicia el proceso con el admin de consorcio.</p>
                   </div>
                 </div>
 
@@ -1667,8 +1648,8 @@ const TareaConsorcioManagement: React.FC = () => {
 
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Precio</label>
-                    <p className="mt-1 text-sm text-gray-900 dark:text-white">${viewingTask.precio.toFixed(2)}</p>
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Presupuesto</label>
+                    <p className="mt-1 text-sm text-gray-900 dark:text-white">{formatPresupuesto(viewingTask.precio)}</p>
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Fecha de Ejecución</label>
@@ -1838,7 +1819,7 @@ const TareaConsorcioManagement: React.FC = () => {
               <div className="bg-gray-50 dark:bg-gray-700 rounded-lg p-3">
                 <p className="font-medium text-gray-900 dark:text-white">{taskToDelete.titulo}</p>
                 <p className="text-sm text-gray-500 dark:text-gray-400">Cliente: {taskToDelete.cliente}</p>
-                <p className="text-sm text-gray-500 dark:text-gray-400">Precio: ${taskToDelete.precio}</p>
+                <p className="text-sm text-gray-500 dark:text-gray-400">Presupuesto: {formatPresupuesto(taskToDelete.precio)}</p>
               </div>
               <p className="text-red-600 text-sm mt-3 font-medium">
                 Esta acción no se puede deshacer.

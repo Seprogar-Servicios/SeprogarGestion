@@ -3,6 +3,64 @@ const Usuario = require('../models/User');
 const mongoose = require('mongoose');
 const { sendNotification } = require('../utils/push');
 const { isPrivilegedAdmin } = require('../utils/roles');
+const {
+  parseDesgloseBody,
+  parseAdelantosBody,
+  sumDesglose,
+  sumAdelantos,
+  moneyEquals,
+  sanitizeTareaConsorcioForViewer,
+  roundMoney,
+} = require('../utils/consorcioDesglose');
+
+const ADMIN_UPDATE_FIELDS = new Set([
+  'titulo',
+  'descripcion',
+  'precio',
+  'cliente',
+  'numeroTitular',
+  'direccion',
+  'fechaEjecucion',
+  'franja_horaria',
+  'estado',
+  'tecnicos',
+  'administradorConsorcio',
+  'origen',
+]);
+
+const ADMIN_CONSORCIO_UPDATE_FIELDS = new Set(['estado']);
+const TECNICO_UPDATE_FIELDS = new Set(['estado']);
+
+function pickAllowedFields(body, allowed) {
+  const out = {};
+  for (const key of Object.keys(body || {})) {
+    if (allowed.has(key)) out[key] = body[key];
+  }
+  return out;
+}
+
+async function populateTareaConsorcio(idOrDoc) {
+  const id = idOrDoc && idOrDoc._id ? idOrDoc._id : idOrDoc;
+  return TareaConsorcio.findById(id)
+    .populate('administradorConsorcio', 'nombre email')
+    .populate('tecnicos', 'nombre email')
+    .populate('creadoPor', 'nombre email')
+    .populate('desgloseTrabajos.tecnicos', 'nombre email')
+    .populate('historialEstados.usuario', 'nombre email');
+}
+
+function pushHistorialEstado(tarea, estado, usuarioId, observaciones = '') {
+  if (!Array.isArray(tarea.historialEstados)) tarea.historialEstados = [];
+  tarea.historialEstados.push({
+    estado,
+    fecha: new Date(),
+    usuario: usuarioId,
+    observaciones: observaciones || '',
+  });
+  // Evita que el pre('save') duplique la misma transición
+  if (!tarea.$locals) tarea.$locals = {};
+  tarea.$locals.skipEstadoHistorial = true;
+}
 
 /**
  * @swagger
@@ -46,6 +104,12 @@ const { isPrivilegedAdmin } = require('../utils/roles');
 // Crear nueva tarea de consorcio
 const createTareaConsorcio = async (req, res) => {
   try {
+    if (!isPrivilegedAdmin(req.user) && req.user.rol !== 'adminConsorcio') {
+      return res.status(403).json({
+        message: 'No tienes permisos para crear tareas de consorcio',
+      });
+    }
+
     const { titulo, descripcion, precio, administradorConsorcio, cliente, direccion, fechaEjecucion, franja_horaria } = req.body;
     
     // Validaciones básicas
@@ -62,8 +126,14 @@ const createTareaConsorcio = async (req, res) => {
       });
     }
 
+    // AdminConsorcio solo puede crear tareas asignadas a sí mismo
+    const adminConsorcioId =
+      req.user.rol === 'adminConsorcio'
+        ? String(req.user._id)
+        : String(administradorConsorcio);
+
     // Verificar que el administrador de consorcio exista y tenga el rol correcto
-    const adminConsorcio = await Usuario.findById(administradorConsorcio);
+    const adminConsorcio = await Usuario.findById(adminConsorcioId);
     if (!adminConsorcio || adminConsorcio.rol !== 'adminConsorcio') {
       return res.status(400).json({
         message: 'El administrador de consorcio especificado no existe o no tiene el rol adecuado'
@@ -84,8 +154,13 @@ const createTareaConsorcio = async (req, res) => {
         numero: nextNumber.toString().padStart(6, '0'),
         titulo,
         descripcion,
-        precio: precio !== undefined ? parseFloat(precio) : 0,
-        administradorConsorcio,
+        precio:
+          req.user.rol === 'adminConsorcio'
+            ? 0
+            : precio !== undefined && precio !== ''
+              ? parseFloat(precio)
+              : 0,
+        administradorConsorcio: adminConsorcioId,
         cliente: cliente || '',
         direccion: direccion || '',
         fechaEjecucion: fechaEjecucion || '',
@@ -106,8 +181,9 @@ const createTareaConsorcio = async (req, res) => {
       }
     }
 
-    // Notificar al administrador de consorcio
-    if (adminConsorcio.notificationToken) {
+    // Solo notificar / entrar al proceso si hay presupuesto > 0
+    const precioFinal = nuevaTarea.precio || 0;
+    if (precioFinal > 0 && adminConsorcio.notificationToken) {
       await sendNotification(
         adminConsorcio.notificationToken,
         'Nueva Tarea de Consorcio',
@@ -116,14 +192,11 @@ const createTareaConsorcio = async (req, res) => {
       );
     }
 
-    const tareaCreada = await TareaConsorcio.findById(nuevaTarea._id)
-      .populate('administradorConsorcio', 'nombre email')
-      .populate('tecnicos', 'nombre email')
-      .populate('creadoPor', 'nombre email');
+    const tareaCreada = await populateTareaConsorcio(nuevaTarea._id);
 
     res.status(201).json({
       message: 'Tarea de consorcio creada exitosamente',
-      tarea: tareaCreada
+      tarea: sanitizeTareaConsorcioForViewer(tareaCreada, req.user),
     });
   } catch (error) {
     console.error('Error al crear tarea de consorcio:', error);
@@ -139,6 +212,8 @@ function buildConsorcioRoleFilter(user, query = {}) {
   const filtro = {};
   if (user.rol === 'adminConsorcio') {
     filtro.administradorConsorcio = user._id;
+    // Sin presupuesto no entra al proceso visible para el admin de consorcio
+    filtro.precio = { $gt: 0 };
   } else if (user.rol === 'usuario') {
     filtro.tecnicos = user._id;
   }
@@ -196,6 +271,7 @@ const getTareasConsorcio = async (req, res) => {
       .populate('administradorConsorcio', 'nombre email')
       .populate('tecnicos', 'nombre email')
       .populate('creadoPor', 'nombre email')
+      .populate('desgloseTrabajos.tecnicos', 'nombre email')
       .sort({ fechaCreacion: -1 })
       .skip(skip)
       .limit(parseInt(limit));
@@ -203,7 +279,7 @@ const getTareasConsorcio = async (req, res) => {
     const total = await TareaConsorcio.countDocuments(filtro);
 
     res.json({
-      tareas,
+      tareas: sanitizeTareaConsorcioForViewer(tareas, req.user),
       pagination: {
         currentPage: parseInt(page),
         totalPages: Math.ceil(total / limit),
@@ -225,11 +301,7 @@ const getTareaConsorcioById = async (req, res) => {
   try {
     const { id } = req.params;
     
-    const tarea = await TareaConsorcio.findById(id)
-      .populate('administradorConsorcio', 'nombre email')
-      .populate('tecnicos', 'nombre email')
-      .populate('creadoPor', 'nombre email')
-      .populate('historialEstados.usuario', 'nombre email');
+    const tarea = await populateTareaConsorcio(id);
 
     if (!tarea) {
       return res.status(404).json({
@@ -238,21 +310,28 @@ const getTareaConsorcioById = async (req, res) => {
     }
 
     // Verificar permisos
-    if (req.user.rol === 'adminConsorcio' && 
-        tarea.administradorConsorcio._id.toString() !== req.user._id.toString()) {
-      return res.status(403).json({
-        message: 'No tienes permisos para ver esta tarea'
-      });
+    if (req.user.rol === 'adminConsorcio') {
+      const adminId = tarea.administradorConsorcio?._id || tarea.administradorConsorcio;
+      if (String(adminId) !== String(req.user._id)) {
+        return res.status(403).json({
+          message: 'No tienes permisos para ver esta tarea'
+        });
+      }
+      if (!(Number(tarea.precio) > 0)) {
+        return res.status(403).json({
+          message: 'Esta tarea aún no tiene presupuesto y no está disponible'
+        });
+      }
     }
 
     if (req.user.rol === 'usuario' && 
-        !tarea.tecnicos.some(tecnico => tecnico._id.toString() === req.user._id.toString())) {
+        !tarea.tecnicos.some(tecnico => String(tecnico._id || tecnico) === String(req.user._id))) {
       return res.status(403).json({
         message: 'No tienes permisos para ver esta tarea'
       });
     }
 
-    res.json({ tarea });
+    res.json({ tarea: sanitizeTareaConsorcioForViewer(tarea, req.user) });
   } catch (error) {
     console.error('Error al obtener tarea de consorcio:', error);
     res.status(500).json({
@@ -266,7 +345,6 @@ const getTareaConsorcioById = async (req, res) => {
 const updateTareaConsorcio = async (req, res) => {
   try {
     const { id } = req.params;
-    const updateData = req.body;
 
     const tarea = await TareaConsorcio.findById(id);
     if (!tarea) {
@@ -275,19 +353,27 @@ const updateTareaConsorcio = async (req, res) => {
       });
     }
 
-    // Verificar permisos (admin y super_admin tienen poder completo)
-    const puedeActualizar =
-      isPrivilegedAdmin(req.user) ||
-      (req.user.rol === 'adminConsorcio' &&
-       tarea.administradorConsorcio.toString() === req.user._id.toString()) ||
-      (req.user.rol === 'usuario' &&
-       tarea.tecnicos.some(tecnico => tecnico.toString() === req.user._id.toString()));
+    const isAdmin = isPrivilegedAdmin(req.user);
+    const isAdminConsorcio =
+      req.user.rol === 'adminConsorcio' &&
+      String(tarea.administradorConsorcio) === String(req.user._id);
+    const isTecnico =
+      req.user.rol === 'usuario' &&
+      tarea.tecnicos.some((tecnico) => String(tecnico) === String(req.user._id));
 
-    if (!puedeActualizar) {
+    if (!isAdmin && !isAdminConsorcio && !isTecnico) {
       return res.status(403).json({
         message: 'No tienes permisos para actualizar esta tarea'
       });
     }
+
+    const allowed = isAdmin
+      ? ADMIN_UPDATE_FIELDS
+      : isAdminConsorcio
+        ? ADMIN_CONSORCIO_UPDATE_FIELDS
+        : TECNICO_UPDATE_FIELDS;
+
+    const updateData = pickAllowedFields(req.body, allowed);
 
     // Validar cambios de estado según el rol
     if (updateData.estado) {
@@ -295,11 +381,11 @@ const updateTareaConsorcio = async (req, res) => {
         admin: ['confirmado', 'pendiente', 'PENDIENTE_PAGO', 'FACTURADO', 'PAGADO', 'en_progreso', 'completada', 'cancelada', 'presupuesto'],
         super_admin: ['confirmado', 'pendiente', 'PENDIENTE_PAGO', 'FACTURADO', 'PAGADO', 'en_progreso', 'completada', 'cancelada', 'presupuesto'],
         adminConsorcio: ['confirmado', 'pendiente', 'cancelada'],
-        usuario: ['en_progreso', 'completada'] // Los técnicos pueden iniciar y completar tareas
+        usuario: ['en_progreso', 'completada']
       };
 
       if (
-        !isPrivilegedAdmin(req.user) &&
+        !isAdmin &&
         !estadosPermitidos[req.user.rol]?.includes(updateData.estado)
       ) {
         return res.status(403).json({
@@ -308,21 +394,25 @@ const updateTareaConsorcio = async (req, res) => {
       }
     }
 
-    // Si se sube comprobante de pago
-    if (updateData.comprobantePago && req.user.rol === 'adminConsorcio') {
-      updateData.comprobantePago.estadoValidacion = 'pendiente';
-      updateData.estado = 'PENDIENTE_PAGO';
+    // adminConsorcio solo acepta presupuesto si precio > 0
+    if (
+      isAdminConsorcio &&
+      updateData.estado === 'confirmado' &&
+      !(Number(tarea.precio) > 0)
+    ) {
+      return res.status(400).json({
+        message: 'No se puede aceptar una tarea sin presupuesto'
+      });
     }
 
     // administradorConsorcio: solo admin/super_admin puede reasignarlo.
-    // Nunca aceptar "" (CastError); si viene vacío se conserva el existente.
     if (Object.prototype.hasOwnProperty.call(updateData, 'administradorConsorcio')) {
       const adminId = updateData.administradorConsorcio;
       const adminIdStr = adminId == null ? '' : String(adminId).trim();
 
       if (!adminIdStr || !mongoose.Types.ObjectId.isValid(adminIdStr)) {
         delete updateData.administradorConsorcio;
-      } else if (!isPrivilegedAdmin(req.user)) {
+      } else if (!isAdmin) {
         delete updateData.administradorConsorcio;
       } else {
         const adminConsorcio = await Usuario.findById(adminIdStr);
@@ -335,22 +425,233 @@ const updateTareaConsorcio = async (req, res) => {
       }
     }
 
-    const tareaActualizada = await TareaConsorcio.findByIdAndUpdate(
-      id,
-      { ...updateData, fechaModificacion: new Date() },
-      { new: true, runValidators: true }
-    ).populate('administradorConsorcio', 'nombre email')
-     .populate('tecnicos', 'nombre email');
+    if (Object.prototype.hasOwnProperty.call(updateData, 'precio')) {
+      const precioNum = roundMoney(updateData.precio);
+      if (!Number.isFinite(precioNum) || precioNum < 0) {
+        return res.status(400).json({ message: 'El presupuesto debe ser un número ≥ 0' });
+      }
+      updateData.precio = precioNum;
+      updateData.presupuestoOrigen = 'manual';
+    }
+
+    if (Object.prototype.hasOwnProperty.call(updateData, 'tecnicos')) {
+      if (!Array.isArray(updateData.tecnicos)) {
+        return res.status(400).json({ message: 'tecnicos debe ser un array' });
+      }
+      updateData.tecnicos = updateData.tecnicos
+        .map((t) => (t && t._id ? String(t._id) : String(t || '').trim()))
+        .filter((t) => mongoose.Types.ObjectId.isValid(t));
+    }
+
+    const prevEstado = tarea.estado;
+    const prevPrecio = Number(tarea.precio) || 0;
+
+    Object.assign(tarea, updateData);
+    tarea.fechaModificacion = new Date();
+
+    if (updateData.estado && updateData.estado !== prevEstado) {
+      let obs = '';
+      if (isAdminConsorcio && updateData.estado === 'confirmado') {
+        obs = 'Presupuesto aceptado por administrador de consorcio';
+        tarea.presupuestoAceptadoAt = new Date();
+      }
+      if (isAdminConsorcio && updateData.estado === 'cancelada') {
+        obs = 'Presupuesto rechazado / cancelado por administrador de consorcio';
+      }
+      pushHistorialEstado(tarea, updateData.estado, req.user._id, obs);
+    }
+
+    // Si admin sube el presupuesto de 0 a >0, entra al proceso (queda en presupuesto)
+    if (
+      isAdmin &&
+      Object.prototype.hasOwnProperty.call(updateData, 'precio') &&
+      prevPrecio <= 0 &&
+      Number(tarea.precio) > 0 &&
+      tarea.estado === 'presupuesto'
+    ) {
+      pushHistorialEstado(
+        tarea,
+        'presupuesto',
+        req.user._id,
+        'Presupuesto cargado: inicia proceso con administrador de consorcio'
+      );
+    }
+
+    await tarea.save();
+    const tareaActualizada = await populateTareaConsorcio(tarea._id);
 
     res.json({
       message: 'Tarea de consorcio actualizada exitosamente',
-      tarea: tareaActualizada
+      tarea: sanitizeTareaConsorcioForViewer(tareaActualizada, req.user),
     });
   } catch (error) {
     console.error('Error al actualizar tarea de consorcio:', error);
     res.status(500).json({
       message: 'Error al actualizar la tarea de consorcio',
       error: error.message
+    });
+  }
+};
+
+/**
+ * Guardar costos (desglose): mano de obra + materiales/gastos.
+ * - Si suma <= presupuesto: se guarda; ganancia = presupuesto - suma (sin tocar precio).
+ * - Si suma > presupuesto: requiere confirmarRecalculo para subir presupuesto y volver a aceptación.
+ * Body: { trabajos?, gastos?, confirmarRecalculo?: boolean }
+ */
+const updateDesgloseTareaConsorcio = async (req, res) => {
+  try {
+    if (!isPrivilegedAdmin(req.user)) {
+      return res.status(403).json({
+        message: 'Solo administradores pueden editar los gastos / desglose',
+      });
+    }
+
+    const { id } = req.params;
+    const tarea = await TareaConsorcio.findById(id);
+    if (!tarea) {
+      return res.status(404).json({ message: 'Tarea de consorcio no encontrada' });
+    }
+
+    let trabajos;
+    let gastos;
+    try {
+      ({ trabajos, gastos } = parseDesgloseBody(req.body));
+    } catch (parseErr) {
+      return res.status(400).json({ message: parseErr.message });
+    }
+
+    const suma = sumDesglose(trabajos, gastos);
+    const precioActual = roundMoney(tarea.precio);
+    const confirmarRecalculo = Boolean(req.body.confirmarRecalculo);
+    const superaPresupuesto = suma > precioActual && !moneyEquals(suma, precioActual);
+    const ganancia = roundMoney(precioActual - suma);
+
+    // Solo si los costos superan el presupuesto hace falta subir el presupuesto
+    if (superaPresupuesto && !confirmarRecalculo) {
+      return res.status(409).json({
+        message:
+          precioActual <= 0
+            ? 'No hay presupuesto cargado y los costos son mayores a 0. Confirmá para usar esa suma como presupuesto e iniciar el proceso.'
+            : 'Los costos superan el presupuesto. Confirmá para subir el presupuesto a esa suma y volver a pedir aceptación al administrador de consorcio.',
+        code: 'REQUIERE_CONFIRMACION_RECALCULO',
+        requiereConfirmacion: true,
+        sumaDesglose: suma,
+        precioActual,
+        ganancia,
+        superaPresupuesto: true,
+        iniciaProceso: precioActual <= 0 && suma > 0,
+      });
+    }
+
+    tarea.desgloseTrabajos = trabajos;
+    tarea.desgloseGastos = gastos;
+    tarea.fechaModificacion = new Date();
+
+    let recalculoAplicado = false;
+    let procesoIniciado = false;
+
+    if (superaPresupuesto && confirmarRecalculo) {
+      const prevEstado = tarea.estado;
+      tarea.precio = suma;
+      tarea.presupuestoOrigen = 'manual';
+      tarea.presupuestoVersion = (Number(tarea.presupuestoVersion) || 1) + 1;
+      tarea.presupuestoAceptadoAt = undefined;
+
+      if (suma > 0) {
+        if (prevEstado !== 'presupuesto') {
+          tarea.estado = 'presupuesto';
+        }
+        if (precioActual <= 0) procesoIniciado = true;
+        pushHistorialEstado(
+          tarea,
+          'presupuesto',
+          req.user._id,
+          precioActual <= 0
+            ? `Presupuesto definido desde costos ($${suma}). Inicia proceso.`
+            : `Presupuesto elevado a $${suma} porque los costos lo superaban. Se requiere nueva aceptación.`
+        );
+      }
+      recalculoAplicado = true;
+    }
+
+    await tarea.save();
+    const populated = await populateTareaConsorcio(tarea._id);
+    const precioFinal = roundMoney(populated.precio);
+    const gananciaFinal = roundMoney(precioFinal - suma);
+
+    res.json({
+      message: recalculoAplicado
+        ? procesoIniciado
+          ? 'Gastos guardados. Presupuesto definido e inicia el proceso.'
+          : 'Gastos guardados. Presupuesto actualizado; el administrador de consorcio debe volver a aceptar.'
+        : 'Gastos guardados correctamente',
+      tarea: sanitizeTareaConsorcioForViewer(populated, req.user),
+      meta: {
+        sumaDesglose: suma,
+        precio: precioFinal,
+        ganancia: gananciaFinal,
+        recalculoAplicado,
+        procesoIniciado: Boolean(procesoIniciado),
+      },
+    });
+  } catch (error) {
+    console.error('Error al actualizar desglose de consorcio:', error);
+    res.status(500).json({
+      message: 'Error al actualizar los gastos',
+      error: error.message,
+    });
+  }
+};
+
+/**
+ * Guardar adelantos / cobranzas (solo admin / super_admin).
+ * Body: { adelantos: [{ concepto, importe, fecha?, observaciones? }] }
+ */
+const updateCobranzasTareaConsorcio = async (req, res) => {
+  try {
+    if (!isPrivilegedAdmin(req.user)) {
+      return res.status(403).json({
+        message: 'Solo administradores pueden editar cobranzas',
+      });
+    }
+
+    const { id } = req.params;
+    const tarea = await TareaConsorcio.findById(id);
+    if (!tarea) {
+      return res.status(404).json({ message: 'Tarea de consorcio no encontrada' });
+    }
+
+    let adelantos;
+    try {
+      adelantos = parseAdelantosBody(req.body);
+    } catch (parseErr) {
+      return res.status(400).json({ message: parseErr.message });
+    }
+
+    tarea.adelantos = adelantos;
+    tarea.fechaModificacion = new Date();
+    await tarea.save();
+
+    const populated = await populateTareaConsorcio(tarea._id);
+    const precio = roundMoney(populated.precio);
+    const cobrado = sumAdelantos(adelantos);
+    const saldo = roundMoney(precio - cobrado);
+
+    res.json({
+      message: 'Cobranzas actualizadas',
+      tarea: sanitizeTareaConsorcioForViewer(populated, req.user),
+      meta: {
+        presupuesto: precio,
+        totalAdelantos: cobrado,
+        saldoPorCobrar: saldo,
+      },
+    });
+  } catch (error) {
+    console.error('Error al actualizar cobranzas de consorcio:', error);
+    res.status(500).json({
+      message: 'Error al actualizar cobranzas',
+      error: error.message,
     });
   }
 };
@@ -482,6 +783,12 @@ const uploadComprobantePago = async (req, res) => {
 // Validar comprobante de pago (solo admin)
 const validarComprobantePago = async (req, res) => {
   try {
+    if (!isPrivilegedAdmin(req.user)) {
+      return res.status(403).json({
+        message: 'Solo administradores pueden validar comprobantes',
+      });
+    }
+
     const { id } = req.params;
     const { estadoValidacion, observaciones } = req.body;
 
@@ -596,6 +903,7 @@ const getTareasConsorcioCalendario = async (req, res) => {
     // Filtrar según el rol
     if (req.user.rol === 'adminConsorcio') {
       filtro.administradorConsorcio = req.user._id;
+      filtro.precio = { $gt: 0 };
     } else if (req.user.rol === 'usuario') {
       filtro.tecnicos = req.user._id;
     }
@@ -676,7 +984,7 @@ const getMisTareas = async (req, res) => {
     const total = await TareaConsorcio.countDocuments(filtro);
     
     res.json({
-      tasks: tareas,
+      tasks: sanitizeTareaConsorcioForViewer(tareas, req.user),
       total,
       page,
       totalPages: Math.ceil(total / limit),
@@ -759,6 +1067,8 @@ module.exports = {
   getTareasConsorcioResumen,
   getTareaConsorcioById,
   updateTareaConsorcio,
+  updateDesgloseTareaConsorcio,
+  updateCobranzasTareaConsorcio,
   uploadFotos,
   uploadComprobantePago,
   validarComprobantePago,

@@ -1,6 +1,7 @@
 import { API_BASE_URL } from '../../config/api';
 import { getResponseErrorMessage } from '../../utils/errorMessage';
 import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAppSelector } from '../../store';
 import { 
   Building, 
@@ -18,8 +19,10 @@ import {
 import { preventEnterSubmit } from '../../utils/formGuards';
 import AdminPageHeader from '../common/AdminPageHeader';
 import AddressAutocomplete from '../common/AddressAutocomplete';
+import { detallePathForRole, formatPresupuesto } from '../../utils/consorcioBudget';
 
 const AdminConsorcioTareasManagement: React.FC = () => {
+  const navigate = useNavigate();
   const { user } = useAppSelector((state) => state.auth);
   
   // Estados
@@ -421,7 +424,7 @@ const AdminConsorcioTareasManagement: React.FC = () => {
                 <tr>
                   <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Título</th>
                   <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Cliente</th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Precio</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Presupuesto</th>
                   <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Fecha</th>
                   <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Estado</th>
                   <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Comprobante</th>
@@ -440,7 +443,7 @@ const AdminConsorcioTareasManagement: React.FC = () => {
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2">
                         <DollarSign className="h-4 w-4 text-green-600" />
-                        <span className="font-medium">${task.precio?.toFixed(2) || '0.00'}</span>
+                        <span className="font-medium">{formatPresupuesto(task.precio)}</span>
                       </div>
                     </td>
                     <td className="px-4 py-3 text-sm text-gray-600 dark:text-gray-300">
@@ -460,10 +463,7 @@ const AdminConsorcioTareasManagement: React.FC = () => {
                     <td className="px-4 py-3">
                       <div className="flex items-center space-x-2">
                         <button
-                          onClick={() => {
-                            setSelectedTask(task);
-                            setShowDetailsModal(true);
-                          }}
+                          onClick={() => navigate(detallePathForRole(user?.rol, task._id))}
                           className="inline-flex items-center px-3 py-1 text-xs font-medium text-blue-700 bg-blue-100 border border-blue-300 rounded-md hover:bg-blue-200 dark:bg-blue-900/30 dark:text-blue-300 dark:border-blue-600 dark:hover:bg-blue-900/50"
                         >
                           <Eye className="h-3 w-3 mr-1" />
@@ -688,8 +688,8 @@ const AdminConsorcioTareasManagement: React.FC = () => {
                   <p className="text-gray-900 dark:text-white">{selectedTask.cliente}</p>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Precio</label>
-                  <p className="text-gray-900 dark:text-white">${selectedTask.precio}</p>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Presupuesto</label>
+                  <p className="text-gray-900 dark:text-white">{formatPresupuesto(selectedTask.precio)}</p>
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Fecha de Ejecución</label>
@@ -855,7 +855,7 @@ const AdminConsorcioTareasManagement: React.FC = () => {
                   {taskToConfirm.titulo}
                 </p>
                 <p className="text-xs text-gray-600 dark:text-gray-300">
-                  Cliente: {taskToConfirm.cliente} | Precio: ${taskToConfirm.precio}
+                  Cliente: {taskToConfirm.cliente} | Presupuesto: {formatPresupuesto(taskToConfirm.precio)}
                 </p>
               </div>
 
@@ -906,7 +906,7 @@ const AdminConsorcioTareasManagement: React.FC = () => {
                   {taskToReject.titulo}
                 </p>
                 <p className="text-xs text-gray-600 dark:text-gray-300">
-                  Cliente: {taskToReject.cliente} | Precio: ${taskToReject.precio}
+                  Cliente: {taskToReject.cliente} | Presupuesto: {formatPresupuesto(taskToReject.precio)}
                 </p>
               </div>
 
@@ -957,7 +957,7 @@ const AdminConsorcioTareasManagement: React.FC = () => {
                   {taskForComprobante.titulo}
                 </p>
                 <p className="text-xs text-gray-600 dark:text-gray-300">
-                  Cliente: {taskForComprobante.cliente} | Precio: ${taskForComprobante.precio}
+                  Cliente: {taskForComprobante.cliente} | Presupuesto: {formatPresupuesto(taskForComprobante.precio)}
                 </p>
               </div>
 

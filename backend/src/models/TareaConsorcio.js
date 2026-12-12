@@ -40,13 +40,52 @@ const tareaConsorcioSchema = new mongoose.Schema({
   mensajeOriginal: { type: String, default: '' },
   fechaRecepcion: { type: Date },
   
-  // Nuevos campos específicos para Tarea de Consorcio
+  // Presupuesto vigente (UI: "Presupuesto"; analytics sigue usando precio)
   precio: { 
     type: Number, 
     required: true,
     min: 0,
     default: 0
   },
+  presupuestoOrigen: {
+    type: String,
+    enum: ['manual', 'desglose'],
+    default: 'manual',
+  },
+  presupuestoAceptadoAt: { type: Date },
+  presupuestoVersion: { type: Number, default: 1, min: 1 },
+
+  desgloseTrabajos: [{
+    descripcion: { type: String, required: true, trim: true },
+    tecnicos: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Usuario' }],
+    ubicacion: { type: String, default: '', trim: true },
+    cantidad: { type: Number, min: 0, default: undefined },
+    importe: { type: Number, required: true, min: 0, default: 0 },
+    observaciones: { type: String, default: '', trim: true },
+    orden: { type: Number, default: 0 },
+  }],
+  desgloseGastos: [{
+    tipo: {
+      type: String,
+      enum: ['material', 'repuesto', 'insumo', 'traslado', 'otro'],
+      default: 'otro',
+    },
+    descripcion: { type: String, required: true, trim: true },
+    cantidad: { type: Number, min: 0, default: undefined },
+    importe: { type: Number, required: true, min: 0, default: 0 },
+    observaciones: { type: String, default: '', trim: true },
+    orden: { type: Number, default: 0 },
+  }],
+
+  /** Adelantos / cobros parciales (solo admin/super_admin). */
+  adelantos: [{
+    concepto: { type: String, required: true, trim: true },
+    importe: { type: Number, required: true, min: 0, default: 0 },
+    fecha: { type: String, default: '' },
+    observaciones: { type: String, default: '', trim: true },
+    orden: { type: Number, default: 0 },
+  }],
+
   fotos: [{
     filename: { type: String, required: true },
     originalName: { type: String, required: true },
@@ -106,14 +145,21 @@ tareaConsorcioSchema.pre('save', function(next) {
   next();
 });
 
-// Middleware para registrar cambios de estado
+// Middleware para registrar cambios de estado (si el controller no lo hizo ya)
 tareaConsorcioSchema.pre('save', function(next) {
-  if (this.isModified('estado') && !this.isNew) {
-    this.historialEstados.push({
-      estado: this.estado,
-      fecha: new Date(),
-      usuario: this.creadoPor // Esto se puede ajustar según el contexto
-    });
+  if (this.isModified('estado') && !this.isNew && !this.$locals?.skipEstadoHistorial) {
+    const last = Array.isArray(this.historialEstados) && this.historialEstados.length
+      ? this.historialEstados[this.historialEstados.length - 1]
+      : null;
+    // Evitar duplicar si el controller ya empujó la misma transición
+    if (!last || last.estado !== this.estado) {
+      this.historialEstados.push({
+        estado: this.estado,
+        fecha: new Date(),
+        usuario: this.$locals?.historialUsuario || this.creadoPor,
+        observaciones: this.$locals?.historialObservaciones || '',
+      });
+    }
   }
   next();
 });

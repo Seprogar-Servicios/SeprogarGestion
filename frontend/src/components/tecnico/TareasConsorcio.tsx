@@ -418,15 +418,9 @@ const TecnicoTareasConsorcio: React.FC = () => {
                   <p className="mt-1 text-sm text-gray-900 dark:text-white">{selectedTask.descripcion}</p>
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Cliente</label>
-                    <p className="mt-1 text-sm text-gray-900 dark:text-white">{selectedTask.cliente}</p>
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Precio</label>
-                    <p className="mt-1 text-sm text-gray-900 dark:text-white">${selectedTask.precio}</p>
-                  </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Cliente</label>
+                  <p className="mt-1 text-sm text-gray-900 dark:text-white">{selectedTask.cliente}</p>
                 </div>
 
                 <div>
