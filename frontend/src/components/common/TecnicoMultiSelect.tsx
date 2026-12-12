@@ -9,6 +9,8 @@ type Props = {
   label?: string;
   hint?: string;
   className?: string;
+  /** Si es 1, actúa como selector único (mano de obra). */
+  maxSelected?: number;
 };
 
 const isTecnico = (u: User) => u.rol === 'usuario' || u.rol === 'tecnico';
@@ -20,8 +22,10 @@ const TecnicoMultiSelect: React.FC<Props> = ({
   label = 'Técnicos asignados',
   hint = 'Podés buscar por nombre y asignar uno o varios.',
   className = '',
+  maxSelected,
 }) => {
   const [query, setQuery] = useState('');
+  const single = maxSelected === 1;
 
   const tecnicos = useMemo(
     () =>
@@ -51,9 +55,17 @@ const TecnicoMultiSelect: React.FC<Props> = ({
   const toggle = (id: string) => {
     if (selectedSet.has(id)) {
       onChange(value.filter((x) => x !== id));
-    } else {
-      onChange([...value, id]);
+      return;
     }
+    if (single) {
+      onChange([id]);
+      return;
+    }
+    if (typeof maxSelected === 'number' && value.length >= maxSelected) {
+      onChange([...value.slice(0, maxSelected - 1), id]);
+      return;
+    }
+    onChange([...value, id]);
   };
 
   const remove = (id: string) => onChange(value.filter((x) => x !== id));
@@ -93,7 +105,7 @@ const TecnicoMultiSelect: React.FC<Props> = ({
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Buscar técnico por nombre…"
+          placeholder={single ? 'Buscar técnico por nombre…' : 'Buscar técnico por nombre…'}
           className="w-full pl-9 pr-3 py-2.5 rounded-lg border-0 bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-blue-500"
         />
       </div>
@@ -119,6 +131,8 @@ const TecnicoMultiSelect: React.FC<Props> = ({
               >
                 <span
                   className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border ${
+                    single ? 'rounded-full' : ''
+                  } ${
                     checked
                       ? 'bg-blue-600 border-blue-600 text-white'
                       : 'border-gray-300 dark:border-gray-500'

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Plus, Save, Trash2 } from 'lucide-react';
+import { Edit3, Plus, Save, Trash2, X } from 'lucide-react';
 import api from '../../config/api';
+import TecnicoMultiSelect from '../common/TecnicoMultiSelect';
 import type {
   ConsorcioDesgloseGasto,
   ConsorcioDesgloseTrabajo,
@@ -20,8 +21,6 @@ import { showError, showSuccess } from '../../utils/toastUtils';
 type TrabajoDraft = {
   key: string;
   descripcion: string;
-  ubicacion: string;
-  cantidad: string;
   importe: string;
   observaciones: string;
   tecnicos: string[];
@@ -52,11 +51,35 @@ const techIdsOf = (raw?: ConsorcioDesgloseTrabajo['tecnicos']): string[] => {
     .filter((id): id is string => Boolean(id));
 };
 
+const techNamesOf = (
+  ids: string[],
+  technicians: User[],
+  raw?: ConsorcioDesgloseTrabajo['tecnicos']
+): string => {
+  const fromPopulated = new Map<string, string>();
+  if (Array.isArray(raw)) {
+    for (const t of raw) {
+      if (typeof t === 'object' && t?._id) {
+        fromPopulated.set(t._id, t.nombre || t._id);
+      }
+    }
+  }
+  return (
+    ids
+      .map(
+        (id) =>
+          technicians.find((u) => u._id === id)?.nombre ||
+          fromPopulated.get(id) ||
+          id
+      )
+      .filter(Boolean)
+      .join(', ') || '—'
+  );
+};
+
 const toTrabajoDraft = (t: ConsorcioDesgloseTrabajo, idx: number): TrabajoDraft => ({
   key: t._id || `t-${idx}-${newKey()}`,
   descripcion: t.descripcion || '',
-  ubicacion: t.ubicacion || '',
-  cantidad: t.cantidad != null ? String(t.cantidad) : '',
   importe: t.importe != null ? String(t.importe) : '0',
   observaciones: t.observaciones || '',
   tecnicos: techIdsOf(t.tecnicos),
@@ -74,8 +97,6 @@ const toGastoDraft = (g: ConsorcioDesgloseGasto, idx: number): GastoDraft => ({
 const emptyTrabajo = (): TrabajoDraft => ({
   key: newKey(),
   descripcion: '',
-  ubicacion: '',
-  cantidad: '',
   importe: '0',
   observaciones: '',
   tecnicos: [],
@@ -90,6 +111,9 @@ const emptyGasto = (): GastoDraft => ({
   observaciones: '',
 });
 
+const inputCls =
+  'w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-3 py-2 text-sm';
+
 const TareaConsorcioDesgloseTab: React.FC<Props> = ({
   task,
   canEdit,
@@ -98,23 +122,86 @@ const TareaConsorcioDesgloseTab: React.FC<Props> = ({
 }) => {
   const [trabajos, setTrabajos] = useState<TrabajoDraft[]>([]);
   const [gastos, setGastos] = useState<GastoDraft[]>([]);
+  const [editingKeys, setEditingKeys] = useState<Set<string>>(() => new Set());
+  const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const editable = canEdit;
 
-  useEffect(() => {
+  const syncFromTask = () => {
     setTrabajos((task.desgloseTrabajos || []).map(toTrabajoDraft));
     setGastos((task.desgloseGastos || []).map(toGastoDraft));
+    setEditingKeys(new Set());
+    setDirty(false);
+  };
+
+  useEffect(() => {
+    syncFromTask();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [task._id, task.desgloseTrabajos, task.desgloseGastos, task.presupuestoVersion]);
+
+  const markDirty = () => setDirty(true);
+
+  const startEdit = (key: string) => {
+    if (!editable) return;
+    setEditingKeys((prev) => new Set(prev).add(key));
+  };
+
+  const stopEdit = (key: string) => {
+    setEditingKeys((prev) => {
+      const next = new Set(prev);
+      next.delete(key);
+      return next;
+    });
+  };
+
+  const isEditing = (key: string) => editable && editingKeys.has(key);
+
+  const updateTrabajo = (key: string, patch: Partial<TrabajoDraft>) => {
+    markDirty();
+    setTrabajos((prev) => prev.map((row) => (row.key === key ? { ...row, ...patch } : row)));
+  };
+
+  const updateGasto = (key: string, patch: Partial<GastoDraft>) => {
+    markDirty();
+    setGastos((prev) => prev.map((row) => (row.key === key ? { ...row, ...patch } : row)));
+  };
+
+  const addTrabajo = () => {
+    if (!editable) return;
+    const row = emptyTrabajo();
+    setTrabajos((prev) => [...prev, row]);
+    setEditingKeys((prev) => new Set(prev).add(row.key));
+    markDirty();
+  };
+
+  const addGasto = () => {
+    if (!editable) return;
+    const row = emptyGasto();
+    setGastos((prev) => [...prev, row]);
+    setEditingKeys((prev) => new Set(prev).add(row.key));
+    markDirty();
+  };
+
+  const removeTrabajo = (key: string) => {
+    markDirty();
+    setTrabajos((prev) => prev.filter((row) => row.key !== key));
+    stopEdit(key);
+  };
+
+  const removeGasto = (key: string) => {
+    markDirty();
+    setGastos((prev) => prev.filter((row) => row.key !== key));
+    stopEdit(key);
+  };
 
   const trabajosPayload = useMemo(
     () =>
       trabajos.map((t, orden) => ({
         descripcion: t.descripcion.trim(),
-        ubicacion: t.ubicacion.trim(),
-        cantidad: t.cantidad === '' ? undefined : Number(t.cantidad),
         importe: Number(t.importe) || 0,
         observaciones: t.observaciones.trim(),
-        tecnicos: t.tecnicos,
+        // Mano de obra: un técnico por fila
+        tecnicos: t.tecnicos.slice(0, 1),
         orden,
       })),
     [trabajos]
@@ -137,6 +224,7 @@ const TareaConsorcioDesgloseTab: React.FC<Props> = ({
   const precioActual = Number(task.precio) || 0;
   const ganancia = calcGanancia(precioActual, suma);
   const superaPresupuesto = suma > precioActual;
+  const showSave = editable && (dirty || editingKeys.size > 0);
 
   const persist = async (confirmarRecalculo: boolean) => {
     for (const t of trabajosPayload) {
@@ -162,10 +250,11 @@ const TareaConsorcioDesgloseTab: React.FC<Props> = ({
       const data = res.data as {
         tarea: TareaConsorcio;
         message?: string;
-        meta?: { recalculoAplicado?: boolean };
       };
       onUpdated(data.tarea);
-      showSuccess(data.message || 'Desglose guardado');
+      setEditingKeys(new Set());
+      setDirty(false);
+      showSuccess(data.message || 'Gastos guardados');
     } catch (err: any) {
       const status = err?.response?.status;
       const body = err?.response?.data;
@@ -188,10 +277,6 @@ const TareaConsorcioDesgloseTab: React.FC<Props> = ({
     }
   };
 
-  const handleSave = () => {
-    void persist(false);
-  };
-
   return (
     <div className="space-y-6">
       <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/40 p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
@@ -208,7 +293,11 @@ const TareaConsorcioDesgloseTab: React.FC<Props> = ({
         </div>
         <div>
           <p className="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">Total gastos</p>
-          <p className={`text-xl font-semibold ${superaPresupuesto ? 'text-amber-700 dark:text-amber-300' : 'text-slate-900 dark:text-white'}`}>
+          <p
+            className={`text-xl font-semibold ${
+              superaPresupuesto ? 'text-amber-700 dark:text-amber-300' : 'text-slate-900 dark:text-white'
+            }`}
+          >
             {formatPresupuesto(suma)}
           </p>
           {superaPresupuesto && (
@@ -230,13 +319,13 @@ const TareaConsorcioDesgloseTab: React.FC<Props> = ({
           >
             {formatPresupuesto(ganancia)}
           </p>
-          <p className="text-xs text-slate-500 mt-1">Presupuesto − gastos (se actualiza al editar)</p>
+          <p className="text-xs text-slate-500 mt-1">Presupuesto − gastos (en vivo)</p>
         </div>
-        {editable && (
+        {showSave && (
           <div className="flex sm:justify-end">
             <button
               type="button"
-              onClick={handleSave}
+              onClick={() => void persist(false)}
               disabled={saving}
               className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-medium hover:bg-blue-700 disabled:opacity-60"
             >
@@ -254,7 +343,7 @@ const TareaConsorcioDesgloseTab: React.FC<Props> = ({
           {editable && (
             <button
               type="button"
-              onClick={() => setTrabajos((prev) => [...prev, emptyTrabajo()])}
+              onClick={addTrabajo}
               className="inline-flex items-center gap-1.5 text-sm text-blue-600 hover:text-blue-700"
             >
               <Plus className="h-4 w-4" />
@@ -266,154 +355,126 @@ const TareaConsorcioDesgloseTab: React.FC<Props> = ({
         {trabajos.length === 0 ? (
           <p className="text-sm text-slate-500 dark:text-slate-400">No hay mano de obra cargada.</p>
         ) : (
-          <div className="space-y-3">
-            {trabajos.map((t) => (
-              <div
-                key={t.key}
-                className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3"
-              >
-                <div className="md:col-span-2 xl:col-span-3">
-                  <label className="block text-xs font-medium text-slate-500 mb-1">Descripción</label>
-                  {editable ? (
-                    <input
-                      value={t.descripcion}
-                      onChange={(e) =>
-                        setTrabajos((prev) =>
-                          prev.map((row) =>
-                            row.key === t.key ? { ...row, descripcion: e.target.value } : row
-                          )
-                        )
-                      }
-                      className="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-3 py-2 text-sm"
-                    />
-                  ) : (
-                    <p className="text-sm text-slate-900 dark:text-white">{t.descripcion || '—'}</p>
-                  )}
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-500 mb-1">Ubicación / UF / sector</label>
-                  {editable ? (
-                    <input
-                      value={t.ubicacion}
-                      onChange={(e) =>
-                        setTrabajos((prev) =>
-                          prev.map((row) =>
-                            row.key === t.key ? { ...row, ubicacion: e.target.value } : row
-                          )
-                        )
-                      }
-                      className="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-3 py-2 text-sm"
-                    />
-                  ) : (
-                    <p className="text-sm text-slate-900 dark:text-white">{t.ubicacion || '—'}</p>
-                  )}
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-500 mb-1">Cantidad</label>
-                  {editable ? (
-                    <input
-                      type="number"
-                      min={0}
-                      step="any"
-                      value={t.cantidad}
-                      onChange={(e) =>
-                        setTrabajos((prev) =>
-                          prev.map((row) =>
-                            row.key === t.key ? { ...row, cantidad: e.target.value } : row
-                          )
-                        )
-                      }
-                      className="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-3 py-2 text-sm"
-                    />
-                  ) : (
-                    <p className="text-sm text-slate-900 dark:text-white">{t.cantidad || '—'}</p>
-                  )}
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-500 mb-1">Importe</label>
-                  {editable ? (
-                    <input
-                      type="number"
-                      min={0}
-                      step="0.01"
-                      value={t.importe}
-                      onChange={(e) =>
-                        setTrabajos((prev) =>
-                          prev.map((row) =>
-                            row.key === t.key ? { ...row, importe: e.target.value } : row
-                          )
-                        )
-                      }
-                      className="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-3 py-2 text-sm"
-                    />
-                  ) : (
-                    <p className="text-sm text-slate-900 dark:text-white">
-                      {formatPresupuesto(Number(t.importe) || 0)}
+          <div className="space-y-2">
+            {trabajos.map((t) => {
+              const editing = isEditing(t.key);
+              if (!editing) {
+                return (
+                  <div
+                    key={t.key}
+                    className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-3 flex flex-wrap items-start justify-between gap-3"
+                  >
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <p className="text-sm font-medium text-slate-900 dark:text-white truncate">
+                        {t.descripcion || 'Sin descripción'}
+                      </p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        {[
+                          `Técnico: ${techNamesOf(t.tecnicos, technicians)}`,
+                          t.observaciones ? t.observaciones : null,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="text-sm font-semibold text-slate-900 dark:text-white tabular-nums">
+                        {formatPresupuesto(Number(t.importe) || 0)}
+                      </span>
+                      {editable && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => startEdit(t.key)}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-900/30"
+                          >
+                            <Edit3 className="h-3.5 w-3.5" />
+                            Editar
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => removeTrabajo(t.key)}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                );
+              }
+
+              return (
+                <div
+                  key={t.key}
+                  className="rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-slate-800 p-4 space-y-3"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-blue-600 dark:text-blue-400">
+                      Editando mano de obra
                     </p>
-                  )}
-                </div>
-                <div className="md:col-span-2 xl:col-span-3">
-                  <label className="block text-xs font-medium text-slate-500 mb-1">Técnicos</label>
-                  {editable ? (
-                    <select
-                      multiple
-                      value={t.tecnicos}
-                      onChange={(e) => {
-                        const selected = Array.from(e.target.selectedOptions).map((o) => o.value);
-                        setTrabajos((prev) =>
-                          prev.map((row) =>
-                            row.key === t.key ? { ...row, tecnicos: selected } : row
-                          )
-                        );
-                      }}
-                      className="w-full min-h-[5rem] rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-3 py-2 text-sm"
-                    >
-                      {technicians.map((u) => (
-                        <option key={u._id} value={u._id}>
-                          {u.nombre}
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
-                    <p className="text-sm text-slate-900 dark:text-white">
-                      {t.tecnicos
-                        .map((id) => technicians.find((u) => u._id === id)?.nombre || id)
-                        .join(', ') || '—'}
-                    </p>
-                  )}
-                </div>
-                <div className="md:col-span-2 xl:col-span-2">
-                  <label className="block text-xs font-medium text-slate-500 mb-1">Observaciones</label>
-                  {editable ? (
-                    <input
-                      value={t.observaciones}
-                      onChange={(e) =>
-                        setTrabajos((prev) =>
-                          prev.map((row) =>
-                            row.key === t.key ? { ...row, observaciones: e.target.value } : row
-                          )
-                        )
-                      }
-                      className="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-3 py-2 text-sm"
-                    />
-                  ) : (
-                    <p className="text-sm text-slate-900 dark:text-white">{t.observaciones || '—'}</p>
-                  )}
-                </div>
-                {editable && (
-                  <div className="flex items-end justify-end">
                     <button
                       type="button"
-                      onClick={() => setTrabajos((prev) => prev.filter((row) => row.key !== t.key))}
-                      className="inline-flex items-center gap-1 text-sm text-red-600 hover:text-red-700"
+                      onClick={() => stopEdit(t.key)}
+                      className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-700"
                     >
-                      <Trash2 className="h-4 w-4" />
-                      Quitar
+                      <X className="h-3.5 w-3.5" />
+                      Cerrar edición
                     </button>
                   </div>
-                )}
-              </div>
-            ))}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div className="md:col-span-2">
+                      <label className="block text-xs font-medium text-slate-500 mb-1">Descripción</label>
+                      <input
+                        value={t.descripcion}
+                        onChange={(e) => updateTrabajo(t.key, { descripcion: e.target.value })}
+                        className={inputCls}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-500 mb-1">Importe</label>
+                      <input
+                        type="number"
+                        min={0}
+                        step="0.01"
+                        value={t.importe}
+                        onChange={(e) => updateTrabajo(t.key, { importe: e.target.value })}
+                        className={inputCls}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-500 mb-1">Observaciones</label>
+                      <input
+                        value={t.observaciones}
+                        onChange={(e) => updateTrabajo(t.key, { observaciones: e.target.value })}
+                        className={inputCls}
+                      />
+                    </div>
+                    <div className="md:col-span-2">
+                      <TecnicoMultiSelect
+                        users={technicians}
+                        value={t.tecnicos.slice(0, 1)}
+                        onChange={(ids) => updateTrabajo(t.key, { tecnicos: ids.slice(0, 1) })}
+                        label="Técnico"
+                        hint="Buscá por nombre y asigná un técnico (opcional)."
+                        maxSelected={1}
+                      />
+                    </div>
+                    <div className="md:col-span-2 flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() => removeTrabajo(t.key)}
+                        className="inline-flex items-center gap-1 text-sm text-red-600 hover:text-red-700"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                        Quitar
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         )}
         <p className="text-sm text-slate-600 dark:text-slate-300">
@@ -424,11 +485,13 @@ const TareaConsorcioDesgloseTab: React.FC<Props> = ({
       {/* Materiales y otros */}
       <section className="space-y-3">
         <div className="flex items-center justify-between gap-3">
-          <h3 className="text-lg font-semibold text-slate-900 dark:text-white">Materiales y otros gastos</h3>
+          <h3 className="text-lg font-semibold text-slate-900 dark:text-white">
+            Materiales y otros gastos
+          </h3>
           {editable && (
             <button
               type="button"
-              onClick={() => setGastos((prev) => [...prev, emptyGasto()])}
+              onClick={addGasto}
               className="inline-flex items-center gap-1.5 text-sm text-blue-600 hover:text-blue-700"
             >
               <Plus className="h-4 w-4" />
@@ -438,136 +501,149 @@ const TareaConsorcioDesgloseTab: React.FC<Props> = ({
         </div>
 
         {gastos.length === 0 ? (
-          <p className="text-sm text-slate-500 dark:text-slate-400">No hay materiales ni gastos cargados.</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400">
+            No hay materiales ni gastos cargados.
+          </p>
         ) : (
-          <div className="space-y-3">
-            {gastos.map((g) => (
-              <div
-                key={g.key}
-                className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3"
-              >
-                <div>
-                  <label className="block text-xs font-medium text-slate-500 mb-1">Tipo</label>
-                  {editable ? (
-                    <select
-                      value={g.tipo}
-                      onChange={(e) =>
-                        setGastos((prev) =>
-                          prev.map((row) =>
-                            row.key === g.key
-                              ? { ...row, tipo: e.target.value as ConsorcioGastoTipo }
-                              : row
-                          )
-                        )
-                      }
-                      className="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-3 py-2 text-sm"
-                    >
-                      {(Object.keys(GASTO_TIPO_LABELS) as ConsorcioGastoTipo[]).map((tipo) => (
-                        <option key={tipo} value={tipo}>
-                          {GASTO_TIPO_LABELS[tipo]}
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
-                    <p className="text-sm text-slate-900 dark:text-white">
-                      {GASTO_TIPO_LABELS[g.tipo] || g.tipo}
+          <div className="space-y-2">
+            {gastos.map((g) => {
+              const editing = isEditing(g.key);
+              if (!editing) {
+                return (
+                  <div
+                    key={g.key}
+                    className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-3 flex flex-wrap items-start justify-between gap-3"
+                  >
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="inline-flex px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200">
+                          {GASTO_TIPO_LABELS[g.tipo] || g.tipo}
+                        </span>
+                        <p className="text-sm font-medium text-slate-900 dark:text-white truncate">
+                          {g.descripcion || 'Sin descripción'}
+                        </p>
+                      </div>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        {[g.cantidad ? `Cant: ${g.cantidad}` : null, g.observaciones || null]
+                          .filter(Boolean)
+                          .join(' · ') || '—'}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="text-sm font-semibold text-slate-900 dark:text-white tabular-nums">
+                        {formatPresupuesto(Number(g.importe) || 0)}
+                      </span>
+                      {editable && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => startEdit(g.key)}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-900/30"
+                          >
+                            <Edit3 className="h-3.5 w-3.5" />
+                            Editar
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => removeGasto(g.key)}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                );
+              }
+
+              return (
+                <div
+                  key={g.key}
+                  className="rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-slate-800 p-4 space-y-3"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-blue-600 dark:text-blue-400">
+                      Editando gasto
                     </p>
-                  )}
-                </div>
-                <div className="md:col-span-1 xl:col-span-2">
-                  <label className="block text-xs font-medium text-slate-500 mb-1">Descripción</label>
-                  {editable ? (
-                    <input
-                      value={g.descripcion}
-                      onChange={(e) =>
-                        setGastos((prev) =>
-                          prev.map((row) =>
-                            row.key === g.key ? { ...row, descripcion: e.target.value } : row
-                          )
-                        )
-                      }
-                      className="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-3 py-2 text-sm"
-                    />
-                  ) : (
-                    <p className="text-sm text-slate-900 dark:text-white">{g.descripcion || '—'}</p>
-                  )}
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-500 mb-1">Importe</label>
-                  {editable ? (
-                    <input
-                      type="number"
-                      min={0}
-                      step="0.01"
-                      value={g.importe}
-                      onChange={(e) =>
-                        setGastos((prev) =>
-                          prev.map((row) =>
-                            row.key === g.key ? { ...row, importe: e.target.value } : row
-                          )
-                        )
-                      }
-                      className="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-3 py-2 text-sm"
-                    />
-                  ) : (
-                    <p className="text-sm text-slate-900 dark:text-white">
-                      {formatPresupuesto(Number(g.importe) || 0)}
-                    </p>
-                  )}
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-500 mb-1">Cantidad</label>
-                  {editable ? (
-                    <input
-                      type="number"
-                      min={0}
-                      step="any"
-                      value={g.cantidad}
-                      onChange={(e) =>
-                        setGastos((prev) =>
-                          prev.map((row) =>
-                            row.key === g.key ? { ...row, cantidad: e.target.value } : row
-                          )
-                        )
-                      }
-                      className="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-3 py-2 text-sm"
-                    />
-                  ) : (
-                    <p className="text-sm text-slate-900 dark:text-white">{g.cantidad || '—'}</p>
-                  )}
-                </div>
-                <div className="md:col-span-2 xl:col-span-2">
-                  <label className="block text-xs font-medium text-slate-500 mb-1">Observaciones</label>
-                  {editable ? (
-                    <input
-                      value={g.observaciones}
-                      onChange={(e) =>
-                        setGastos((prev) =>
-                          prev.map((row) =>
-                            row.key === g.key ? { ...row, observaciones: e.target.value } : row
-                          )
-                        )
-                      }
-                      className="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-3 py-2 text-sm"
-                    />
-                  ) : (
-                    <p className="text-sm text-slate-900 dark:text-white">{g.observaciones || '—'}</p>
-                  )}
-                </div>
-                {editable && (
-                  <div className="flex items-end justify-end md:col-span-2 xl:col-span-1">
                     <button
                       type="button"
-                      onClick={() => setGastos((prev) => prev.filter((row) => row.key !== g.key))}
-                      className="inline-flex items-center gap-1 text-sm text-red-600 hover:text-red-700"
+                      onClick={() => stopEdit(g.key)}
+                      className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-700"
                     >
-                      <Trash2 className="h-4 w-4" />
-                      Quitar
+                      <X className="h-3.5 w-3.5" />
+                      Cerrar edición
                     </button>
                   </div>
-                )}
-              </div>
-            ))}
+                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
+                    <div>
+                      <label className="block text-xs font-medium text-slate-500 mb-1">Tipo</label>
+                      <select
+                        value={g.tipo}
+                        onChange={(e) =>
+                          updateGasto(g.key, { tipo: e.target.value as ConsorcioGastoTipo })
+                        }
+                        className={inputCls}
+                      >
+                        {(Object.keys(GASTO_TIPO_LABELS) as ConsorcioGastoTipo[]).map((tipo) => (
+                          <option key={tipo} value={tipo}>
+                            {GASTO_TIPO_LABELS[tipo]}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="md:col-span-1 xl:col-span-2">
+                      <label className="block text-xs font-medium text-slate-500 mb-1">Descripción</label>
+                      <input
+                        value={g.descripcion}
+                        onChange={(e) => updateGasto(g.key, { descripcion: e.target.value })}
+                        className={inputCls}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-500 mb-1">Importe</label>
+                      <input
+                        type="number"
+                        min={0}
+                        step="0.01"
+                        value={g.importe}
+                        onChange={(e) => updateGasto(g.key, { importe: e.target.value })}
+                        className={inputCls}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-500 mb-1">Cantidad</label>
+                      <input
+                        type="number"
+                        min={0}
+                        step="any"
+                        value={g.cantidad}
+                        onChange={(e) => updateGasto(g.key, { cantidad: e.target.value })}
+                        className={inputCls}
+                      />
+                    </div>
+                    <div className="md:col-span-2 xl:col-span-2">
+                      <label className="block text-xs font-medium text-slate-500 mb-1">Observaciones</label>
+                      <input
+                        value={g.observaciones}
+                        onChange={(e) => updateGasto(g.key, { observaciones: e.target.value })}
+                        className={inputCls}
+                      />
+                    </div>
+                    <div className="flex items-end justify-end md:col-span-2 xl:col-span-1">
+                      <button
+                        type="button"
+                        onClick={() => removeGasto(g.key)}
+                        className="inline-flex items-center gap-1 text-sm text-red-600 hover:text-red-700"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                        Quitar
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         )}
         <p className="text-sm text-slate-600 dark:text-slate-300">

@@ -172,6 +172,67 @@ function sanitizeTareaConsorcioForViewer(data, user) {
 /** @deprecated alias */
 const stripPresupuestoForTecnico = (data, user) => sanitizeTareaConsorcioForViewer(data, user);
 
+const techIdsFromTrabajo = (trabajo) =>
+  normalizeObjectIdList(trabajo?.tecnicos || []);
+
+/** Une todos los técnicos de mano de obra (para sincronizar tarea.tecnicos). */
+const collectTecnicosFromTrabajos = (trabajos = []) => {
+  const ids = [];
+  for (const t of trabajos) {
+    for (const id of techIdsFromTrabajo(t)) ids.push(id);
+  }
+  return [...new Set(ids)];
+};
+
+/**
+ * Alinea mano de obra con los técnicos de la tarea:
+ * - Crea filas importe 0 (1 técnico c/u) para los que faltan.
+ * - Quita filas auto (importe 0 + 1 técnico) de técnicos removidos.
+ * - Conserva filas con costo; esos técnicos vuelven al set de la tarea.
+ * namesById: mapa opcional id → nombre para la descripción.
+ */
+const syncManoObraWithTaskTecnicos = (trabajos = [], tecnicoIds = [], namesById = {}) => {
+  const wanted = new Set((tecnicoIds || []).map(String).filter(Boolean));
+  const existing = Array.isArray(trabajos) ? [...trabajos] : [];
+
+  const kept = existing.filter((t) => {
+    const ids = techIdsFromTrabajo(t);
+    const importe = roundMoney(t.importe);
+    // Filas auto sin costo de un técnico ya no asignado → se eliminan
+    if (importe === 0 && ids.length === 1 && !wanted.has(ids[0])) return false;
+    return true;
+  });
+
+  const covered = new Set();
+  for (const t of kept) {
+    for (const id of techIdsFromTrabajo(t)) covered.add(id);
+  }
+
+  for (const id of wanted) {
+    if (covered.has(id)) continue;
+    const nombre = namesById[id];
+    kept.push({
+      descripcion: nombre ? `Mano de obra · ${nombre}` : 'Mano de obra',
+      tecnicos: [id],
+      importe: 0,
+      observaciones: '',
+      orden: kept.length,
+    });
+    covered.add(id);
+  }
+
+  // Técnicos finales = los pedidos + los que quedan en filas con costo
+  const finalTecnicos = new Set(wanted);
+  for (const t of kept) {
+    for (const id of techIdsFromTrabajo(t)) finalTecnicos.add(id);
+  }
+
+  return {
+    trabajos: kept.map((t, orden) => ({ ...t, orden })),
+    tecnicos: [...finalTecnicos],
+  };
+};
+
 module.exports = {
   ESTADOS_COBRO,
   roundMoney,
@@ -183,4 +244,6 @@ module.exports = {
   isEstadoCobro,
   sanitizeTareaConsorcioForViewer,
   stripPresupuestoForTecnico,
+  collectTecnicosFromTrabajos,
+  syncManoObraWithTaskTecnicos,
 };

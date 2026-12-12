@@ -11,6 +11,8 @@ const {
   moneyEquals,
   sanitizeTareaConsorcioForViewer,
   roundMoney,
+  collectTecnicosFromTrabajos,
+  syncManoObraWithTaskTecnicos,
 } = require('../utils/consorcioDesglose');
 
 const ADMIN_UPDATE_FIELDS = new Set([
@@ -434,6 +436,7 @@ const updateTareaConsorcio = async (req, res) => {
       updateData.presupuestoOrigen = 'manual';
     }
 
+    let syncTecnicosIds = null;
     if (Object.prototype.hasOwnProperty.call(updateData, 'tecnicos')) {
       if (!Array.isArray(updateData.tecnicos)) {
         return res.status(400).json({ message: 'tecnicos debe ser un array' });
@@ -441,6 +444,7 @@ const updateTareaConsorcio = async (req, res) => {
       updateData.tecnicos = updateData.tecnicos
         .map((t) => (t && t._id ? String(t._id) : String(t || '').trim()))
         .filter((t) => mongoose.Types.ObjectId.isValid(t));
+      syncTecnicosIds = updateData.tecnicos;
     }
 
     const prevEstado = tarea.estado;
@@ -448,6 +452,22 @@ const updateTareaConsorcio = async (req, res) => {
 
     Object.assign(tarea, updateData);
     tarea.fechaModificacion = new Date();
+
+    // Técnicos de la tarea ↔ mano de obra (filas sin costo por cada uno)
+    if (syncTecnicosIds) {
+      const namesById = {};
+      if (syncTecnicosIds.length) {
+        const users = await Usuario.find({ _id: { $in: syncTecnicosIds } }).select('nombre');
+        for (const u of users) namesById[String(u._id)] = u.nombre;
+      }
+      const synced = syncManoObraWithTaskTecnicos(
+        tarea.desgloseTrabajos,
+        syncTecnicosIds,
+        namesById
+      );
+      tarea.desgloseTrabajos = synced.trabajos;
+      tarea.tecnicos = synced.tecnicos;
+    }
 
     if (updateData.estado && updateData.estado !== prevEstado) {
       let obs = '';
@@ -546,6 +566,8 @@ const updateDesgloseTareaConsorcio = async (req, res) => {
 
     tarea.desgloseTrabajos = trabajos;
     tarea.desgloseGastos = gastos;
+    // Mano de obra → técnicos de la tarea
+    tarea.tecnicos = collectTecnicosFromTrabajos(trabajos);
     tarea.fechaModificacion = new Date();
 
     let recalculoAplicado = false;

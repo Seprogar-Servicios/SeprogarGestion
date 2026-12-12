@@ -17,6 +17,7 @@ import { fetchUsers } from '../../store/slices/usersSlice';
 import type { TareaConsorcio } from '../../types';
 import AdminPageHeader from '../common/AdminPageHeader';
 import AddressAutocomplete from '../common/AddressAutocomplete';
+import TecnicoMultiSelect from '../common/TecnicoMultiSelect';
 import TareaConsorcioDesgloseTab from './TareaConsorcioDesgloseTab';
 import TareaConsorcioCobranzasTab from './TareaConsorcioCobranzasTab';
 import { isAdminRole } from '../../utils/roles';
@@ -466,9 +467,10 @@ const TareaConsorcioDetails: React.FC = () => {
       </div>
 
       {showEditModal && isAdmin && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
-          <div className="w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white dark:bg-gray-800 shadow-xl">
-            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 dark:border-slate-700">
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-black/50">
+          <div className="min-h-full flex items-start justify-center px-4 py-10 sm:py-14">
+            <div className="w-full max-w-3xl max-h-[min(90vh,860px)] overflow-y-auto rounded-2xl bg-white dark:bg-gray-800 shadow-xl">
+            <div className="sticky top-0 z-10 flex items-center justify-between px-5 py-4 border-b border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800">
               <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Editar tarea</h2>
               <button type="button" onClick={() => setShowEditModal(false)} className="p-1">
                 <X className="h-5 w-5 text-slate-500" />
@@ -578,24 +580,13 @@ const TareaConsorcioDetails: React.FC = () => {
                   />
                 </div>
                 <div className="md:col-span-2">
-                  <label className="block text-sm font-medium mb-1">Técnicos</label>
-                  <select
-                    multiple
+                  <TecnicoMultiSelect
+                    users={technicians}
                     value={formData.tecnicos}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        tecnicos: Array.from(e.target.selectedOptions).map((o) => o.value),
-                      })
-                    }
-                    className="w-full min-h-[7rem] rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-3 py-2"
-                  >
-                    {technicians.map((t) => (
-                      <option key={t._id} value={t._id}>
-                        {t.nombre}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(ids) => setFormData({ ...formData, tecnicos: ids })}
+                    label="Técnicos"
+                    hint="Opcional. Buscá por nombre y asigná uno o varios. Al guardar se crean como mano de obra sin costo."
+                  />
                 </div>
               </div>
               <div className="flex justify-end gap-2 pt-2">
@@ -615,6 +606,7 @@ const TareaConsorcioDetails: React.FC = () => {
                 </button>
               </div>
             </form>
+            </div>
           </div>
         </div>
       )}
