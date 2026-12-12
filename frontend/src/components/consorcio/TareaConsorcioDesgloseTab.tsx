@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Edit3, Plus, Save, Trash2, X } from 'lucide-react';
+import { Edit3, Package, Plus, Save, Trash2, UserRound, Wrench, X } from 'lucide-react';
 import api from '../../config/api';
 import TecnicoMultiSelect from '../common/TecnicoMultiSelect';
 import type {
@@ -359,47 +359,59 @@ const TareaConsorcioDesgloseTab: React.FC<Props> = ({
             {trabajos.map((t) => {
               const editing = isEditing(t.key);
               if (!editing) {
+                const techLabel = techNamesOf(t.tecnicos, technicians);
                 return (
                   <div
                     key={t.key}
-                    className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-3 flex flex-wrap items-start justify-between gap-3"
+                    className="rounded-xl border border-sky-200/80 dark:border-sky-800/60 bg-gradient-to-r from-sky-50 to-white dark:from-sky-950/40 dark:to-slate-800 shadow-sm overflow-hidden"
                   >
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <p className="text-sm font-medium text-slate-900 dark:text-white truncate">
-                        {t.descripcion || 'Sin descripción'}
-                      </p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        {[
-                          `Técnico: ${techNamesOf(t.tecnicos, technicians)}`,
-                          t.observaciones ? t.observaciones : null,
-                        ]
-                          .filter(Boolean)
-                          .join(' · ')}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span className="text-sm font-semibold text-slate-900 dark:text-white tabular-nums">
-                        {formatPresupuesto(Number(t.importe) || 0)}
-                      </span>
-                      {editable && (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => startEdit(t.key)}
-                            className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-900/30"
-                          >
-                            <Edit3 className="h-3.5 w-3.5" />
-                            Editar
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => removeTrabajo(t.key)}
-                            className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </>
-                      )}
+                    <div className="flex flex-wrap items-stretch gap-3 border-l-4 border-sky-500">
+                      <div className="flex items-start gap-3 min-w-0 flex-1 px-4 py-3.5">
+                        <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sky-100 dark:bg-sky-900/50 text-sky-700 dark:text-sky-300">
+                          <Wrench className="h-4 w-4" />
+                        </span>
+                        <div className="min-w-0 flex-1 space-y-1.5">
+                          <p className="text-base font-semibold text-slate-900 dark:text-white leading-snug">
+                            {t.descripcion || 'Sin descripción'}
+                          </p>
+                          <div className="flex flex-wrap gap-1.5">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-sky-100/80 dark:bg-sky-900/40 px-2.5 py-0.5 text-xs font-medium text-sky-800 dark:text-sky-200">
+                              <UserRound className="h-3 w-3" />
+                              {techLabel}
+                            </span>
+                            {t.observaciones ? (
+                              <span className="inline-flex rounded-full bg-slate-100 dark:bg-slate-700/80 px-2.5 py-0.5 text-xs text-slate-600 dark:text-slate-300 truncate max-w-full">
+                                {t.observaciones}
+                              </span>
+                            ) : null}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0 px-4 py-3.5 sm:border-l border-sky-100 dark:border-sky-900/40 bg-sky-50/50 dark:bg-sky-950/20">
+                        <span className="text-lg font-bold tabular-nums text-sky-800 dark:text-sky-200">
+                          {formatPresupuesto(Number(t.importe) || 0)}
+                        </span>
+                        {editable && (
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => startEdit(t.key)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-sky-800 dark:text-sky-200 bg-white dark:bg-slate-800 border border-sky-200 dark:border-sky-800 hover:bg-sky-100 dark:hover:bg-sky-900/40"
+                            >
+                              <Edit3 className="h-3.5 w-3.5" />
+                              Editar
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => removeTrabajo(t.key)}
+                              className="inline-flex items-center justify-center p-1.5 rounded-lg text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20"
+                              aria-label="Quitar"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </div>
                 );
@@ -512,46 +524,59 @@ const TareaConsorcioDesgloseTab: React.FC<Props> = ({
                 return (
                   <div
                     key={g.key}
-                    className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-3 flex flex-wrap items-start justify-between gap-3"
+                    className="rounded-xl border border-amber-200/80 dark:border-amber-800/60 bg-gradient-to-r from-amber-50 to-white dark:from-amber-950/35 dark:to-slate-800 shadow-sm overflow-hidden"
                   >
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="inline-flex px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200">
-                          {GASTO_TIPO_LABELS[g.tipo] || g.tipo}
+                    <div className="flex flex-wrap items-stretch gap-3 border-l-4 border-amber-500">
+                      <div className="flex items-start gap-3 min-w-0 flex-1 px-4 py-3.5">
+                        <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300">
+                          <Package className="h-4 w-4" />
                         </span>
-                        <p className="text-sm font-medium text-slate-900 dark:text-white truncate">
-                          {g.descripcion || 'Sin descripción'}
-                        </p>
+                        <div className="min-w-0 flex-1 space-y-1.5">
+                          <p className="text-base font-semibold text-slate-900 dark:text-white leading-snug">
+                            {g.descripcion || 'Sin descripción'}
+                          </p>
+                          <div className="flex flex-wrap gap-1.5">
+                            <span className="inline-flex rounded-full bg-amber-100/90 dark:bg-amber-900/40 px-2.5 py-0.5 text-xs font-medium text-amber-900 dark:text-amber-200">
+                              {GASTO_TIPO_LABELS[g.tipo] || g.tipo}
+                            </span>
+                            {g.cantidad ? (
+                              <span className="inline-flex rounded-full bg-slate-100 dark:bg-slate-700/80 px-2.5 py-0.5 text-xs text-slate-600 dark:text-slate-300">
+                                Cant: {g.cantidad}
+                              </span>
+                            ) : null}
+                            {g.observaciones ? (
+                              <span className="inline-flex rounded-full bg-slate-100 dark:bg-slate-700/80 px-2.5 py-0.5 text-xs text-slate-600 dark:text-slate-300 truncate max-w-full">
+                                {g.observaciones}
+                              </span>
+                            ) : null}
+                          </div>
+                        </div>
                       </div>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        {[g.cantidad ? `Cant: ${g.cantidad}` : null, g.observaciones || null]
-                          .filter(Boolean)
-                          .join(' · ') || '—'}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span className="text-sm font-semibold text-slate-900 dark:text-white tabular-nums">
-                        {formatPresupuesto(Number(g.importe) || 0)}
-                      </span>
-                      {editable && (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => startEdit(g.key)}
-                            className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-900/30"
-                          >
-                            <Edit3 className="h-3.5 w-3.5" />
-                            Editar
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => removeGasto(g.key)}
-                            className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </>
-                      )}
+                      <div className="flex items-center gap-2 shrink-0 px-4 py-3.5 sm:border-l border-amber-100 dark:border-amber-900/40 bg-amber-50/50 dark:bg-amber-950/20">
+                        <span className="text-lg font-bold tabular-nums text-amber-900 dark:text-amber-200">
+                          {formatPresupuesto(Number(g.importe) || 0)}
+                        </span>
+                        {editable && (
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => startEdit(g.key)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-amber-900 dark:text-amber-200 bg-white dark:bg-slate-800 border border-amber-200 dark:border-amber-800 hover:bg-amber-100 dark:hover:bg-amber-900/40"
+                            >
+                              <Edit3 className="h-3.5 w-3.5" />
+                              Editar
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => removeGasto(g.key)}
+                              className="inline-flex items-center justify-center p-1.5 rounded-lg text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20"
+                              aria-label="Quitar"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </div>
                 );

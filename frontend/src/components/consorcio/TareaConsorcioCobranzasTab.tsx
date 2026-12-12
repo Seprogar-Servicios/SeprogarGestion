@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Edit3, Plus, Save, Trash2, X } from 'lucide-react';
+import { Banknote, Edit3, Plus, Save, Trash2, X } from 'lucide-react';
 import api from '../../config/api';
 import type { ConsorcioAdelanto, TareaConsorcio } from '../../types';
 import {
@@ -210,43 +210,60 @@ const TareaConsorcioCobranzasTab: React.FC<Props> = ({ task, canEdit, onUpdated 
           {rows.map((r) => {
             const editing = isEditing(r.key);
             if (!editing) {
+              const fechaLabel = formatFecha(r.fecha);
               return (
                 <div
                   key={r.key}
-                  className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-3 flex flex-wrap items-start justify-between gap-3"
+                  className="rounded-xl border border-emerald-200/80 dark:border-emerald-800/60 bg-gradient-to-r from-emerald-50 to-white dark:from-emerald-950/35 dark:to-slate-800 shadow-sm overflow-hidden"
                 >
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <p className="text-sm font-medium text-slate-900 dark:text-white truncate">
-                      {r.concepto || 'Sin concepto'}
-                    </p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      {[formatFecha(r.fecha), r.observaciones || null].filter(Boolean).join(' · ') ||
-                        '—'}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <span className="text-sm font-semibold text-slate-900 dark:text-white tabular-nums">
-                      {formatPresupuesto(Number(r.importe) || 0)}
-                    </span>
-                    {canEdit && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => startEdit(r.key)}
-                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-900/30"
-                        >
-                          <Edit3 className="h-3.5 w-3.5" />
-                          Editar
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => removeRow(r.key)}
-                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </>
-                    )}
+                  <div className="flex flex-wrap items-stretch gap-3 border-l-4 border-emerald-500">
+                    <div className="flex items-start gap-3 min-w-0 flex-1 px-4 py-3.5">
+                      <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300">
+                        <Banknote className="h-4 w-4" />
+                      </span>
+                      <div className="min-w-0 flex-1 space-y-1.5">
+                        <p className="text-base font-semibold text-slate-900 dark:text-white leading-snug">
+                          {r.concepto || 'Sin concepto'}
+                        </p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {fechaLabel ? (
+                            <span className="inline-flex rounded-full bg-emerald-100/90 dark:bg-emerald-900/40 px-2.5 py-0.5 text-xs font-medium text-emerald-900 dark:text-emerald-200">
+                              {fechaLabel}
+                            </span>
+                          ) : null}
+                          {r.observaciones ? (
+                            <span className="inline-flex rounded-full bg-slate-100 dark:bg-slate-700/80 px-2.5 py-0.5 text-xs text-slate-600 dark:text-slate-300 truncate max-w-full">
+                              {r.observaciones}
+                            </span>
+                          ) : null}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0 px-4 py-3.5 sm:border-l border-emerald-100 dark:border-emerald-900/40 bg-emerald-50/50 dark:bg-emerald-950/20">
+                      <span className="text-lg font-bold tabular-nums text-emerald-800 dark:text-emerald-200">
+                        {formatPresupuesto(Number(r.importe) || 0)}
+                      </span>
+                      {canEdit && (
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => startEdit(r.key)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-emerald-900 dark:text-emerald-200 bg-white dark:bg-slate-800 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-900/40"
+                          >
+                            <Edit3 className="h-3.5 w-3.5" />
+                            Editar
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => removeRow(r.key)}
+                            className="inline-flex items-center justify-center p-1.5 rounded-lg text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20"
+                            aria-label="Quitar"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </div>
               );
