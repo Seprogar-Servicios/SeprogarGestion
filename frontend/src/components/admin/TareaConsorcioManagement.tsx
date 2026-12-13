@@ -389,7 +389,11 @@ const TareaConsorcioManagement: React.FC = () => {
   // Función para asignar técnico
   const handleAssignTechnician = (task: TareaConsorcio) => {
     setTaskToAssign(task);
-    setSelectedTechnicians((task as any).tecnicos?.map((t: any) => t._id) || []);
+    setSelectedTechnicians(
+      (task.tecnicos || [])
+        .map((t: any) => (typeof t === 'string' ? t : t?._id))
+        .filter(Boolean)
+    );
     setShowAssignModal(true);
   };
 
@@ -488,9 +492,12 @@ const TareaConsorcioManagement: React.FC = () => {
         throw new Error(await getResponseErrorMessage(response, 'Error al eliminar la tarea'));
       }
 
-      setTasks(tasks.filter(task => task._id !== taskToDelete._id));
+      const deletedId = taskToDelete._id;
+      setTasks((prev) => prev.filter((task) => task._id !== deletedId));
+      setTotalTasks((prev) => Math.max(0, prev - 1));
       setShowDeleteModal(false);
       setTaskToDelete(null);
+      showSuccess('Tarea de consorcio eliminada');
     } catch (error) {
       console.error('Error:', error);
       showError(getErrorMessage(error, 'Error al eliminar la tarea'));
@@ -635,10 +642,11 @@ const TareaConsorcioManagement: React.FC = () => {
     return () => window.clearTimeout(t);
   }, [searchTerm]);
 
-  // Cargar tareas
+  // Cargar tareas (sin vaciar la tabla en cada refetch)
   const fetchTasks = async () => {
+    const showSpinner = tasks.length === 0;
     try {
-      setLoading(true);
+      if (showSpinner) setLoading(true);
       const params = new URLSearchParams({
         page: currentPage.toString(),
         limit: tasksPerPage.toString(),
@@ -654,7 +662,6 @@ const TareaConsorcioManagement: React.FC = () => {
       });
 
       if (!response.ok) {
-        // Si no hay tareas o hay error, simplemente mostrar array vacío
         setTasks([]);
         setTotalTasks(0);
         return;
@@ -662,7 +669,6 @@ const TareaConsorcioManagement: React.FC = () => {
 
       const contentType = response.headers.get('content-type');
       if (!contentType || !contentType.includes('application/json')) {
-        // La respuesta no es JSON, probablemente HTML de error
         setTasks([]);
         setTotalTasks(0);
         return;
@@ -674,11 +680,10 @@ const TareaConsorcioManagement: React.FC = () => {
     } catch (error) {
       console.error('Error:', error);
       showError(getErrorMessage(error, 'Error al cargar las tareas de consorcio'));
-      // En caso de error, mostrar tareas vacías
       setTasks([]);
       setTotalTasks(0);
     } finally {
-      setLoading(false);
+      if (showSpinner) setLoading(false);
     }
   };
 

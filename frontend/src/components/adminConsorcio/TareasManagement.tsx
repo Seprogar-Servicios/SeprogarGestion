@@ -115,8 +115,9 @@ const AdminConsorcioTareasManagement: React.FC = () => {
   }, [currentPage, estadoFilter, debouncedSearch]);
 
   const fetchTasks = async () => {
+    const showSpinner = tareas.length === 0;
     try {
-      setLoading(true);
+      if (showSpinner) setLoading(true);
       const token = localStorage.getItem('accessToken');
       
       const params = new URLSearchParams({
@@ -159,7 +160,7 @@ const AdminConsorcioTareasManagement: React.FC = () => {
       setTareas([]);
       setTotalTasks(0);
     } finally {
-      setLoading(false);
+      if (showSpinner) setLoading(false);
     }
   };
 

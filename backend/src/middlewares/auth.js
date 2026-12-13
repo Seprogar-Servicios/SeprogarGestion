@@ -9,7 +9,10 @@ const authenticateToken = async (req, res, next) => {
   if (!token) return res.status(401).json({ message: 'Token requerido' });
   try {
     const decoded = jwt.verify(token, config.jwt.accessSecret);
-    const user = await Usuario.findById(decoded.id);
+    // Select acotado: menos datos por request (latencia Mongo).
+    const user = await Usuario.findById(decoded.id).select(
+      '_id nombre email rol aprobado especialidad'
+    );
     if (!user) return res.status(401).json({ message: 'Usuario no encontrado' });
     if (!user.aprobado) return res.status(403).json({ message: 'Cuenta pendiente de aprobación' });
     req.user = user;

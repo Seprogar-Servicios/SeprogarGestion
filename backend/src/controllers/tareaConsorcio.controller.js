@@ -218,14 +218,9 @@ const CONSORCIO_LIST_SELECT = [
   'precio',
   'estado',
   'fechaEjecucion',
-  'franja_horaria',
-  'direccion',
-  'administradorConsorcio',
   'tecnicos',
-  'creadoPor',
   'fotos.filename',
   'comprobantePago.filename',
-  'comprobantePago.estadoValidacion',
   'fechaCreacion',
 ].join(' ');
 
@@ -301,18 +296,21 @@ const getTareasConsorcio = async (req, res) => {
     const skip = (page - 1) * limit;
     const filtro = buildConsorcioRoleFilter(req.user, req.query);
 
-    const [tareas, total] = await Promise.all([
-      TareaConsorcio.find(filtro)
-        .select(CONSORCIO_LIST_SELECT)
-        .populate('administradorConsorcio', 'nombre email')
-        .populate('tecnicos', 'nombre email')
-        .populate('creadoPor', 'nombre')
-        .sort({ fechaCreacion: -1 })
-        .skip(skip)
-        .limit(limit)
-        .lean(),
-      TareaConsorcio.countDocuments(filtro),
-    ]);
+    // Listado liviano: sin populate (el FE resuelve nombres desde /usuarios).
+    const tareas = await TareaConsorcio.find(filtro)
+      .select(CONSORCIO_LIST_SELECT)
+      .sort({ fechaCreacion: -1 })
+      .skip(skip)
+      .limit(limit)
+      .lean();
+
+    // Si la 1ª página no llena el límite, el total es trivial (evita count extra).
+    let total;
+    if (page === 1 && tareas.length < limit) {
+      total = tareas.length;
+    } else {
+      total = await TareaConsorcio.countDocuments(filtro);
+    }
 
     res.json({
       tareas: sanitizeTareaConsorcioForViewer(tareas, req.user),
@@ -912,13 +910,6 @@ const validarComprobantePago = async (req, res) => {
 const deleteTareaConsorcio = async (req, res) => {
   try {
     const { id } = req.params;
-    
-    const tarea = await TareaConsorcio.findById(id);
-    if (!tarea) {
-      return res.status(404).json({
-        message: 'Tarea de consorcio no encontrada'
-      });
-    }
 
     // Solo admin / super_admin pueden eliminar
     if (!isPrivilegedAdmin(req.user)) {
@@ -927,7 +918,12 @@ const deleteTareaConsorcio = async (req, res) => {
       });
     }
 
-    await TareaConsorcio.findByIdAndDelete(id);
+    const tarea = await TareaConsorcio.findByIdAndDelete(id).select('_id').lean();
+    if (!tarea) {
+      return res.status(404).json({
+        message: 'Tarea de consorcio no encontrada'
+      });
+    }
 
     res.json({
       message: 'Tarea de consorcio eliminada exitosamente'
