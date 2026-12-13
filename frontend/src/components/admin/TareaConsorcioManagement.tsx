@@ -119,6 +119,7 @@ const TareaConsorcioManagement: React.FC = () => {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [editingTask, setEditingTask] = useState<TareaConsorcio | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [tasksPerPage] = useState(10);
   
@@ -628,6 +629,12 @@ const TareaConsorcioManagement: React.FC = () => {
   // Obtener técnicos disponibles para el selector
   const tecnicoUsers = users.filter(u => u.rol === 'usuario');
 
+  // Evitar un request por cada tecla en el buscador
+  useEffect(() => {
+    const t = window.setTimeout(() => setDebouncedSearch(searchTerm.trim()), 300);
+    return () => window.clearTimeout(t);
+  }, [searchTerm]);
+
   // Cargar tareas
   const fetchTasks = async () => {
     try {
@@ -637,7 +644,7 @@ const TareaConsorcioManagement: React.FC = () => {
         limit: tasksPerPage.toString(),
         ...(estadoFilter && { estado: estadoFilter }),
         ...(adminConsorcioFilter && { administradorConsorcio: adminConsorcioFilter }),
-        ...(searchTerm && { search: searchTerm })
+        ...(debouncedSearch && { search: debouncedSearch })
       });
 
       const response = await fetch(API_BASE_URL + `/tareas-consorcio?${params}`, {
@@ -677,7 +684,7 @@ const TareaConsorcioManagement: React.FC = () => {
 
   useEffect(() => {
     fetchTasks();
-  }, [currentPage, estadoFilter, adminConsorcioFilter, searchTerm]);
+  }, [currentPage, estadoFilter, adminConsorcioFilter, debouncedSearch]);
 
   useEffect(() => {
     // Cargar usuarios una sola vez (fetchUsers dedupea si ya hay data)

@@ -230,6 +230,8 @@ export interface ConsorcioDesgloseTrabajo {
   _id?: string;
   descripcion: string;
   tecnicos?: Array<{ _id: string; nombre?: string } | string>;
+  terciarizado?: boolean;
+  empresaTerciarizada?: string;
   ubicacion?: string;
   cantidad?: number;
   importe: number;
@@ -269,6 +271,8 @@ export interface TareaConsorcio {
   desgloseTrabajos?: ConsorcioDesgloseTrabajo[];
   desgloseGastos?: ConsorcioDesgloseGasto[];
   adelantos?: ConsorcioAdelanto[];
+  /** Solo admin / super_admin */
+  observacionesInternas?: string;
   estado: 'presupuesto' | 'confirmado' | 'pendiente' | 'en_progreso' | 'completada' | 'cancelada' | 'PENDIENTE_PAGO' | 'FACTURADO' | 'PAGADO';
   cliente: string;
   numeroTitular?: string;

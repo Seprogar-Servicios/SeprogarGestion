@@ -28,6 +28,7 @@ const ADMIN_UPDATE_FIELDS = new Set([
   'tecnicos',
   'administradorConsorcio',
   'origen',
+  'observacionesInternas',
 ]);
 
 const ADMIN_CONSORCIO_UPDATE_FIELDS = new Set(['estado']);
@@ -209,6 +210,25 @@ const createTareaConsorcio = async (req, res) => {
   }
 };
 
+/** Campos suficientes para tablas / acciones de listado (sin desglose ni historial). */
+const CONSORCIO_LIST_SELECT = [
+  'numero',
+  'titulo',
+  'cliente',
+  'precio',
+  'estado',
+  'fechaEjecucion',
+  'franja_horaria',
+  'direccion',
+  'administradorConsorcio',
+  'tecnicos',
+  'creadoPor',
+  'fotos.filename',
+  'comprobantePago.filename',
+  'comprobantePago.estadoValidacion',
+  'fechaCreacion',
+].join(' ');
+
 /** Filtro base por rol (listado / resumen). */
 function buildConsorcioRoleFilter(user, query = {}) {
   const filtro = {};
@@ -229,6 +249,17 @@ function buildConsorcioRoleFilter(user, query = {}) {
     filtro.fechaEjecucion = {};
     if (query.fechaDesde) filtro.fechaEjecucion.$gte = query.fechaDesde;
     if (query.fechaHasta) filtro.fechaEjecucion.$lte = query.fechaHasta;
+  }
+  const search = typeof query.search === 'string' ? query.search.trim() : '';
+  if (search) {
+    const escaped = search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const searchRegex = new RegExp(escaped, 'i');
+    filtro.$or = [
+      { numero: searchRegex },
+      { titulo: searchRegex },
+      { cliente: searchRegex },
+      { direccion: searchRegex },
+    ];
   }
   return filtro;
 }
@@ -265,29 +296,32 @@ const getTareasConsorcioResumen = async (req, res) => {
 // Obtener todas las tareas de consorcio (con filtros por rol)
 const getTareasConsorcio = async (req, res) => {
   try {
-    const { page = 1, limit = 10 } = req.query;
+    const page = Math.max(1, parseInt(String(req.query.page || '1'), 10) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(String(req.query.limit || '10'), 10) || 10));
     const skip = (page - 1) * limit;
     const filtro = buildConsorcioRoleFilter(req.user, req.query);
 
-    const tareas = await TareaConsorcio.find(filtro)
-      .populate('administradorConsorcio', 'nombre email')
-      .populate('tecnicos', 'nombre email')
-      .populate('creadoPor', 'nombre email')
-      .populate('desgloseTrabajos.tecnicos', 'nombre email')
-      .sort({ fechaCreacion: -1 })
-      .skip(skip)
-      .limit(parseInt(limit));
-
-    const total = await TareaConsorcio.countDocuments(filtro);
+    const [tareas, total] = await Promise.all([
+      TareaConsorcio.find(filtro)
+        .select(CONSORCIO_LIST_SELECT)
+        .populate('administradorConsorcio', 'nombre email')
+        .populate('tecnicos', 'nombre email')
+        .populate('creadoPor', 'nombre')
+        .sort({ fechaCreacion: -1 })
+        .skip(skip)
+        .limit(limit)
+        .lean(),
+      TareaConsorcio.countDocuments(filtro),
+    ]);
 
     res.json({
       tareas: sanitizeTareaConsorcioForViewer(tareas, req.user),
       pagination: {
-        currentPage: parseInt(page),
-        totalPages: Math.ceil(total / limit),
+        currentPage: page,
+        totalPages: Math.ceil(total / limit) || 1,
         totalItems: total,
-        itemsPerPage: parseInt(limit)
-      }
+        itemsPerPage: limit,
+      },
     });
   } catch (error) {
     console.error('Error al obtener tareas de consorcio:', error);

@@ -6,6 +6,8 @@ import {
   Edit,
   FileText,
   ListChecks,
+  MessageSquare,
+  Save,
   Upload,
   Wallet,
   X,
@@ -33,7 +35,7 @@ import { getErrorMessage } from '../../utils/errorMessage';
 import { showError, showSuccess } from '../../utils/toastUtils';
 import { preventEnterSubmit } from '../../utils/formGuards';
 
-type TabKey = 'detalles' | 'desglose' | 'cobranzas';
+type TabKey = 'detalles' | 'desglose' | 'cobranzas' | 'observaciones';
 
 const adminIdOf = (admin: TareaConsorcio['administradorConsorcio'] | string | undefined) => {
   if (!admin) return '';
@@ -56,6 +58,8 @@ const TareaConsorcioDetails: React.FC = () => {
   const [activeTab, setActiveTab] = useState<TabKey>('detalles');
   const [showEditModal, setShowEditModal] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [savingObs, setSavingObs] = useState(false);
+  const [observacionesInternas, setObservacionesInternas] = useState('');
   const [uploadingComprobante, setUploadingComprobante] = useState(false);
   const [formData, setFormData] = useState({
     titulo: '',
@@ -120,6 +124,7 @@ const TareaConsorcioDetails: React.FC = () => {
       estado: task.estado || '',
       tecnicos: (task.tecnicos || []).map((t) => t._id),
     });
+    setObservacionesInternas(task.observacionesInternas || '');
   }, [task]);
 
   const openEdit = () => {
@@ -197,10 +202,29 @@ const TareaConsorcioDetails: React.FC = () => {
 
   useEffect(() => {
     // AdminConsorcio no tiene solapas internas
-    if (!isAdmin && (activeTab === 'desglose' || activeTab === 'cobranzas')) {
+    if (
+      !isAdmin &&
+      (activeTab === 'desglose' || activeTab === 'cobranzas' || activeTab === 'observaciones')
+    ) {
       setActiveTab('detalles');
     }
   }, [isAdmin, activeTab]);
+
+  const handleSaveObservaciones = async () => {
+    if (!task || !isAdmin) return;
+    setSavingObs(true);
+    try {
+      const res = await api.put(`/tareas-consorcio/${task._id}`, {
+        observacionesInternas: observacionesInternas.trim(),
+      });
+      setTask(res.data.tarea);
+      showSuccess('Observaciones guardadas');
+    } catch (err) {
+      showError(getErrorMessage(err, 'No se pudieron guardar las observaciones'));
+    } finally {
+      setSavingObs(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -363,6 +387,18 @@ const TareaConsorcioDetails: React.FC = () => {
                   <Wallet className="h-4 w-4" />
                   Cobranzas
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('observaciones')}
+                  className={`flex items-center gap-2 py-3 border-b-2 text-sm font-medium ${
+                    activeTab === 'observaciones'
+                      ? 'border-blue-500 text-blue-600 dark:text-blue-400'
+                      : 'border-transparent text-slate-500'
+                  }`}
+                >
+                  <MessageSquare className="h-4 w-4" />
+                  Observaciones
+                </button>
               </>
             )}
           </nav>
@@ -462,23 +498,56 @@ const TareaConsorcioDetails: React.FC = () => {
               canEdit={isAdmin}
               onUpdated={setTask}
             />
+          ) : activeTab === 'observaciones' && isAdmin ? (
+            <div className="space-y-4 max-w-3xl">
+              <div>
+                <h3 className="text-lg font-semibold text-slate-900 dark:text-white">
+                  Observaciones internas
+                </h3>
+                <p className="text-sm text-slate-500 mt-1">
+                  Solo visibles para admin y super admin. El admin de consorcio no las ve.
+                </p>
+              </div>
+              <textarea
+                rows={10}
+                value={observacionesInternas}
+                onChange={(e) => setObservacionesInternas(e.target.value)}
+                placeholder="Notas internas, acuerdos, terciarizaciones, seguimiento…"
+                className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-4 py-3 text-sm"
+              />
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => void handleSaveObservaciones()}
+                  disabled={savingObs}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-600 text-white text-sm disabled:opacity-60"
+                >
+                  <Save className="h-4 w-4" />
+                  {savingObs ? 'Guardando…' : 'Guardar observaciones'}
+                </button>
+              </div>
+            </div>
           ) : null}
         </div>
       </div>
 
       {showEditModal && isAdmin && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-black/50">
-          <div className="min-h-full flex items-start justify-center px-4 py-10 sm:py-14">
-            <div className="w-full max-w-3xl max-h-[min(90vh,860px)] overflow-y-auto rounded-2xl bg-white dark:bg-gray-800 shadow-xl">
-            <div className="sticky top-0 z-10 flex items-center justify-between px-5 py-4 border-b border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/50">
+          <div className="flex w-full max-w-[min(96vw,1280px)] h-[min(92vh,920px)] flex-col overflow-hidden rounded-2xl bg-white dark:bg-gray-800 shadow-xl">
+            <div className="shrink-0 flex items-center justify-between px-5 py-4 border-b border-slate-200 dark:border-slate-700">
               <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Editar tarea</h2>
               <button type="button" onClick={() => setShowEditModal(false)} className="p-1">
                 <X className="h-5 w-5 text-slate-500" />
               </button>
             </div>
-            <form onSubmit={handleSaveEdit} onKeyDown={preventEnterSubmit} className="p-5 space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="md:col-span-2">
+            <form
+              onSubmit={handleSaveEdit}
+              onKeyDown={preventEnterSubmit}
+              className="flex min-h-0 flex-1 flex-col"
+            >
+              <div className="min-h-0 flex-1 overflow-y-auto p-5">
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                <div className="md:col-span-2 xl:col-span-3">
                   <label className="block text-sm font-medium mb-1">Título</label>
                   <input
                     required
@@ -542,7 +611,7 @@ const TareaConsorcioDetails: React.FC = () => {
                     ))}
                   </select>
                 </div>
-                <div className="md:col-span-2">
+                <div className="md:col-span-2 xl:col-span-3">
                   <label className="block text-sm font-medium mb-1">Dirección</label>
                   <AddressAutocomplete
                     label="Dirección"
@@ -570,7 +639,7 @@ const TareaConsorcioDetails: React.FC = () => {
                     className="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-3 py-2"
                   />
                 </div>
-                <div className="md:col-span-2">
+                <div className="md:col-span-2 xl:col-span-3">
                   <label className="block text-sm font-medium mb-1">Descripción</label>
                   <textarea
                     rows={4}
@@ -579,7 +648,7 @@ const TareaConsorcioDetails: React.FC = () => {
                     className="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-3 py-2"
                   />
                 </div>
-                <div className="md:col-span-2">
+                <div className="md:col-span-2 xl:col-span-3">
                   <TecnicoMultiSelect
                     users={technicians}
                     value={formData.tecnicos}
@@ -589,7 +658,8 @@ const TareaConsorcioDetails: React.FC = () => {
                   />
                 </div>
               </div>
-              <div className="flex justify-end gap-2 pt-2">
+              </div>
+              <div className="shrink-0 flex justify-end gap-2 border-t border-slate-200 dark:border-slate-700 px-5 py-3 bg-white dark:bg-gray-800">
                 <button
                   type="button"
                   onClick={() => setShowEditModal(false)}
@@ -606,7 +676,6 @@ const TareaConsorcioDetails: React.FC = () => {
                 </button>
               </div>
             </form>
-            </div>
           </div>
         </div>
       )}

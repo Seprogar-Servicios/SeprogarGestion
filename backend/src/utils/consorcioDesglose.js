@@ -25,6 +25,11 @@ const normalizeTrabajo = (raw, index = 0) => {
   if (!Number.isFinite(importe) || importe < 0) {
     throw new Error(`Mano de obra #${index + 1}: el importe debe ser un número ≥ 0`);
   }
+  const terciarizado = Boolean(raw?.terciarizado);
+  const empresaTerciarizada = String(raw?.empresaTerciarizada || '').trim();
+  if (terciarizado && !empresaTerciarizada) {
+    throw new Error(`Mano de obra #${index + 1}: indicá la empresa terciarizada`);
+  }
   const cantidadRaw = raw?.cantidad;
   const cantidad =
     cantidadRaw === '' || cantidadRaw == null || cantidadRaw === undefined
@@ -35,7 +40,9 @@ const normalizeTrabajo = (raw, index = 0) => {
   }
   return {
     descripcion,
-    tecnicos: normalizeObjectIdList(raw?.tecnicos),
+    tecnicos: terciarizado ? [] : normalizeObjectIdList(raw?.tecnicos),
+    terciarizado,
+    empresaTerciarizada: terciarizado ? empresaTerciarizada : '',
     ubicacion: String(raw?.ubicacion || '').trim(),
     ...(cantidad !== undefined ? { cantidad } : {}),
     importe,
@@ -134,6 +141,7 @@ const INTERNAL_FIELDS = [
   'presupuestoOrigen',
   'presupuestoAceptadoAt',
   'presupuestoVersion',
+  'observacionesInternas',
 ];
 
 /**
@@ -179,6 +187,7 @@ const techIdsFromTrabajo = (trabajo) =>
 const collectTecnicosFromTrabajos = (trabajos = []) => {
   const ids = [];
   for (const t of trabajos) {
+    if (t?.terciarizado) continue;
     for (const id of techIdsFromTrabajo(t)) ids.push(id);
   }
   return [...new Set(ids)];
@@ -196,6 +205,7 @@ const syncManoObraWithTaskTecnicos = (trabajos = [], tecnicoIds = [], namesById 
   const existing = Array.isArray(trabajos) ? [...trabajos] : [];
 
   const kept = existing.filter((t) => {
+    if (t?.terciarizado) return true;
     const ids = techIdsFromTrabajo(t);
     const importe = roundMoney(t.importe);
     // Filas auto sin costo de un técnico ya no asignado → se eliminan
@@ -205,6 +215,7 @@ const syncManoObraWithTaskTecnicos = (trabajos = [], tecnicoIds = [], namesById 
 
   const covered = new Set();
   for (const t of kept) {
+    if (t?.terciarizado) continue;
     for (const id of techIdsFromTrabajo(t)) covered.add(id);
   }
 

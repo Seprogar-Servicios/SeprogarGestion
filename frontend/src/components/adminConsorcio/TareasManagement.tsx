@@ -29,6 +29,7 @@ const AdminConsorcioTareasManagement: React.FC = () => {
   const [tareas, setTareas] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [estadoFilter, setEstadoFilter] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [totalTasks, setTotalTasks] = useState(0);
@@ -105,8 +106,13 @@ const AdminConsorcioTareasManagement: React.FC = () => {
   };
 
   useEffect(() => {
+    const t = window.setTimeout(() => setDebouncedSearch(searchTerm.trim()), 300);
+    return () => window.clearTimeout(t);
+  }, [searchTerm]);
+
+  useEffect(() => {
     fetchTasks();
-  }, [currentPage, estadoFilter, searchTerm]);
+  }, [currentPage, estadoFilter, debouncedSearch]);
 
   const fetchTasks = async () => {
     try {
@@ -117,7 +123,7 @@ const AdminConsorcioTareasManagement: React.FC = () => {
         page: currentPage.toString(),
         limit: tasksPerPage.toString(),
         ...(estadoFilter && { estado: estadoFilter }),
-        ...(searchTerm && { search: searchTerm })
+        ...(debouncedSearch && { search: debouncedSearch })
       });
 
       const response = await fetch(API_BASE_URL + `/tareas-consorcio?${params}`, {

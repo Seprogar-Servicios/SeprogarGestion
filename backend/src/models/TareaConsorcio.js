@@ -55,9 +55,14 @@ const tareaConsorcioSchema = new mongoose.Schema({
   presupuestoAceptadoAt: { type: Date },
   presupuestoVersion: { type: Number, default: 1, min: 1 },
 
+  /** Notas internas solo admin / super_admin. */
+  observacionesInternas: { type: String, default: '', trim: true },
+
   desgloseTrabajos: [{
     descripcion: { type: String, required: true, trim: true },
     tecnicos: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Usuario' }],
+    terciarizado: { type: Boolean, default: false },
+    empresaTerciarizada: { type: String, default: '', trim: true },
     ubicacion: { type: String, default: '', trim: true },
     cantidad: { type: Number, min: 0, default: undefined },
     importe: { type: Number, required: true, min: 0, default: 0 },

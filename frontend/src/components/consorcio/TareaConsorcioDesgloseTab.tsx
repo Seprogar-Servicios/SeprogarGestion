@@ -24,6 +24,8 @@ type TrabajoDraft = {
   importe: string;
   observaciones: string;
   tecnicos: string[];
+  terciarizado: boolean;
+  empresaTerciarizada: string;
 };
 
 type GastoDraft = {
@@ -83,6 +85,8 @@ const toTrabajoDraft = (t: ConsorcioDesgloseTrabajo, idx: number): TrabajoDraft 
   importe: t.importe != null ? String(t.importe) : '0',
   observaciones: t.observaciones || '',
   tecnicos: techIdsOf(t.tecnicos),
+  terciarizado: Boolean(t.terciarizado),
+  empresaTerciarizada: t.empresaTerciarizada || '',
 });
 
 const toGastoDraft = (g: ConsorcioDesgloseGasto, idx: number): GastoDraft => ({
@@ -100,6 +104,8 @@ const emptyTrabajo = (): TrabajoDraft => ({
   importe: '0',
   observaciones: '',
   tecnicos: [],
+  terciarizado: false,
+  empresaTerciarizada: '',
 });
 
 const emptyGasto = (): GastoDraft => ({
@@ -200,8 +206,10 @@ const TareaConsorcioDesgloseTab: React.FC<Props> = ({
         descripcion: t.descripcion.trim(),
         importe: Number(t.importe) || 0,
         observaciones: t.observaciones.trim(),
-        // Mano de obra: un técnico por fila
-        tecnicos: t.tecnicos.slice(0, 1),
+        terciarizado: Boolean(t.terciarizado),
+        empresaTerciarizada: t.terciarizado ? t.empresaTerciarizada.trim() : '',
+        // Mano de obra: un técnico por fila (salvo terciarizado)
+        tecnicos: t.terciarizado ? [] : t.tecnicos.slice(0, 1),
         orden,
       })),
     [trabajos]
@@ -230,6 +238,10 @@ const TareaConsorcioDesgloseTab: React.FC<Props> = ({
     for (const t of trabajosPayload) {
       if (!t.descripcion) {
         showError('Cada trabajo necesita una descripción');
+        return;
+      }
+      if (t.terciarizado && !t.empresaTerciarizada) {
+        showError('En mano de obra terciarizada indicá la empresa');
         return;
       }
     }
@@ -375,10 +387,16 @@ const TareaConsorcioDesgloseTab: React.FC<Props> = ({
                             {t.descripcion || 'Sin descripción'}
                           </p>
                           <div className="flex flex-wrap gap-1.5">
-                            <span className="inline-flex items-center gap-1 rounded-full bg-sky-100/80 dark:bg-sky-900/40 px-2.5 py-0.5 text-xs font-medium text-sky-800 dark:text-sky-200">
-                              <UserRound className="h-3 w-3" />
-                              {techLabel}
-                            </span>
+                            {t.terciarizado ? (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-violet-100/90 dark:bg-violet-900/40 px-2.5 py-0.5 text-xs font-medium text-violet-900 dark:text-violet-200">
+                                Terciarizado · {t.empresaTerciarizada || 'Sin empresa'}
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-sky-100/80 dark:bg-sky-900/40 px-2.5 py-0.5 text-xs font-medium text-sky-800 dark:text-sky-200">
+                                <UserRound className="h-3 w-3" />
+                                {techLabel}
+                              </span>
+                            )}
                             {t.observaciones ? (
                               <span className="inline-flex rounded-full bg-slate-100 dark:bg-slate-700/80 px-2.5 py-0.5 text-xs text-slate-600 dark:text-slate-300 truncate max-w-full">
                                 {t.observaciones}
@@ -464,15 +482,50 @@ const TareaConsorcioDesgloseTab: React.FC<Props> = ({
                       />
                     </div>
                     <div className="md:col-span-2">
-                      <TecnicoMultiSelect
-                        users={technicians}
-                        value={t.tecnicos.slice(0, 1)}
-                        onChange={(ids) => updateTrabajo(t.key, { tecnicos: ids.slice(0, 1) })}
-                        label="Técnico"
-                        hint="Buscá por nombre y asigná un técnico (opcional)."
-                        maxSelected={1}
-                      />
+                      <label className="inline-flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={t.terciarizado}
+                          onChange={(e) =>
+                            updateTrabajo(t.key, {
+                              terciarizado: e.target.checked,
+                              ...(e.target.checked ? { tecnicos: [] } : {}),
+                            })
+                          }
+                          className="h-4 w-4 rounded border-slate-300 text-violet-600 focus:ring-violet-500"
+                        />
+                        Terciarizado
+                      </label>
+                      <p className="text-[11px] text-slate-500 mt-1">
+                        Si se terciariza, no se asigna técnico propio y se indica la empresa.
+                      </p>
                     </div>
+                    {t.terciarizado ? (
+                      <div className="md:col-span-2">
+                        <label className="block text-xs font-medium text-slate-500 mb-1">
+                          Empresa terciarizada
+                        </label>
+                        <input
+                          value={t.empresaTerciarizada}
+                          onChange={(e) =>
+                            updateTrabajo(t.key, { empresaTerciarizada: e.target.value })
+                          }
+                          placeholder="Nombre de la empresa"
+                          className={inputCls}
+                        />
+                      </div>
+                    ) : (
+                      <div className="md:col-span-2">
+                        <TecnicoMultiSelect
+                          users={technicians}
+                          value={t.tecnicos.slice(0, 1)}
+                          onChange={(ids) => updateTrabajo(t.key, { tecnicos: ids.slice(0, 1) })}
+                          label="Técnico"
+                          hint="Buscá por nombre y asigná un técnico (opcional)."
+                          maxSelected={1}
+                        />
+                      </div>
+                    )}
                     <div className="md:col-span-2 flex justify-end">
                       <button
                         type="button"
