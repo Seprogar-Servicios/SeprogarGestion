@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -131,6 +132,16 @@ const TareaConsorcioDetails: React.FC = () => {
     if (!isAdmin) return;
     setShowEditModal(true);
   };
+
+  // Bloquear scroll del fondo mientras el modal está abierto
+  useEffect(() => {
+    if (!showEditModal) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [showEditModal]);
 
   const handleSaveEdit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -531,11 +542,23 @@ const TareaConsorcioDetails: React.FC = () => {
         </div>
       </div>
 
-      {showEditModal && isAdmin && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/50">
-          <div className="flex w-full max-w-[min(96vw,1280px)] h-[min(92vh,920px)] flex-col overflow-hidden rounded-2xl bg-white dark:bg-gray-800 shadow-xl">
+      {showEditModal &&
+        isAdmin &&
+        createPortal(
+        <div
+          className="fixed inset-0 z-[200] flex items-center justify-center bg-black/50 p-4 sm:p-6"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="consorcio-edit-title"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setShowEditModal(false);
+          }}
+        >
+          <div className="flex w-[min(92vw,1400px)] max-h-[calc(100dvh-2rem)] flex-col overflow-hidden rounded-2xl bg-white dark:bg-gray-800 shadow-2xl">
             <div className="shrink-0 flex items-center justify-between px-5 py-4 border-b border-slate-200 dark:border-slate-700">
-              <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Editar tarea</h2>
+              <h2 id="consorcio-edit-title" className="text-lg font-semibold text-slate-900 dark:text-white">
+                Editar tarea
+              </h2>
               <button type="button" onClick={() => setShowEditModal(false)} className="p-1">
                 <X className="h-5 w-5 text-slate-500" />
               </button>
@@ -677,7 +700,8 @@ const TareaConsorcioDetails: React.FC = () => {
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );
