@@ -834,6 +834,7 @@ const TareaConsorcioManagement: React.FC = () => {
                 <tr>
                   <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Título</th>
                   <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Cliente</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Fecha</th>
                   <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Presupuesto</th>
                   <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Estado</th>
                   <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Fotos</th>
@@ -849,6 +850,14 @@ const TareaConsorcioManagement: React.FC = () => {
                     </td>
                     <td className="px-4 py-3 text-sm text-gray-600 dark:text-gray-300">
                       {task.cliente || 'Sin cliente'}
+                    </td>
+                    <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-600 dark:text-gray-300">
+                      {task.fechaEjecucion
+                        ? (() => {
+                            const m = String(task.fechaEjecucion).match(/^(\d{4})-(\d{2})-(\d{2})/);
+                            return m ? `${m[3]}/${m[2]}/${m[1]}` : task.fechaEjecucion;
+                          })()
+                        : 'Sin fecha'}
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2">
