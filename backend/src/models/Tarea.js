@@ -95,6 +95,31 @@ const tareaSchema = new mongoose.Schema({
   fechaRecepcion: { type: Date }, // Fecha de recepción del mensaje
   // Materiales asociados a la tarea
   materialesTarea: [materialTareaSchema],
+  // Tipo de resolución con el seguro (opcional; solo gestionado por admin/super_admin)
+  tipoResolucion: {
+    type: String,
+    enum: ['', 'por_seguro', 'visita'],
+    default: '',
+  },
+  // Informe de evidencia y presupuesto cargado por el técnico (editable por admin para enviar al seguro)
+  informeSeguro: {
+    descripcionTrabajo: { type: String, default: '' },
+    presupuesto: { type: Number, default: 0 },
+    observacionesSeguro: { type: String, default: '' },
+    fotos: [
+      {
+        filename: { type: String, required: true },
+        originalName: { type: String, default: '' },
+        path: { type: String, required: true },
+        mimetype: { type: String, default: 'image/jpeg' },
+        size: { type: Number, default: 0 },
+        uploadedAt: { type: Date, default: Date.now },
+        uploadedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'Usuario' },
+      },
+    ],
+    actualizadoAt: { type: Date, default: null },
+    actualizadoPor: { type: mongoose.Schema.Types.ObjectId, ref: 'Usuario', default: null },
+  },
 }, {
   timestamps: true,
   toJSON: { virtuals: true },

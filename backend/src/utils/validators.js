@@ -118,6 +118,8 @@ const tareaSchema = Joi.object({
     .allow(null, ''),
   /** Cliente VIP. Opcional; default false en modelo. */
   vip: Joi.boolean().optional(),
+  /** Tipo de resolución con el seguro (solo admin/super_admin). */
+  tipoResolucion: Joi.string().valid('', 'por_seguro', 'visita').optional().allow(''),
   origen: Joi.string().valid('whatsapp', 'sistema', 'web').default('sistema'),
   grupoOrigen: Joi.string().allow('').optional(),
   mensajeOriginal: Joi.string().allow('').optional(),

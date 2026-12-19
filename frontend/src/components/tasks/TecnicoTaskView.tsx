@@ -1,0 +1,429 @@
+import React, { useEffect, useState } from 'react';
+import {
+  ArrowLeft,
+  Calendar,
+  Clock,
+  MapPin,
+  Phone,
+  User,
+  Camera,
+  Save,
+  DollarSign,
+  FileText,
+  Package,
+  MessageSquare,
+  CheckCircle2,
+  PlayCircle,
+  X,
+} from 'lucide-react';
+import type { Task } from '../../types';
+import api from '../../config/api';
+import { showError, showSuccess } from '../../utils/toastUtils';
+import { getErrorMessage } from '../../utils/errorMessage';
+import InformeSeguroFotoThumb from './InformeSeguroFotoThumb';
+import TaskMaterials from './TaskMaterials';
+import ObservationsList from '../observations/ObservationsList';
+
+interface TecnicoTaskViewProps {
+  task: Task;
+  userId: string;
+  userRole: string;
+  onBack: () => void;
+  onTaskUpdated: () => void;
+}
+
+const ESTADO_LABELS: Record<string, string> = {
+  pendiente: 'Pendiente',
+  'en progreso': 'En Progreso',
+  completada: 'Completada',
+  cancelada: 'Cancelada',
+};
+
+const ESTADO_BADGE: Record<string, string> = {
+  pendiente: 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300',
+  'en progreso': 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300',
+  completada: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300',
+  cancelada: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300',
+};
+
+const TecnicoTaskView: React.FC<TecnicoTaskViewProps> = ({
+  task,
+  userId,
+  userRole,
+  onBack,
+  onTaskUpdated,
+}) => {
+  const [descripcionTrabajo, setDescripcionTrabajo] = useState(
+    task.informeSeguro?.descripcionTrabajo || ''
+  );
+  const [presupuesto, setPresupuesto] = useState<string>(
+    task.informeSeguro?.presupuesto ? String(task.informeSeguro.presupuesto) : ''
+  );
+  const [savingInforme, setSavingInforme] = useState(false);
+  const [uploadingFotos, setUploadingFotos] = useState(false);
+  const [updatingEstado, setUpdatingEstado] = useState(false);
+  const [extraTab, setExtraTab] = useState<'none' | 'observaciones' | 'materiales'>('none');
+  const [previewPhoto, setPreviewPhoto] = useState<{ url: string; title: string } | null>(null);
+
+  useEffect(() => {
+    setDescripcionTrabajo(task.informeSeguro?.descripcionTrabajo || '');
+    setPresupuesto(task.informeSeguro?.presupuesto ? String(task.informeSeguro.presupuesto) : '');
+  }, [task._id, task.informeSeguro?.descripcionTrabajo, task.informeSeguro?.presupuesto]);
+
+  const fotos = task.informeSeguro?.fotos || [];
+
+  const handleSaveInforme = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const monto = presupuesto.trim() === '' ? 0 : parseFloat(presupuesto);
+    if (Number.isNaN(monto) || monto < 0) {
+      showError('Ingresá un presupuesto válido');
+      return;
+    }
+
+    try {
+      setSavingInforme(true);
+      await api.put(`/tareas/${task._id}/informe-seguro`, {
+        descripcionTrabajo,
+        presupuesto: monto,
+      });
+      showSuccess('Informe y presupuesto guardados');
+      onTaskUpdated();
+    } catch (error) {
+      showError(getErrorMessage(error, 'Error al guardar el informe'));
+    } finally {
+      setSavingInforme(false);
+    }
+  };
+
+  const handleUploadFotos = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+
+    try {
+      setUploadingFotos(true);
+      const fd = new FormData();
+      Array.from(files).forEach((file) => fd.append('fotos', file));
+      await api.post(`/tareas/${task._id}/informe-seguro/fotos`, fd, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      showSuccess('Fotos subidas correctamente');
+      onTaskUpdated();
+    } catch (error) {
+      showError(getErrorMessage(error, 'Error al subir fotos'));
+    } finally {
+      setUploadingFotos(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleDeleteFoto = async (filename: string) => {
+    if (!window.confirm('¿Eliminar esta foto?')) return;
+    try {
+      await api.delete(`/tareas/${task._id}/informe-seguro/fotos/${encodeURIComponent(filename)}`);
+      showSuccess('Foto eliminada');
+      onTaskUpdated();
+    } catch (error) {
+      showError(getErrorMessage(error, 'Error al eliminar foto'));
+    }
+  };
+
+  const handleQuickEstado = async (nuevoEstado: 'en progreso' | 'completada') => {
+    try {
+      setUpdatingEstado(true);
+      await api.put(`/tareas/${task._id}`, {
+        numero: task.numero,
+        titulo: task.titulo,
+        descripcion: task.descripcion || '',
+        estado: nuevoEstado,
+        fechaEjecucion: task.fechaEjecucion || '',
+      });
+      showSuccess(`Tarea marcada como "${ESTADO_LABELS[nuevoEstado]}"`);
+      onTaskUpdated();
+    } catch (error) {
+      showError(getErrorMessage(error, 'Error al cambiar estado'));
+    } finally {
+      setUpdatingEstado(false);
+    }
+  };
+
+  const direccionCompleta = [
+    task.direccion,
+    task.direccionExtra,
+    task.entreCalles ? `Entre ${task.entreCalles}` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  return (
+    <div className="max-w-3xl mx-auto space-y-5 pb-10">
+      {/* Barra superior */}
+      <div className="flex items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={onBack}
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Volver
+        </button>
+        <span className="text-xs font-semibold text-gray-500 dark:text-gray-400">
+          Orden #{task.numero || '—'}
+        </span>
+      </div>
+
+      {/* Tarjeta resumen de la tarea (sin proveedor ni datos comerciales/financieros) */}
+      <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 p-5 space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h1 className="text-xl font-bold text-gray-900 dark:text-white">
+              {task.titulo || 'Tarea'}
+            </h1>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <span
+                className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${
+                  ESTADO_BADGE[task.estado] || 'bg-gray-100 text-gray-800'
+                }`}
+              >
+                {ESTADO_LABELS[task.estado] || task.estado}
+              </span>
+              {task.fechaEjecucion && (
+                <span className="inline-flex items-center gap-1 text-xs text-gray-600 dark:text-gray-300">
+                  <Calendar className="h-3.5 w-3.5" />
+                  {task.fechaEjecucion}
+                </span>
+              )}
+              {task.franja_horaria && (
+                <span className="inline-flex items-center gap-1 text-xs text-gray-600 dark:text-gray-300">
+                  <Clock className="h-3.5 w-3.5" />
+                  {task.franja_horaria}
+                </span>
+              )}
+            </div>
+          </div>
+
+          {/* Acciones rápidas de estado */}
+          <div className="flex flex-wrap gap-2">
+            {task.estado === 'pendiente' && (
+              <button
+                type="button"
+                disabled={updatingEstado}
+                onClick={() => handleQuickEstado('en progreso')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-medium hover:bg-blue-700 disabled:opacity-50"
+              >
+                <PlayCircle className="h-4 w-4" />
+                Iniciar
+              </button>
+            )}
+            {(task.estado === 'pendiente' || task.estado === 'en progreso') && (
+              <button
+                type="button"
+                disabled={updatingEstado}
+                onClick={() => handleQuickEstado('completada')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-medium hover:bg-emerald-700 disabled:opacity-50"
+              >
+                <CheckCircle2 className="h-4 w-4" />
+                Completar
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm pt-2 border-t border-gray-100 dark:border-gray-700">
+          {task.cliente && (
+            <div className="flex items-start gap-2 text-gray-700 dark:text-gray-200">
+              <User className="h-4 w-4 mt-0.5 text-gray-400 shrink-0" />
+              <span>{task.cliente}</span>
+            </div>
+          )}
+          {task.numeroTitular && (
+            <div className="flex items-start gap-2 text-gray-700 dark:text-gray-200">
+              <Phone className="h-4 w-4 mt-0.5 text-gray-400 shrink-0" />
+              <a
+                href={`tel:${task.numeroTitular}`}
+                className="text-blue-600 dark:text-blue-400 hover:underline"
+              >
+                {task.numeroTitular}
+              </a>
+            </div>
+          )}
+          {direccionCompleta && (
+            <div className="sm:col-span-2 flex items-start gap-2 text-gray-700 dark:text-gray-200">
+              <MapPin className="h-4 w-4 mt-0.5 text-gray-400 shrink-0" />
+              <span>{direccionCompleta}</span>
+            </div>
+          )}
+        </div>
+
+        {task.descripcion && (
+          <div className="rounded-lg bg-gray-50 dark:bg-gray-900/50 p-3 text-sm text-gray-700 dark:text-gray-300 whitespace-pre-wrap">
+            {task.descripcion}
+          </div>
+        )}
+      </div>
+
+      {/* Tarjeta principal: Fotos + Descripción del trabajo + Presupuesto */}
+      <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border-2 border-blue-200 dark:border-blue-800 p-5 space-y-5">
+        <div>
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-white flex items-center gap-2">
+            <FileText className="h-5 w-5 text-blue-600 dark:text-blue-400" />
+            Informe de Trabajo y Presupuesto
+          </h2>
+          <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+            Cargá las fotos, qué trabajo se va a realizar y el presupuesto estimado.
+          </p>
+        </div>
+
+        {/* Fotos */}
+        <div className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
+              Fotos de evidencia ({fotos.length})
+            </label>
+            <label className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-blue-600 text-white text-sm font-medium hover:bg-blue-700 cursor-pointer">
+              <Camera className="h-4 w-4" />
+              {uploadingFotos ? 'Subiendo...' : 'Subir / Sacar fotos'}
+              <input
+                type="file"
+                accept="image/*"
+                multiple
+                disabled={uploadingFotos}
+                onChange={handleUploadFotos}
+                className="hidden"
+              />
+            </label>
+          </div>
+
+          {fotos.length === 0 ? (
+            <div className="border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-xl p-6 text-center text-sm text-gray-500 dark:text-gray-400">
+              Todavía no cargaste fotos en esta tarea.
+            </div>
+          ) : (
+            <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
+              {fotos.map((f) => (
+                <InformeSeguroFotoThumb
+                  key={f.filename}
+                  taskId={task._id}
+                  filename={f.filename}
+                  originalName={f.originalName}
+                  canDelete
+                  onDelete={handleDeleteFoto}
+                  onPreview={(url, title) => setPreviewPhoto({ url, title })}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Formulario descripción + presupuesto */}
+        <form onSubmit={handleSaveInforme} className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              Descripción de lo que se va a realizar
+            </label>
+            <textarea
+              rows={4}
+              value={descripcionTrabajo}
+              onChange={(e) => setDescripcionTrabajo(e.target.value)}
+              placeholder="Detallá el diagnóstico y el trabajo a realizar..."
+              className="w-full rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              Presupuesto ($)
+            </label>
+            <div className="relative">
+              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                <DollarSign className="h-4 w-4 text-gray-400" />
+              </div>
+              <input
+                type="number"
+                min="0"
+                step="any"
+                value={presupuesto}
+                onChange={(e) => setPresupuesto(e.target.value)}
+                placeholder="Ej: 150000"
+                className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            disabled={savingInforme}
+            className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-emerald-600 text-white font-semibold text-sm hover:bg-emerald-700 disabled:opacity-50 transition-colors"
+          >
+            <Save className="h-4 w-4" />
+            {savingInforme ? 'Guardando...' : 'Guardar informe y presupuesto'}
+          </button>
+        </form>
+      </div>
+
+      {/* Accesos secundarios opcionales (Observaciones y Materiales) */}
+      <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 p-4 space-y-4">
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setExtraTab(extraTab === 'observaciones' ? 'none' : 'observaciones')}
+            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium border transition-colors ${
+              extraTab === 'observaciones'
+                ? 'bg-blue-50 dark:bg-blue-900/30 border-blue-400 text-blue-700 dark:text-blue-300'
+                : 'border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
+            }`}
+          >
+            <MessageSquare className="h-4 w-4" />
+            Observaciones
+          </button>
+          <button
+            type="button"
+            onClick={() => setExtraTab(extraTab === 'materiales' ? 'none' : 'materiales')}
+            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium border transition-colors ${
+              extraTab === 'materiales'
+                ? 'bg-blue-50 dark:bg-blue-900/30 border-blue-400 text-blue-700 dark:text-blue-300'
+                : 'border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
+            }`}
+          >
+            <Package className="h-4 w-4" />
+            Materiales
+          </button>
+        </div>
+
+        {extraTab === 'observaciones' && <ObservationsList taskId={task._id} />}
+        {extraTab === 'materiales' && (
+          <TaskMaterials
+            taskId={task._id}
+            userRole={userRole}
+            userId={userId}
+            taskTechnicians={task.tecnicos || []}
+          />
+        )}
+      </div>
+
+      {/* Modal vista previa foto */}
+      {previewPhoto && (
+        <div
+          className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4"
+          onClick={() => setPreviewPhoto(null)}
+        >
+          <div className="relative max-w-4xl max-h-[90vh]" onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              onClick={() => setPreviewPhoto(null)}
+              className="absolute -top-10 right-0 text-white hover:text-gray-300"
+            >
+              <X className="h-7 w-7" />
+            </button>
+            <img
+              src={previewPhoto.url}
+              alt={previewPhoto.title}
+              className="max-w-full max-h-[85vh] rounded-lg object-contain"
+            />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default TecnicoTaskView;

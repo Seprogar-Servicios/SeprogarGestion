@@ -86,8 +86,16 @@ const AppRoutes = () => {
             <PagosHub />
           </ProtectedRoute>
         } />
-        <Route path="/admin/users" element={<UserManagement />} />
-        <Route path="/admin/specialties" element={<SpecialtyManagement />} />
+        <Route path="/admin/users" element={
+          <ProtectedRoute requiredRole="admin">
+            <UserManagement />
+          </ProtectedRoute>
+        } />
+        <Route path="/admin/specialties" element={
+          <ProtectedRoute requiredRole="admin">
+            <SpecialtyManagement />
+          </ProtectedRoute>
+        } />
         <Route path="/admin/proveedores" element={
           <ProtectedRoute requiredRole="admin">
             <ProveedorManagement />
@@ -103,7 +111,11 @@ const AppRoutes = () => {
             <TareaConsorcioDetails />
           </ProtectedRoute>
         } />
-        <Route path="/admin/importar-exportar" element={<DataImportExport />} />
+        <Route path="/admin/importar-exportar" element={
+          <ProtectedRoute requiredRole="admin">
+            <DataImportExport />
+          </ProtectedRoute>
+        } />
         <Route path="/admin/recibos" element={
           <ProtectedRoute requiredRole="admin">
             <RecibosAdmin />

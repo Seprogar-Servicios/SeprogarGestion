@@ -65,6 +65,24 @@ export interface Task {
   especialidad?: string | { _id: string; nombre: string } | null;
   /** Proveedor del catálogo ABM (opcional) */
   proveedor?: string | { _id: string; nombre: string } | null;
+  /** Tipo de resolución con el seguro (solo admin/super_admin). */
+  tipoResolucion?: '' | 'por_seguro' | 'visita';
+  /** Informe de evidencia y presupuesto cargado por el técnico (editable por admin para seguro). */
+  informeSeguro?: {
+    descripcionTrabajo?: string;
+    presupuesto?: number;
+    observacionesSeguro?: string;
+    fotos?: Array<{
+      _id?: string;
+      filename: string;
+      originalName?: string;
+      path?: string;
+      mimetype?: string;
+      size?: number;
+      uploadedAt?: string;
+    }>;
+    actualizadoAt?: string | null;
+  };
   /** Cliente / tarea VIP */
   vip?: boolean;
   origen?: 'manual' | 'whatsapp' | string;

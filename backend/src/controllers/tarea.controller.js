@@ -12,17 +12,20 @@ const {
   rankTecnicos,
 } = require('../utils/tecnicoRecommend');
 
-/** El técnico nunca debe ver el proveedor (UI ni API). */
+const fs = require('fs');
+const path = require('path');
+const { generateInformeSeguroPdf } = require('../utils/informeSeguroPdf');
+
+/** El técnico nunca debe ver proveedor, cuentaCliente (IKE/Vaitty), ni datos internos/comerciales. */
 function stripProveedorFromTask(task) {
   if (!task) return task;
-  if (typeof task.toObject === 'function') {
-    const obj = task.toObject({ virtuals: true });
-    delete obj.proveedor;
-    return obj;
-  }
-  const copy = { ...task };
-  delete copy.proveedor;
-  return copy;
+  const obj = typeof task.toObject === 'function' ? task.toObject({ virtuals: true }) : { ...task };
+  delete obj.proveedor;
+  delete obj.cuentaCliente;
+  delete obj.grupoOrigen;
+  delete obj.mensajeOriginal;
+  delete obj.tipoResolucion;
+  return obj;
 }
 
 function sanitizeTareasProveedor(data, user) {
@@ -302,7 +305,7 @@ exports.createTarea = async (req, res) => {
 
 /** Campos de listado (sin materiales / mensaje WhatsApp / blobs pesados). */
 const TAREA_LIST_SELECT =
-  'numero titulo descripcion estado tecnicos fechaCreacion fechaModificacion fechaEjecucion franja_horaria creadoPor cliente cuentaCliente fechaCompletado numeroTitular direccion direccionExtra entreCalles especialidad proveedor vip ubicacionMapa ubicacionDireccion origen';
+  'numero titulo descripcion estado tecnicos fechaCreacion fechaModificacion fechaEjecucion franja_horaria creadoPor cliente cuentaCliente fechaCompletado numeroTitular direccion direccionExtra entreCalles especialidad proveedor vip ubicacionMapa ubicacionDireccion origen tipoResolucion informeSeguro';
 
 const TAREA_LIST_DEFAULT_LIMIT = 500;
 const TAREA_LIST_MAX_LIMIT = 1000;
@@ -414,7 +417,10 @@ exports.getTareas = async (req, res) => {
     const canSeeProveedor = isPrivilegedAdmin(req.user);
     const listSelect = canSeeProveedor
       ? TAREA_LIST_SELECT
-      : TAREA_LIST_SELECT.replace(' proveedor', '');
+      : TAREA_LIST_SELECT
+          .replace(' proveedor', '')
+          .replace(' cuentaCliente', '')
+          .replace(' tipoResolucion', '');
 
     let query = Tarea.find(filtro)
       .select(listSelect)
@@ -578,8 +584,10 @@ exports.updateTarea = async (req, res) => {
         ...(req.body.ubicacionMapa ? { ubicacionMapa: req.body.ubicacionMapa } : {}),
       };
     } else if (!isAdmin) {
-      // Creador no-admin: no puede tocar proveedor
+      // Creador no-admin: no puede tocar proveedor, cuentaCliente ni tipoResolucion
       delete datosActualizados.proveedor;
+      delete datosActualizados.cuentaCliente;
+      delete datosActualizados.tipoResolucion;
     }
 
     if (datosActualizados.direccion) {
@@ -1289,8 +1297,8 @@ exports.getTareasCalendario = async (req, res) => {
 
     const canSeeProveedor = isPrivilegedAdmin(req.user);
     const calendarSelect = canSeeProveedor
-      ? 'titulo estado fechaEjecucion fechaCompletado franja_horaria tecnicos cliente cuentaCliente descripcion numero direccion direccionExtra entreCalles especialidad proveedor vip ubicacionMapa ubicacionDireccion numeroTitular origen'
-      : 'titulo estado fechaEjecucion fechaCompletado franja_horaria tecnicos cliente cuentaCliente descripcion numero direccion direccionExtra entreCalles especialidad vip ubicacionMapa ubicacionDireccion numeroTitular origen';
+      ? 'titulo estado fechaEjecucion fechaCompletado franja_horaria tecnicos cliente cuentaCliente descripcion numero direccion direccionExtra entreCalles especialidad proveedor vip ubicacionMapa ubicacionDireccion numeroTitular origen tipoResolucion informeSeguro'
+      : 'titulo estado fechaEjecucion fechaCompletado franja_horaria tecnicos cliente descripcion numero direccion direccionExtra entreCalles especialidad vip ubicacionMapa ubicacionDireccion numeroTitular origen informeSeguro';
 
     let calendarQuery = Tarea.find(filtro)
       .select(calendarSelect)
@@ -1316,5 +1324,258 @@ exports.getTareasCalendario = async (req, res) => {
   } catch (err) {
     console.error('Error en calendario:', err);
     res.status(500).json({ success: false, message: 'Error en vista calendario', error: err.message });
+  }
+};
+
+// Helper: verifica si el usuario es admin/super_admin o técnico asignado a la tarea
+function canAccessTareaInforme(tarea, user) {
+  if (!tarea || !user) return false;
+  if (isPrivilegedAdmin(user)) return true;
+  if (!Array.isArray(tarea.tecnicos)) return false;
+  return tarea.tecnicos.some((t) => {
+    const id = t && t._id ? t._id : t;
+    return id && String(id) === String(user._id);
+  });
+}
+
+// Actualizar informe de evidencia y presupuesto (técnico asignado o admin/super_admin)
+// Solo admin/super_admin puede modificar tipoResolucion ('', 'por_seguro', 'visita')
+exports.updateInformeSeguro = async (req, res) => {
+  try {
+    const tarea = await Tarea.findById(req.params.id);
+    if (!tarea) return res.status(404).json({ message: 'Tarea no encontrada' });
+
+    if (!canAccessTareaInforme(tarea, req.user)) {
+      return res.status(403).json({ message: 'No autorizado' });
+    }
+
+    const isAdmin = isPrivilegedAdmin(req.user);
+    const { descripcionTrabajo, presupuesto, observacionesSeguro, tipoResolucion } = req.body || {};
+
+    if (!tarea.informeSeguro) {
+      tarea.informeSeguro = {
+        descripcionTrabajo: '',
+        presupuesto: 0,
+        observacionesSeguro: '',
+        fotos: [],
+      };
+    }
+
+    if (descripcionTrabajo !== undefined) {
+      tarea.informeSeguro.descripcionTrabajo = String(descripcionTrabajo);
+    }
+
+    if (presupuesto !== undefined && presupuesto !== '') {
+      const num = Number(presupuesto);
+      if (Number.isNaN(num) || num < 0) {
+        return res.status(400).json({ message: 'El presupuesto debe ser un número mayor o igual a 0' });
+      }
+      tarea.informeSeguro.presupuesto = num;
+    } else if (presupuesto === '') {
+      tarea.informeSeguro.presupuesto = 0;
+    }
+
+    if (observacionesSeguro !== undefined && isAdmin) {
+      tarea.informeSeguro.observacionesSeguro = String(observacionesSeguro);
+    }
+
+    if (tipoResolucion !== undefined && isAdmin) {
+      if (!['', 'por_seguro', 'visita'].includes(tipoResolucion)) {
+        return res.status(400).json({ message: 'Valor de tipoResolucion inválido' });
+      }
+      tarea.tipoResolucion = tipoResolucion;
+    }
+
+    tarea.informeSeguro.actualizadoAt = new Date();
+    tarea.informeSeguro.actualizadoPor = req.user._id;
+    tarea.fechaModificacion = new Date();
+
+    await tarea.save();
+
+    const populated = await Tarea.findById(tarea._id)
+      .populate({
+        path: 'tecnicos',
+        select: 'nombre email telefono color especialidad porcentajeTecnico localidad',
+        populate: { path: 'especialidad', select: 'nombre' },
+      })
+      .populate('especialidad', 'nombre')
+      .populate('proveedor', 'nombre')
+      .populate('creadoPor', 'nombre email');
+
+    res.json({
+      success: true,
+      message: 'Informe actualizado correctamente',
+      data: sanitizeTareasProveedor(populated, req.user),
+    });
+  } catch (err) {
+    console.error('Error al actualizar informe de seguro:', err);
+    res.status(500).json({ message: 'Error al actualizar informe', error: err.message });
+  }
+};
+
+// Subir fotos de evidencia al informe (técnico asignado o admin/super_admin)
+exports.uploadInformeSeguroFotos = async (req, res) => {
+  try {
+    const tarea = await Tarea.findById(req.params.id);
+    if (!tarea) return res.status(404).json({ message: 'Tarea no encontrada' });
+
+    if (!canAccessTareaInforme(tarea, req.user)) {
+      return res.status(403).json({ message: 'No autorizado' });
+    }
+
+    if (!req.files || req.files.length === 0) {
+      return res.status(400).json({ message: 'No se recibieron fotos para subir' });
+    }
+
+    if (!tarea.informeSeguro) {
+      tarea.informeSeguro = {
+        descripcionTrabajo: '',
+        presupuesto: 0,
+        observacionesSeguro: '',
+        fotos: [],
+      };
+    }
+
+    const nuevas = req.files.map((f) => ({
+      filename: f.filename,
+      originalName: f.originalname || f.filename,
+      path: f.path,
+      mimetype: f.mimetype || 'image/jpeg',
+      size: f.size || 0,
+      uploadedAt: new Date(),
+      uploadedBy: req.user._id,
+    }));
+
+    tarea.informeSeguro.fotos.push(...nuevas);
+    tarea.informeSeguro.actualizadoAt = new Date();
+    tarea.informeSeguro.actualizadoPor = req.user._id;
+    tarea.fechaModificacion = new Date();
+
+    await tarea.save();
+
+    const populated = await Tarea.findById(tarea._id)
+      .populate({
+        path: 'tecnicos',
+        select: 'nombre email telefono color especialidad porcentajeTecnico localidad',
+        populate: { path: 'especialidad', select: 'nombre' },
+      })
+      .populate('especialidad', 'nombre')
+      .populate('proveedor', 'nombre')
+      .populate('creadoPor', 'nombre email');
+
+    res.json({
+      success: true,
+      message: `${nuevas.length} foto(s) subida(s) correctamente`,
+      data: sanitizeTareasProveedor(populated, req.user),
+    });
+  } catch (err) {
+    console.error('Error al subir fotos de evidencia:', err);
+    res.status(500).json({ message: 'Error al subir fotos', error: err.message });
+  }
+};
+
+// Servir una foto de evidencia autenticada
+exports.getInformeSeguroFoto = async (req, res) => {
+  try {
+    const tarea = await Tarea.findById(req.params.id).select('tecnicos informeSeguro');
+    if (!tarea) return res.status(404).json({ message: 'Tarea no encontrada' });
+
+    if (!canAccessTareaInforme(tarea, req.user)) {
+      return res.status(403).json({ message: 'No autorizado' });
+    }
+
+    const { filename } = req.params;
+    const foto = (tarea.informeSeguro?.fotos || []).find((f) => f.filename === filename);
+    if (!foto || !foto.path) {
+      return res.status(404).json({ message: 'Foto no encontrada' });
+    }
+
+    const abs = path.isAbsolute(foto.path) ? foto.path : path.resolve(foto.path);
+    if (!fs.existsSync(abs)) {
+      return res.status(404).json({ message: 'Archivo de foto no encontrado en el servidor' });
+    }
+
+    res.sendFile(abs);
+  } catch (err) {
+    console.error('Error al obtener foto de evidencia:', err);
+    res.status(500).json({ message: 'Error al obtener foto', error: err.message });
+  }
+};
+
+// Eliminar una foto de evidencia (técnico asignado o admin/super_admin)
+exports.deleteInformeSeguroFoto = async (req, res) => {
+  try {
+    const tarea = await Tarea.findById(req.params.id);
+    if (!tarea) return res.status(404).json({ message: 'Tarea no encontrada' });
+
+    if (!canAccessTareaInforme(tarea, req.user)) {
+      return res.status(403).json({ message: 'No autorizado' });
+    }
+
+    const { filename } = req.params;
+    const fotos = tarea.informeSeguro?.fotos || [];
+    const idx = fotos.findIndex((f) => f.filename === filename);
+    if (idx === -1) {
+      return res.status(404).json({ message: 'Foto no encontrada' });
+    }
+
+    const [removed] = fotos.splice(idx, 1);
+    if (removed?.path) {
+      const abs = path.isAbsolute(removed.path) ? removed.path : path.resolve(removed.path);
+      if (fs.existsSync(abs)) {
+        fs.unlink(abs, (err) => {
+          if (err) console.error('Error eliminando archivo de foto:', err);
+        });
+      }
+    }
+
+    tarea.informeSeguro.actualizadoAt = new Date();
+    tarea.informeSeguro.actualizadoPor = req.user._id;
+    tarea.fechaModificacion = new Date();
+    await tarea.save();
+
+    const populated = await Tarea.findById(tarea._id)
+      .populate({
+        path: 'tecnicos',
+        select: 'nombre email telefono color especialidad porcentajeTecnico localidad',
+        populate: { path: 'especialidad', select: 'nombre' },
+      })
+      .populate('especialidad', 'nombre')
+      .populate('proveedor', 'nombre')
+      .populate('creadoPor', 'nombre email');
+
+    res.json({
+      success: true,
+      message: 'Foto eliminada correctamente',
+      data: sanitizeTareasProveedor(populated, req.user),
+    });
+  } catch (err) {
+    console.error('Error al eliminar foto de evidencia:', err);
+    res.status(500).json({ message: 'Error al eliminar foto', error: err.message });
+  }
+};
+
+// Generar PDF con evidencia y presupuesto para enviar al seguro (solo admin/super_admin)
+exports.exportInformeSeguroPdf = async (req, res) => {
+  try {
+    const tarea = await Tarea.findById(req.params.id)
+      .populate('tecnicos', 'nombre')
+      .populate('especialidad', 'nombre');
+
+    if (!tarea) return res.status(404).json({ message: 'Tarea no encontrada' });
+
+    const safeNum = String(tarea.numero || tarea._id).replace(/[^a-zA-Z0-9_-]/g, '_');
+    const filename = `informe_seguro_${safeNum}.pdf`;
+
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+
+    generateInformeSeguroPdf(tarea, res);
+  } catch (err) {
+    console.error('Error al generar PDF para seguro:', err);
+    if (!res.headersSent) {
+      res.status(500).json({ message: 'Error al generar PDF para seguro', error: err.message });
+    }
   }
 };

@@ -125,13 +125,23 @@ exports.deleteLiquidacion = async (req, res) => {
 exports.getLiquidacionesByTecnico = async (req, res) => {
   try {
     const { tecnicoId } = req.params;
+    const isAdmin = req.user?.rol === 'admin' || req.user?.rol === 'super_admin';
+
+    // Evitar IDOR: un técnico solo puede consultar sus propias liquidaciones
+    if (!isAdmin && String(tecnicoId) !== String(req.user?._id)) {
+      return res.status(403).json({ message: 'No autorizado para ver liquidaciones de otro técnico' });
+    }
+
+    const tareaSelect = isAdmin
+      ? 'numero titulo estado fechaEjecucion cliente cuentaCliente tecnicos'
+      : 'numero titulo estado fechaEjecucion cliente tecnicos';
 
     const liquidaciones = await TareaLiquidacion
       .find({})
       .populate({
         path: 'tarea',
         match: { tecnicos: { $in: [tecnicoId] } },
-        select: 'numero titulo estado fechaEjecucion cliente cuentaCliente tecnicos',
+        select: tareaSelect,
         populate: {
           path: 'tecnicos',
           select: 'nombre email porcentajeTecnico especialidad',
@@ -141,6 +151,25 @@ exports.getLiquidacionesByTecnico = async (req, res) => {
 
     // Filtrar liquidaciones donde la tarea existe y tiene el técnico
     const liquidacionesFiltradas = liquidaciones.filter(l => l.tarea !== null);
+
+    // Si es técnico, devolver SOLO campos que le corresponden (nunca finanzas/ganancias de la empresa ni cuenta/proveedor)
+    if (!isAdmin) {
+      const sanitizadas = liquidacionesFiltradas.map((l) => {
+        const obj = typeof l.toObject === 'function' ? l.toObject({ virtuals: true }) : l;
+        return {
+          _id: obj._id,
+          tarea: obj.tarea,
+          manoObra: obj.manoObra || 0,
+          materiales: obj.materiales || 0,
+          materialReal: obj.materialReal || 0,
+          pagoTecnico: obj.pagoTecnico || 0,
+          pago15Dias: obj.pago15Dias || 0,
+          createdAt: obj.createdAt,
+          updatedAt: obj.updatedAt,
+        };
+      });
+      return res.json({ data: sanitizadas });
+    }
 
     res.json({ data: liquidacionesFiltradas });
   } catch (err) {
@@ -177,6 +206,11 @@ exports.getLiquidacionByTarea = async (req, res) => {
 exports.exportLiquidacionesTecnico = async (req, res) => {
   try {
     const { tecnicoId } = req.params;
+    const isAdmin = req.user?.rol === 'admin' || req.user?.rol === 'super_admin';
+
+    if (!isAdmin && String(tecnicoId) !== String(req.user?._id)) {
+      return res.status(403).json({ message: 'No autorizado para exportar liquidaciones de otro técnico' });
+    }
 
     const liquidaciones = await TareaLiquidacion
       .find({})

@@ -33,14 +33,14 @@ router.get('/tecnico/:tecnicoId', authorizeRoles('admin', 'usuario'), getLiquida
 // Exportar liquidaciones del técnico a PDF
 router.get('/tecnico/:tecnicoId/export', authorizeRoles('admin', 'usuario'), exportLiquidacionesTecnico);
 
-// Obtener liquidación por número de tarea
-router.get('/tarea/numero/:numero', getLiquidacionByNumeroTarea);
+// Obtener liquidación por número de tarea (solo admin)
+router.get('/tarea/numero/:numero', authorizeRoles('admin'), getLiquidacionByNumeroTarea);
 
-// Obtener liquidación por tarea
-router.get('/tarea/:tareaId', getLiquidacionByTarea);
+// Obtener liquidación por tarea (solo admin)
+router.get('/tarea/:tareaId', authorizeRoles('admin'), getLiquidacionByTarea);
 
-// Obtener liquidación por ID
-router.get('/:id', getLiquidacionById);
+// Obtener liquidación por ID (solo admin)
+router.get('/:id', authorizeRoles('admin'), getLiquidacionById);
 
 // Crear liquidación (solo admin)
 router.post('/', authorizeRoles('admin'), createLiquidacion);

@@ -30,10 +30,14 @@ import {
   Package,
   DollarSign,
   Briefcase,
+  ShieldCheck,
 } from 'lucide-react';
 import ObservationsList from '../observations/ObservationsList';
 import TaskMaterials from './TaskMaterials';
 import TaskLiquidacion from './TaskLiquidacion';
+import TecnicoTaskView from './TecnicoTaskView';
+import InformeSeguroModal from './InformeSeguroModal';
+import InformeSeguroTab from './InformeSeguroTab';
 import AddressAutocomplete from '../common/AddressAutocomplete';
 import TecnicoMultiSelect from '../common/TecnicoMultiSelect';
 import type { RootState } from '../../store';
@@ -87,6 +91,7 @@ const TaskDetails: React.FC = () => {
   const proveedores = useAppSelector((state: RootState) => state.proveedores.proveedores);
   const user = useAppSelector((state: RootState) => state.auth.user);
   const [showEditModal, setShowEditModal] = useState(false);
+  const [showInformeSeguroModal, setShowInformeSeguroModal] = useState(false);
   const [activeTab, setActiveTab] = useState('detalles');
   const [formData, setFormData] = useState({
     numero: '',
@@ -226,10 +231,10 @@ const TaskDetails: React.FC = () => {
                 lng: formData.ubicacionMapa.lng,
                 fuente: 'direccion' as const,
               },
-              ubicacionDireccion: {
-                lat: formData.ubicacionMapa.lat,
-                lng: formData.ubicacionMapa.lng,
-              },
+                ubicacionDireccion: {
+                  lat: formData.ubicacionMapa.lat,
+                  lng: formData.ubicacionMapa.lng,
+                },
             }
           : { ubicacionDireccion: null }),
       };
@@ -428,6 +433,27 @@ const TaskDetails: React.FC = () => {
     );
   }
 
+  // Vista simplificada exclusiva para técnicos (sin proveedor, sin finanzas ni datos internos)
+  if (user?.rol === 'usuario') {
+    return (
+      <TecnicoTaskView
+        task={currentTask}
+        userId={user._id}
+        userRole={user.rol}
+        onBack={() => navigate(-1)}
+        onTaskUpdated={() => {
+          if (id) dispatch(fetchTaskById(id));
+        }}
+      />
+    );
+  }
+
+  const tieneInformeTecnico = Boolean(
+    currentTask.informeSeguro?.descripcionTrabajo?.trim() ||
+      (currentTask.informeSeguro?.presupuesto || 0) > 0 ||
+      (currentTask.informeSeguro?.fotos?.length || 0) > 0
+  );
+
   return (
     <div className="space-y-6 h-full flex flex-col animate-fadeIn" style={{ minHeight: '85vh' }}>
       {/* Header */}
@@ -458,6 +484,19 @@ const TaskDetails: React.FC = () => {
             
             {isAdminRole(user) && (
               <>
+                <button
+                  onClick={() => setShowInformeSeguroModal(true)}
+                  className="px-4 py-2 bg-emerald-100 dark:bg-emerald-900/30 text-emerald-800 dark:text-emerald-200 rounded-md hover:bg-emerald-200 dark:hover:bg-emerald-800/50 transition-colors duration-200 text-sm font-medium flex items-center gap-2 cursor-pointer"
+                  title="Ver/editar informe del técnico y generar PDF para el seguro"
+                >
+                  <ShieldCheck className="h-4 w-4" />
+                  Informe para Seguro
+                  {tieneInformeTecnico && (
+                    <span className="ml-0.5 inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-600 text-white">
+                      {currentTask.informeSeguro?.fotos?.length || 0} fotos
+                    </span>
+                  )}
+                </button>
                 <button
                   onClick={() => setShowEditModal(true)}
                   className="px-4 py-2 bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 rounded-md hover:bg-blue-200 dark:hover:bg-blue-800/50 transition-colors duration-200 text-sm font-medium flex items-center gap-2 cursor-pointer"
@@ -501,6 +540,17 @@ const TaskDetails: React.FC = () => {
                   · {proveedorNombreOf(currentTask.proveedor)}
                 </span>
               ) : null}
+              {isAdminRole(user) && currentTask.tipoResolucion ? (
+                <span
+                  className={`text-xs font-semibold px-2.5 py-0.5 rounded-full border ${
+                    currentTask.tipoResolucion === 'por_seguro'
+                      ? 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-900/30 dark:text-emerald-200 dark:border-emerald-700'
+                      : 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-900/30 dark:text-amber-200 dark:border-amber-700'
+                  }`}
+                >
+                  {currentTask.tipoResolucion === 'por_seguro' ? 'Por seguro' : 'Visita'}
+                </span>
+              ) : null}
             </div>
           </div>
         </div>
@@ -531,17 +581,35 @@ const TaskDetails: React.FC = () => {
               Materiales
             </button>
             {isAdminRole(user) && (
-              <button
-                onClick={() => setActiveTab('liquidacion')}
-                className={`flex items-center px-1 py-4 border-b-2 font-medium text-sm transition-colors ${
-                  activeTab === 'liquidacion'
-                    ? 'border-blue-500 text-blue-600 dark:text-blue-400'
-                    : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300'
-                }`}
-              >
-                <DollarSign className="h-4 w-4 mr-2" />
-                Liquidación
-              </button>
+              <>
+                <button
+                  onClick={() => setActiveTab('seguro')}
+                  className={`flex items-center px-1 py-4 border-b-2 font-medium text-sm transition-colors ${
+                    activeTab === 'seguro'
+                      ? 'border-emerald-500 text-emerald-600 dark:text-emerald-400'
+                      : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300'
+                  }`}
+                >
+                  <ShieldCheck className="h-4 w-4 mr-2" />
+                  Informe Seguro
+                  {tieneInformeTecnico && (
+                    <span className="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300">
+                      {currentTask.informeSeguro?.fotos?.length || 0}
+                    </span>
+                  )}
+                </button>
+                <button
+                  onClick={() => setActiveTab('liquidacion')}
+                  className={`flex items-center px-1 py-4 border-b-2 font-medium text-sm transition-colors ${
+                    activeTab === 'liquidacion'
+                      ? 'border-blue-500 text-blue-600 dark:text-blue-400'
+                      : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300'
+                  }`}
+                >
+                  <DollarSign className="h-4 w-4 mr-2" />
+                  Liquidación
+                </button>
+              </>
             )}
           </nav>
         </div>
@@ -553,6 +621,13 @@ const TaskDetails: React.FC = () => {
             userRole={user?.rol || ''}
             userId={user?._id || ''}
             taskTechnicians={currentTask.tecnicos || []}
+          />
+        ) : activeTab === 'seguro' && isAdminRole(user) ? (
+          <InformeSeguroTab
+            task={currentTask}
+            onUpdated={() => {
+              if (id) dispatch(fetchTaskById(id));
+            }}
           />
         ) : activeTab === 'liquidacion' ? (
           <TaskLiquidacion
@@ -999,9 +1074,9 @@ const TaskDetails: React.FC = () => {
                           direccion: s.label,
                           ubicacionMapa: {
                             lat: s.lat,
-                            lng: s.lng,
-                            fuente: 'direccion',
-                          },
+                              lng: s.lng,
+                              fuente: 'direccion',
+                            },
                         })
                       }
                     />
@@ -1102,6 +1177,16 @@ const TaskDetails: React.FC = () => {
               </form>
             </div>
           </div>
+        )}
+
+        {showInformeSeguroModal && isAdminRole(user) && (
+          <InformeSeguroModal
+            task={currentTask}
+            onClose={() => setShowInformeSeguroModal(false)}
+            onUpdated={() => {
+              if (id) dispatch(fetchTaskById(id));
+            }}
+          />
         )}
     </div>
   );
