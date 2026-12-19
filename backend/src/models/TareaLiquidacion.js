@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const softArchivePlugin = require('../utils/softArchivePlugin');
 
 const tareaLiquidacionSchema = new mongoose.Schema({
   tarea: {
@@ -103,5 +104,7 @@ tareaLiquidacionSchema.virtual('pago15Dias').get(function() {
          this.futurgas -
          this.gananciaMaterial;
 });
+
+tareaLiquidacionSchema.plugin(softArchivePlugin);
 
 module.exports = mongoose.model('TareaLiquidacion', tareaLiquidacionSchema);

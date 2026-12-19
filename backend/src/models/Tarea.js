@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const softArchivePlugin = require('../utils/softArchivePlugin');
 
 // Schema para materiales asociados a una tarea
 const materialTareaSchema = new mongoose.Schema({
@@ -133,5 +134,7 @@ tareaSchema.post('save', async function(doc) {
     // No romper el flujo de la tarea si falla la creación de liquidación
   }
 });
+
+tareaSchema.plugin(softArchivePlugin);
 
 module.exports = mongoose.model('Tarea', tareaSchema);

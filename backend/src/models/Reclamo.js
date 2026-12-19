@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const softArchivePlugin = require('../utils/softArchivePlugin');
 
 /**
  * Reclamos / calidad de servicio.
@@ -56,5 +57,7 @@ reclamoSchema.index({ fechaReclamo: -1 });
 reclamoSchema.index({ estado: 1, fechaReclamo: -1 });
 reclamoSchema.index({ tarea: 1 });
 reclamoSchema.index({ tecnicos: 1 });
+
+reclamoSchema.plugin(softArchivePlugin);
 
 module.exports = mongoose.model('Reclamo', reclamoSchema);

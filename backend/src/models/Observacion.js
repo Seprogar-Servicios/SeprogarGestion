@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const softArchivePlugin = require('../utils/softArchivePlugin');
 
 const observacionSchema = new mongoose.Schema({
   titulo: { 
@@ -66,6 +67,8 @@ observacionSchema.pre(/^find/, function(next) {
   });
   next();
 });
+
+observacionSchema.plugin(softArchivePlugin);
 
 const Observacion = mongoose.model('Observacion', observacionSchema);
 

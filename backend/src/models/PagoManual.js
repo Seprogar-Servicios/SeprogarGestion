@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const softArchivePlugin = require('../utils/softArchivePlugin');
 
 const pagoManualSchema = new mongoose.Schema({
   monto: {
@@ -31,5 +32,7 @@ const pagoManualSchema = new mongoose.Schema({
 pagoManualSchema.index({ tecnico: 1 });
 pagoManualSchema.index({ fechaEmision: -1 });
 pagoManualSchema.index({ motivo: 1 });
+
+pagoManualSchema.plugin(softArchivePlugin);
 
 module.exports = mongoose.model('PagoManual', pagoManualSchema);
