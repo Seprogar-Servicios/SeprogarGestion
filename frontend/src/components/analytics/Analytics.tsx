@@ -25,7 +25,6 @@ import {
   X,
   RefreshCw,
   Check,
-  User,
   ClipboardList,
   XCircle,
   Wallet,

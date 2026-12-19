@@ -184,16 +184,17 @@ const TaskList: React.FC = () => {
       }
 
       dispatch(setFilters(initialFilters));
-      dispatch(fetchTasks(initialFilters));
       setInitialFiltersLoaded(true);
     }
-
-    if (isAdminRole(user)) {
-      dispatch(fetchUsers());
-      dispatch(fetchEspecialidades());
-      dispatch(fetchProveedores());
-    }
   }, [dispatch, user?._id, user?.rol, initialFiltersLoaded]);
+
+  // Cargar catálogos admin solo si aún no están en Redux (evita requests duplicados al montar)
+  useEffect(() => {
+    if (!isAdminRole(user)) return;
+    if (users.length === 0) dispatch(fetchUsers());
+    if (especialidades.length === 0) dispatch(fetchEspecialidades());
+    if (proveedores.length === 0) dispatch(fetchProveedores());
+  }, [dispatch, user?.rol, users.length, especialidades.length, proveedores.length]);
 
   const filtersRef = React.useRef(filters);
   filtersRef.current = filters;
@@ -247,7 +248,7 @@ const TaskList: React.FC = () => {
     navigate(location.pathname, { replace: true, state: {} });
   }, [location.state, location.pathname, navigate, user]);
   
-  // Handle filter changes
+  // Handle filter changes (único fetch de tareas)
   useEffect(() => {
     if (initialFiltersLoaded) {
       const taskFilters = { ...filters };
@@ -259,7 +260,7 @@ const TaskList: React.FC = () => {
       
       dispatch(fetchTasks(taskFilters));
     }
-  }, [dispatch, filters, user, initialFiltersLoaded]);
+  }, [dispatch, filters, user?._id, user?.rol, initialFiltersLoaded]);
 
   const handleCreateTask = async (e: React.FormEvent) => {
     e.preventDefault();

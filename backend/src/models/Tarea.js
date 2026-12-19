@@ -137,6 +137,10 @@ tareaSchema.index({ estado: 1, fechaEjecucion: 1 });
 tareaSchema.index({ estado: 1, fechaCompletado: 1 });
 tareaSchema.index({ tecnicos: 1, fechaEjecucion: 1 });
 tareaSchema.index({ cuentaCliente: 1, estado: 1 });
+// Índices compuestos con archivada (softArchivePlugin filtra siempre archivada: { $ne: true })
+tareaSchema.index({ archivada: 1, fechaEjecucion: 1 });
+tareaSchema.index({ archivada: 1, estado: 1, fechaEjecucion: 1 });
+tareaSchema.index({ archivada: 1, tecnicos: 1, fechaEjecucion: 1 });
 
 tareaSchema.pre('save', function(next) {
   this.fechaModificacion = new Date();

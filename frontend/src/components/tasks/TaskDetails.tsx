@@ -84,8 +84,8 @@ const TaskDetails: React.FC = () => {
 
   // Memoized selectors
   const currentTask = useAppSelector((state: RootState) => state.tasks.currentTask);
-  const loading = useAppSelector((state: RootState) => state.tasks.loading);
-  const error = useAppSelector((state: RootState) => state.tasks.error);
+  const loading = useAppSelector((state: RootState) => state.tasks.loadingDetail);
+  const error = useAppSelector((state: RootState) => state.tasks.detailError);
   const users = useAppSelector((state: RootState) => state.users.users);
   const especialidades = useAppSelector((state: RootState) => state.especialidades.especialidades);
   const proveedores = useAppSelector((state: RootState) => state.proveedores.proveedores);
@@ -119,16 +119,17 @@ const TaskDetails: React.FC = () => {
     if (id) {
       dispatch(fetchTaskById(id));
     }
-    dispatch(fetchUsers());
-    dispatch(fetchEspecialidades());
-    if (isAdminRole(user)) {
-      dispatch(fetchProveedores());
-    }
-    
     return () => {
       dispatch(clearCurrentTask());
     };
-  }, [dispatch, id, user]);
+  }, [dispatch, id]);
+
+  useEffect(() => {
+    if (!isAdminRole(user)) return;
+    if (users.length === 0) dispatch(fetchUsers());
+    if (especialidades.length === 0) dispatch(fetchEspecialidades());
+    if (proveedores.length === 0) dispatch(fetchProveedores());
+  }, [dispatch, user?.rol, users.length, especialidades.length, proveedores.length]);
 
   // Update form data when currentTask changes
   useEffect(() => {
@@ -372,7 +373,50 @@ const TaskDetails: React.FC = () => {
     });
   };
 
-  if (loading) {
+  const isDifferentTask = Boolean(id && currentTask && currentTask._id !== id);
+
+  if (error) {
+    return (
+      <div className="space-y-6 h-full flex flex-col animate-fadeIn" style={{ minHeight: '85vh' }}>
+        {/* Header */}
+        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg border-t-4 border-red-500 p-4 mb-4 animate-fadeIn">
+          <div className="flex items-center">
+            <div className="bg-red-100 dark:bg-red-900/30 p-3 rounded-full mr-4">
+              <XCircle className="h-8 w-8 text-red-600 dark:text-red-400" />
+            </div>
+            <div>
+              <h1 className="text-3xl font-bold bg-gradient-to-r from-red-600 to-red-800 bg-clip-text text-transparent">
+                Error al cargar la tarea
+              </h1>
+              <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+                {error || 'No se pudo cargar la tarea solicitada'}
+              </p>
+            </div>
+          </div>
+        </div>
+        
+        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-6 flex gap-3">
+          {id && (
+            <button
+              onClick={() => dispatch(fetchTaskById(id))}
+              className="inline-flex items-center px-4 py-2 bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-200 rounded-md hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors"
+            >
+              Reintentar
+            </button>
+          )}
+          <button
+            onClick={() => navigate('/tasks')}
+            className="inline-flex items-center px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors"
+          >
+            <ArrowLeft className="h-4 w-4 mr-2" />
+            Volver al listado
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (loading || !currentTask || isDifferentTask) {
     return (
       <div className="space-y-6 h-full flex flex-col animate-fadeIn" style={{ minHeight: '85vh' }}>
         {/* Header Skeleton */}
@@ -395,39 +439,6 @@ const TaskDetails: React.FC = () => {
             <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded w-1/2"></div>
             <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded w-5/6"></div>
           </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (error || !currentTask) {
-    return (
-      <div className="space-y-6 h-full flex flex-col animate-fadeIn" style={{ minHeight: '85vh' }}>
-        {/* Header */}
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg border-t-4 border-red-500 p-4 mb-4 animate-fadeIn">
-          <div className="flex items-center">
-            <div className="bg-red-100 dark:bg-red-900/30 p-3 rounded-full mr-4">
-              <XCircle className="h-8 w-8 text-red-600 dark:text-red-400" />
-            </div>
-            <div>
-              <h1 className="text-3xl font-bold bg-gradient-to-r from-red-600 to-red-800 bg-clip-text text-transparent">
-                Error al cargar la tarea
-              </h1>
-              <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                {error || 'No se pudo cargar la tarea solicitada'}
-              </p>
-            </div>
-          </div>
-        </div>
-        
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-6">
-          <button
-            onClick={() => navigate('/tasks')}
-            className="inline-flex items-center px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors"
-          >
-            <ArrowLeft className="h-4 w-4 mr-2" />
-            Volver al listado
-          </button>
         </div>
       </div>
     );

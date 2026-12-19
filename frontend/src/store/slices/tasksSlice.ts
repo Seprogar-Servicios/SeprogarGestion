@@ -13,6 +13,8 @@ interface TasksState {
   currentTask: Task | null;
   loading: boolean;
   error: string | null;
+  loadingDetail: boolean;
+  detailError: string | null;
   filters: TaskFilters;
 }
 
@@ -21,6 +23,8 @@ const initialState: TasksState = {
   currentTask: null,
   loading: false,
   error: null,
+  loadingDetail: false,
+  detailError: null,
   filters: {},
 };
 
@@ -395,6 +399,8 @@ const tasksSlice = createSlice({
     },
     clearCurrentTask: (state) => {
       state.currentTask = null;
+      state.detailError = null;
+      state.loadingDetail = false;
     },
     setCurrentTask: (state, action: PayloadAction<Task | null>) => {
       state.currentTask = action.payload;
@@ -415,18 +421,19 @@ const tasksSlice = createSlice({
         state.loading = false;
         state.error = action.payload as string;
       })
-      // Fetch task by ID
+      // Fetch task by ID (estado independiente para no chocar con fetchTasks/calendario)
       .addCase(fetchTaskById.pending, (state) => {
-        state.loading = true;
-        state.error = null;
+        state.loadingDetail = true;
+        state.detailError = null;
       })
       .addCase(fetchTaskById.fulfilled, (state, action) => {
-        state.loading = false;
+        state.loadingDetail = false;
+        state.detailError = null;
         state.currentTask = action.payload;
       })
       .addCase(fetchTaskById.rejected, (state, action) => {
-        state.loading = false;
-        state.error = action.payload as string;
+        state.loadingDetail = false;
+        state.detailError = action.payload as string;
       })
       // Create task
       .addCase(createTask.pending, (state) => {

@@ -305,7 +305,7 @@ exports.createTarea = async (req, res) => {
 
 /** Campos de listado (sin materiales / mensaje WhatsApp / blobs pesados). */
 const TAREA_LIST_SELECT =
-  'numero titulo descripcion estado tecnicos fechaCreacion fechaModificacion fechaEjecucion franja_horaria creadoPor cliente cuentaCliente fechaCompletado numeroTitular direccion direccionExtra entreCalles especialidad proveedor vip ubicacionMapa ubicacionDireccion origen tipoResolucion informeSeguro';
+  'numero titulo descripcion estado tecnicos fechaCreacion fechaModificacion fechaEjecucion franja_horaria creadoPor cliente cuentaCliente fechaCompletado numeroTitular direccion direccionExtra entreCalles especialidad proveedor vip ubicacionMapa ubicacionDireccion origen tipoResolucion';
 
 const TAREA_LIST_DEFAULT_LIMIT = 500;
 const TAREA_LIST_MAX_LIMIT = 1000;
@@ -1297,8 +1297,8 @@ exports.getTareasCalendario = async (req, res) => {
 
     const canSeeProveedor = isPrivilegedAdmin(req.user);
     const calendarSelect = canSeeProveedor
-      ? 'titulo estado fechaEjecucion fechaCompletado franja_horaria tecnicos cliente cuentaCliente descripcion numero direccion direccionExtra entreCalles especialidad proveedor vip ubicacionMapa ubicacionDireccion numeroTitular origen tipoResolucion informeSeguro'
-      : 'titulo estado fechaEjecucion fechaCompletado franja_horaria tecnicos cliente descripcion numero direccion direccionExtra entreCalles especialidad vip ubicacionMapa ubicacionDireccion numeroTitular origen informeSeguro';
+      ? 'titulo estado fechaEjecucion fechaCompletado franja_horaria tecnicos cliente cuentaCliente descripcion numero direccion direccionExtra entreCalles especialidad proveedor vip ubicacionMapa ubicacionDireccion numeroTitular origen tipoResolucion'
+      : 'titulo estado fechaEjecucion fechaCompletado franja_horaria tecnicos cliente descripcion numero direccion direccionExtra entreCalles especialidad vip ubicacionMapa ubicacionDireccion numeroTitular origen';
 
     let calendarQuery = Tarea.find(filtro)
       .select(calendarSelect)
