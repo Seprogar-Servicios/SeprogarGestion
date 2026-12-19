@@ -6,7 +6,7 @@ module.exports = {
   jwt: {
     accessSecret: process.env.JWT_ACCESS_SECRET,
     refreshSecret: process.env.JWT_REFRESH_SECRET,
-    accessExpiresIn: process.env.JWT_ACCESS_EXPIRES_IN || '15d',
+    accessExpiresIn: process.env.JWT_ACCESS_EXPIRES_IN || '4h',
     refreshExpiresIn: process.env.JWT_REFRESH_EXPIRES_IN || '15d',
   },
   email: {

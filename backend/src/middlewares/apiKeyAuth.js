@@ -2,7 +2,7 @@
  * Middleware para autenticación mediante API Key
  * Usado principalmente por el worker de WhatsApp
  */
-const config = require('../config');
+const crypto = require('crypto');
 
 /**
  * Middleware para validar API Key
@@ -11,16 +11,21 @@ const config = require('../config');
  * @param {Function} next - Función para continuar al siguiente middleware
  */
 const validateApiKey = (req, res, next) => {
+  const expectedKey = process.env.API_KEY;
+  if (!expectedKey || typeof expectedKey !== 'string' || !expectedKey.trim()) {
+    return res.status(503).json({ message: 'API Key no configurada en el servidor' });
+  }
+
   const authHeader = req.headers['authorization'];
   
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
     return res.status(401).json({ message: 'API Key requerida' });
   }
   
-  const apiKey = authHeader.split(' ')[1];
-  
-  // Verificar que la API Key coincida con la configurada
-  if (apiKey !== process.env.API_KEY) {
+  const apiKey = authHeader.split(' ')[1] || '';
+  const a = Buffer.from(apiKey, 'utf8');
+  const b = Buffer.from(expectedKey, 'utf8');
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
     return res.status(403).json({ message: 'API Key inválida' });
   }
   

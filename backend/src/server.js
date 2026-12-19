@@ -3,7 +3,11 @@ const express = require('express');
 const cors = require('cors');
 const morgan = require('morgan');
 const rateLimit = require('express-rate-limit');
+const helmet = require('helmet');
+const mongoSanitize = require('express-mongo-sanitize');
+const hpp = require('hpp');
 const mongoose = require('mongoose');
+const { authenticateToken, authorizeRoles } = require('./middlewares/auth');
 
 const app = express();
 
@@ -13,9 +17,14 @@ app.set('trust proxy', 1);
 // Jobs programados (Agenda.js)
 const agenda = require('./jobs/agenda');
 
-// Middlewares
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+// Seguridad HTTP headers, sanitización NoSQL y protección contra HPP
+app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
+
+// Middlewares de parseo con límite de payload
+app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ extended: true, limit: '1mb' }));
+app.use(mongoSanitize());
+app.use(hpp());
 // CORS: orígenes fijos + CORS_ORIGINS; en no-producción también localhost/127.0.0.1 (cualquier puerto)
 const isDev = process.env.NODE_ENV !== 'production';
 const allowedOrigins = [
@@ -59,7 +68,8 @@ app.use(cors(corsOptions));
 // Manejar solicitudes OPTIONS (preflight)
 app.options('*', cors(corsOptions));
 app.use(morgan('dev'));
-app.use('/uploads', express.static('uploads'));
+// Nota de seguridad: los archivos en /uploads NO se sirven de forma estática pública;
+// se descargan/visualizan exclusivamente a través de endpoints autenticados con control de acceso.
 
 // Evitar servir archivos de configuración del frontend
 app.use((req, res, next) => {
@@ -117,14 +127,13 @@ app.get('/api/health', (req, res) => {
   res.json(healthPayload());
 });
 
-// IP check route para obtener la IP de Render
-app.get('/api/ip', (req, res) => {
+// IP check route (solo admin/super_admin)
+app.get('/api/ip', authenticateToken, authorizeRoles('admin'), (req, res) => {
   const ipInfo = {
     'x-forwarded-for': req.headers['x-forwarded-for'],
     'remoteAddress': req.connection.remoteAddress,
     'ip': req.ip
   };
-  console.log('IP addresses:', ipInfo);
   res.json(ipInfo);
 });
 
@@ -158,7 +167,9 @@ app.use('/api/data', require('./routes/data.routes'));
 app.use('/api/notifications', require('./routes/notification.routes'));
 app.use('/api/subscribe', require('./routes/subscriptionRoutes'));
 app.use('/api/avisos', require('./routes/aviso.routes'));
-app.use('/api-docs', require('./swagger/swaggerUI'));
+if (isDev) {
+  app.use('/api-docs', require('./swagger/swaggerUI'));
+}
 
 // Manejador de errores global
 app.use((err, req, res, next) => {
@@ -167,7 +178,11 @@ app.use((err, req, res, next) => {
   console.error(`[${req.method} ${req.originalUrl}] ${statusCode} - ${err.message}`);
   console.error(err.stack);
   
-  const message = err.message || 'Error interno del servidor';
+  const isProd = process.env.NODE_ENV === 'production';
+  const message =
+    isProd && statusCode >= 500
+      ? 'Error interno del servidor'
+      : err.message || 'Error interno del servidor';
   
   res.status(statusCode).json({
     success: false,

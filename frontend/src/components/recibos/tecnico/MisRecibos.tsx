@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '../../../store';
 import { fetchMisRecibos } from '../../../store/slices/recibosSlice';
+import { openAuthenticatedFile } from '../../common/AuthFileImage';
 import FirmaModal from './FirmaModal';
 import type { Recibo } from '../../../types';
 import { Download, FileText, Search, CheckCircle, Clock, AlertCircle } from 'lucide-react';
@@ -133,15 +134,14 @@ const MisRecibos: React.FC<Props> = ({ embedded = false }) => {
                 </div>
                 
                 <div className="mt-6 flex justify-between items-center">
-                  <a
-                    href={`http://localhost:4000/${recibo.url}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                  <button
+                    type="button"
+                    onClick={() => openAuthenticatedFile(`/recibos/${recibo._id}/pdf`)}
                     className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-lg shadow-sm text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-all duration-200"
                   >
                     <Download className="h-4 w-4 mr-2" />
                     Descargar
-                  </a>
+                  </button>
                   
                   {recibo.estadoFirma === 'no firmado' && (
                     <button

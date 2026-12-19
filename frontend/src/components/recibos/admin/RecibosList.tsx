@@ -4,6 +4,7 @@ import { useSelector } from 'react-redux';
 import { useAppDispatch } from '../../../store';
 import type { RootState } from '../../../store';
 import { fetchRecibos, deleteRecibo } from '../../../store/slices/recibosSlice';
+import { openAuthenticatedFile } from '../../common/AuthFileImage';
 import { toast } from 'react-toastify';
 import { FileText } from 'lucide-react';
 import EmptyCrudState from '../../common/EmptyCrudState';
@@ -217,18 +218,17 @@ const RecibosList: React.FC<RecibosListProps> = ({ selectedTecnico, selectedPeri
                   </span>
                 </td>
                 <td className="relative whitespace-nowrap py-4 pl-3 pr-6 text-right text-sm font-medium sm:pr-6 space-x-2">
-                  {recibo?.url && (
-                    <a
-                      href={`http://localhost:4000/${recibo.url}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                  {recibo?.url && recibo?._id && (
+                    <button
+                      type="button"
+                      onClick={() => openAuthenticatedFile(`/recibos/${recibo._id}/pdf`)}
                       className="inline-flex items-center px-3 py-1.5 border border-transparent text-xs font-medium rounded-full shadow-sm text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-all duration-200"
                     >
                       <svg className="-ml-0.5 mr-1.5 h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                       </svg>
                       Ver PDF
-                    </a>
+                    </button>
                   )}
                   <button
                     onClick={() => recibo?._id && handleDelete(recibo._id)}

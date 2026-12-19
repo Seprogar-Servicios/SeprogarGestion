@@ -22,19 +22,22 @@ const upload = multer({
   }
 });
 
-// Rutas de exportación
+// Rutas de exportación (solo admin y super_admin)
 router.get('/export/template', 
   authenticateToken,
+  authorizeRoles('admin'),
   dataExportController.downloadTemplate
 );
 
 router.get('/export', 
   authenticateToken,
+  authorizeRoles('admin'),
   dataExportController.exportData
 );
 
 router.get('/export/:tipo', 
   authenticateToken,
+  authorizeRoles('admin'),
   dataExportController.exportToCSV
 );
 

@@ -1,9 +1,21 @@
 const Observacion = require('../models/Observacion');
 const Tarea = require('../models/Tarea');
+const { isPrivilegedAdmin } = require('../utils/roles');
+
+const canAccessTarea = (tarea, user) => {
+  if (!tarea || !user) return false;
+  if (isPrivilegedAdmin(user)) return true;
+  const uid = (user._id || user.id).toString();
+  const isCreator = tarea.creadoPor && tarea.creadoPor.toString() === uid;
+  const isAssigned =
+    Array.isArray(tarea.tecnicos) &&
+    tarea.tecnicos.some((t) => (t?._id || t)?.toString() === uid);
+  return isCreator || isAssigned;
+};
 
 // @desc    Obtener todas las observaciones de una tarea
 // @route   GET /api/observaciones/tarea/:tareaId
-// @access  Privado
+// @access  Privado (admin o técnico asignado)
 exports.getObservacionesByTarea = async (req, res, next) => {
   try {
     const { tareaId } = req.params;
@@ -12,6 +24,9 @@ exports.getObservacionesByTarea = async (req, res, next) => {
     const tarea = await Tarea.findById(tareaId);
     if (!tarea) {
       return res.status(404).json({ message: 'Tarea no encontrada' });
+    }
+    if (!canAccessTarea(tarea, req.user)) {
+      return res.status(403).json({ message: 'No autorizado para ver las observaciones de esta tarea' });
     }
 
     const observaciones = await Observacion.find({ tarea: tareaId })
@@ -29,7 +44,7 @@ exports.getObservacionesByTarea = async (req, res, next) => {
 
 // @desc    Crear una nueva observación
 // @route   POST /api/observaciones
-// @access  Privado
+// @access  Privado (admin o técnico asignado)
 exports.createObservacion = async (req, res, next) => {
   try {
     const { titulo, descripcion, tarea } = req.body;
@@ -39,14 +54,17 @@ exports.createObservacion = async (req, res, next) => {
     if (!tareaExistente) {
       return res.status(404).json({ message: 'Tarea no encontrada' });
     }
+    if (!canAccessTarea(tareaExistente, req.user)) {
+      return res.status(403).json({ message: 'No autorizado para agregar observaciones a esta tarea' });
+    }
 
     // Crear la observación
     const observacion = await Observacion.create({
       titulo,
       descripcion,
       tarea,
-      creadoPor: req.user.id,
-      modificadoPor: req.user.id
+      creadoPor: req.user._id || req.user.id,
+      modificadoPor: req.user._id || req.user.id
     });
 
     // Actualizar la fecha de modificación de la tarea
@@ -76,8 +94,9 @@ exports.updateObservacion = async (req, res, next) => {
       return res.status(404).json({ message: 'Observación no encontrada' });
     }
 
-    // Verificar que el usuario es el creador o es admin
-    if (observacion.creadoPor.toString() !== req.user.id && req.user.rol !== 'admin') {
+    const uid = (req.user._id || req.user.id).toString();
+    // Verificar que el usuario es el creador o es admin/super_admin
+    if (observacion.creadoPor.toString() !== uid && !isPrivilegedAdmin(req.user)) {
       return res.status(403).json({ message: 'No autorizado para actualizar esta observación' });
     }
 
@@ -87,7 +106,7 @@ exports.updateObservacion = async (req, res, next) => {
       { 
         titulo,
         descripcion,
-        modificadoPor: req.user.id,
+        modificadoPor: req.user._id || req.user.id,
         fechaModificacion: Date.now()
       },
       { new: true, runValidators: true }
@@ -119,8 +138,9 @@ exports.deleteObservacion = async (req, res, next) => {
       return res.status(404).json({ message: 'Observación no encontrada' });
     }
 
-    // Verificar que el usuario es el creador o es admin
-    if (observacion.creadoPor.toString() !== req.user.id && req.user.rol !== 'admin') {
+    const uid = (req.user._id || req.user.id).toString();
+    // Verificar que el usuario es el creador o es admin/super_admin
+    if (observacion.creadoPor.toString() !== uid && !isPrivilegedAdmin(req.user)) {
       return res.status(403).json({ message: 'No autorizado para eliminar esta observación' });
     }
 
@@ -128,7 +148,7 @@ exports.deleteObservacion = async (req, res, next) => {
     const tareaId = observacion.tarea;
     
     // Eliminar la observación
-    await observacion.remove();
+    await observacion.deleteOne();
 
     // Actualizar la fecha de modificación de la tarea
     await Tarea.findByIdAndUpdate(tareaId, { fechaModificacion: Date.now() });

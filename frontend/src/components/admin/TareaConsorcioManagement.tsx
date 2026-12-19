@@ -10,6 +10,7 @@ import { showError, showSuccess } from '../../utils/toastUtils';
 import { preventEnterSubmit } from '../../utils/formGuards';
 import AdminPageHeader from '../common/AdminPageHeader';
 import AddressAutocomplete from '../common/AddressAutocomplete';
+import AuthFileImage, { openAuthenticatedFile } from '../common/AuthFileImage';
 import { isAdminRole } from '../../utils/roles';
 import { detallePathForRole, formatPresupuesto } from '../../utils/consorcioBudget';
 
@@ -1485,11 +1486,10 @@ const TareaConsorcioManagement: React.FC = () => {
                           <div className="grid grid-cols-3 gap-2">
                             {editingTask.fotos.map((foto: any, index: number) => (
                               <div key={index} className="relative group">
-                                <LazyImage
-                                  src={`/uploads/consorcio/fotos/${foto.filename}`}
+                                <AuthFileImage
+                                  apiPath={`/tareas-consorcio/${editingTask._id}/fotos/${encodeURIComponent(foto.filename)}`}
                                   alt={`Foto ${index + 1}`}
                                   className="w-full h-20 object-cover rounded-lg border cursor-pointer hover:opacity-90"
-                                  onClick={() => window.open(`/uploads/consorcio/fotos/${foto.filename}`, '_blank')}
                                 />
                                 <button
                                   type="button"
@@ -1730,12 +1730,10 @@ const TareaConsorcioManagement: React.FC = () => {
                         <div className="grid grid-cols-3 gap-2">
                           {viewingTask.fotos.map((foto: any, index: number) => (
                             <div key={index}>
-                              <LazyImage
-                                src={`/uploads/consorcio/fotos/${foto.filename}`}
+                              <AuthFileImage
+                                apiPath={`/tareas-consorcio/${viewingTask._id}/fotos/${encodeURIComponent(foto.filename)}`}
                                 alt={`Foto ${index + 1}`}
                                 className="w-full h-32 object-cover rounded-lg cursor-pointer hover:opacity-90 transition-opacity"
-                                onClick={() => window.open(`/uploads/consorcio/fotos/${foto.filename}`, '_blank')}
-                                onError={() => console.error('Error al cargar imagen:', foto.filename)}
                               />
                             </div>
                           ))}
@@ -1766,17 +1764,7 @@ const TareaConsorcioManagement: React.FC = () => {
                                 onClick={(e) => {
                                   e.preventDefault();
                                   e.stopPropagation();
-                                  
-                                  // Usar el path correcto del comprobante
-                                  const comprobantePath = viewingTask.comprobantePago?.path;
-                                  if (comprobantePath) {
-                                    // Convertir backslashes a forward slashes y codificar
-                                    const cleanPath = comprobantePath.replace(/\\/g, '/');
-                                    const url = `/${cleanPath}`;
-                                    
-                                    // Abre el comprobante en una nueva pestaña
-                                    window.open(url, '_blank');
-                                  }
+                                  openAuthenticatedFile(`/tareas-consorcio/${viewingTask._id}/comprobante`);
                                 }}
                                 className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors flex items-center"
                               >

@@ -10,6 +10,8 @@ const userSchema = new mongoose.Schema({
   /** Especialidades del técnico (recomendación y filtros) */
   especialidades: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Especialidad' }],
   aprobado: { type: Boolean, default: false },
+  /** Se incrementa al hacer logout o cambiar/resetear contraseña para revocar tokens previos */
+  tokenVersion: { type: Number, default: 0 },
   notificationToken: { type: String, default: null },
   telefono: { type: String, default: null },
   direccion: { type: String, default: null },

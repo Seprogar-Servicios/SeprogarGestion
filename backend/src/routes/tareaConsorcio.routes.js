@@ -34,6 +34,10 @@ router.post('/:id/comprobante',
   tareaConsorcioCtrl.uploadComprobantePago
 );
 
+// Servir fotos y comprobante de pago de forma autenticada
+router.get('/:id/fotos/:photoFilename', tareaConsorcioCtrl.getFoto);
+router.get('/:id/comprobante', tareaConsorcioCtrl.getComprobantePago);
+
 // Validar comprobante (solo admin)
 router.put('/:id/validar-comprobante', 
   authenticateToken, 

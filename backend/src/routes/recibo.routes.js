@@ -7,6 +7,8 @@ const {
   getRecibos,
   getMisRecibos,
   getReciboById,
+  getReciboPdf,
+  getReciboFirma,
   firmarRecibo,
   deleteRecibo,
 } = require('../controllers/recibo.controller');
@@ -28,7 +30,9 @@ router.delete('/:id', authorizeRoles('admin'), deleteRecibo);
 router.get('/mis-recibos', getMisRecibos);
 router.post('/:id/firmar', upload.single('firma'), validate(firmaSchema), firmarRecibo);
 
-// === RUTA COMPARTIDA ===
+// === RUTAS COMPARTIDAS (admin o técnico dueño) ===
+router.get('/:id/pdf', getReciboPdf);
+router.get('/:id/firma', getReciboFirma);
 router.get('/:id', getReciboById);
 
 module.exports = router;

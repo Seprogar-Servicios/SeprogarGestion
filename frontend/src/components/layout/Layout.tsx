@@ -453,9 +453,9 @@ const Layout: React.FC = () => {
       </div>
 
       {/* Main content */}
-      <div className="flex-1 flex flex-col h-screen overflow-hidden min-w-0">
+      <div className="flex-1 flex flex-col h-[100dvh] overflow-hidden min-w-0">
         <div className="sticky top-0 z-10 bg-white dark:bg-gray-900 shadow-sm">
-          <div className="flex items-center justify-between h-16 px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between h-14 sm:h-16 px-3 sm:px-6 lg:px-8">
             <div className="flex items-center gap-1">
               <button
                 className="lg:hidden text-gray-500 hover:text-gray-600 dark:text-gray-400 dark:hover:text-gray-300"
@@ -489,9 +489,52 @@ const Layout: React.FC = () => {
             </div>
           </div>
         </div>
-        <main className="flex-1 overflow-y-auto overflow-x-hidden p-3 sm:p-5 md:p-6 lg:p-8 pb-8 min-w-0 w-full">
+        <main
+          className={`flex-1 overflow-y-auto overflow-x-hidden p-3 sm:p-5 md:p-6 lg:p-8 min-w-0 w-full ${
+            user?.rol === 'usuario' ? 'pb-24 lg:pb-8' : 'pb-8'
+          }`}
+        >
           <Outlet />
         </main>
+
+        {/* Barra inferior fija en celular para técnicos */}
+        {user?.rol === 'usuario' && (
+          <nav
+            aria-label="Navegación móvil"
+            className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-gray-900/95 backdrop-blur border-t border-gray-200 dark:border-gray-800 pb-[env(safe-area-inset-bottom)]"
+          >
+            <div className="grid grid-cols-4 h-16">
+              {[
+                { label: 'Inicio', href: '/tecnico/dashboard', icon: Home },
+                { label: 'Tareas', href: '/tasks', icon: Briefcase },
+                { label: 'Consorcio', href: '/tecnico/tareas-consorcio', icon: Building },
+                { label: 'Finanzas', href: '/tecnico/finanzas', icon: DollarSign },
+              ].map((item) => {
+                const Icon = item.icon;
+                const active =
+                  location.pathname === item.href ||
+                  (item.href === '/tasks' && location.pathname.startsWith('/tasks/')) ||
+                  (item.href === '/tecnico/tareas-consorcio' &&
+                    location.pathname.startsWith('/tecnico/tareas-consorcio'));
+                return (
+                  <button
+                    key={item.href}
+                    type="button"
+                    onClick={() => navigate(item.href)}
+                    className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
+                      active
+                        ? 'text-blue-600 dark:text-blue-400'
+                        : 'text-gray-500 dark:text-gray-400 active:text-gray-900 dark:active:text-white'
+                    }`}
+                  >
+                    <Icon className={`h-5 w-5 ${active ? 'stroke-[2.25]' : ''}`} />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </nav>
+        )}
       </div>
 
       {sidebarOpen && (

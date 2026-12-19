@@ -11,13 +11,13 @@ const {
 router.use(authenticateToken);
 
 // CRUD y vistas
-router.post('/', tareaCtrl.createTarea);
+router.post('/', authorizeRoles('admin'), tareaCtrl.createTarea);
 router.get('/', tareaCtrl.getTareas);
 router.get('/resumen', tareaCtrl.getTareasResumen);
 router.get('/calendario', tareaCtrl.getTareasCalendario);
-router.get('/mapa-vivo', tareaCtrl.getMapaVivo);
-router.get('/mapa-dia', tareaCtrl.getMapaDia);
-router.post('/recomendar-tecnicos', tareaCtrl.recomendarTecnicos);
+router.get('/mapa-vivo', authorizeRoles('admin'), tareaCtrl.getMapaVivo);
+router.get('/mapa-dia', authorizeRoles('admin'), tareaCtrl.getMapaDia);
+router.post('/recomendar-tecnicos', authorizeRoles('admin'), tareaCtrl.recomendarTecnicos);
 router.get('/numero/:numero', tareaCtrl.getTareaByNumero);
 
 // Informe de evidencia y presupuesto (técnico asignado y admin/super_admin) + PDF para seguro (solo admin/super_admin)
@@ -29,7 +29,7 @@ router.get('/:id/informe-seguro/pdf', authorizeRoles('admin'), tareaCtrl.exportI
 
 router.get('/:id', tareaCtrl.getTareaById);
 router.put('/:id', tareaCtrl.updateTarea);
-router.delete('/:id', tareaCtrl.deleteTarea);
-router.post('/delete-multiple', tareaCtrl.deleteMultipleTareas);
+router.delete('/:id', authorizeRoles('admin'), tareaCtrl.deleteTarea);
+router.post('/delete-multiple', authorizeRoles('admin'), tareaCtrl.deleteMultipleTareas);
 
 module.exports = router;

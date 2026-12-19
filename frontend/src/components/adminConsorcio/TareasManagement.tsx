@@ -1,5 +1,6 @@
 import { API_BASE_URL } from '../../config/api';
 import { getResponseErrorMessage } from '../../utils/errorMessage';
+import AuthFileImage, { openAuthenticatedFile } from '../common/AuthFileImage';
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAppSelector } from '../../store';
@@ -723,15 +724,10 @@ const AdminConsorcioTareasManagement: React.FC = () => {
                   <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
                     {selectedTask.fotos.map((foto: any, index: number) => (
                       <div key={index}>
-                        <img
-                          src={`/uploads/consorcio/fotos/${foto.filename}`}
+                        <AuthFileImage
+                          apiPath={`/tareas-consorcio/${selectedTask._id}/fotos/${encodeURIComponent(foto.filename)}`}
                           alt={`Foto ${index + 1}`}
                           className="w-full h-32 object-cover rounded-lg cursor-pointer hover:opacity-90 transition-opacity"
-                          onClick={() => window.open(`/uploads/consorcio/fotos/${foto.filename}`, '_blank')}
-                          onError={(e) => {
-                            console.error('Error al cargar imagen:', foto.filename);
-                            e.currentTarget.src = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzIiIGhlaWdodD0iMzIiIHZpZXdCb3g9IjAgMCAzMiAzMiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiBmaWxsPSIjRjNGNEY2Ii8+CjxwYXRoIGQ9Ik0xNiA4QzEyLjY4NjMgOCAxMCAxMi42ODYzIDEwIDE2QzEwIDE5LjMxMzcgMTIuNjg2MyAyMiAxNiAyMkMxOS4zMTM3IDIyIDIyIDE5LjMxMzcgMjIgMTZDMjIgMTIuNjg2MyAxOS4zMTM3IDggMTYgOFoiIGZpbGw9IiM5Q0EzQUYiLz4KPC9zdmc+';
-                          }}
                         />
                       </div>
                     ))}
@@ -760,26 +756,8 @@ const AdminConsorcioTareasManagement: React.FC = () => {
                         <button
                           onClick={(e) => {
                             e.preventDefault();
-                            e.stopPropagation();                            
-                            // Obtener el filename y limpiar caracteres problemáticos
-                            let filename = selectedTask.comprobantePago.filename;
-                            
-                            // Reemplazar caracteres codificados incorrectamente
-                            filename = filename.replace(/Ã\x93N/g, 'Ó');
-                            filename = filename.replace(/Ã\x81/g, 'Á');
-                            filename = filename.replace(/Ã\x89/g, 'É');
-                            filename = filename.replace(/Ã\x8D/g, 'Í');
-                            filename = filename.replace(/Ã\x91/g, 'Ú');
-                            filename = filename.replace(/Ã\x91/g, 'Ñ');
-                            
-                            // Usar el path correcto del comprobante
-                            const comprobantePath = selectedTask.comprobantePago.path;
-                            // Convertir backslashes a forward slashes y codificar
-                            const cleanPath = comprobantePath.replace(/\\/g, '/');
-                            const url = `/${cleanPath}`;
-                            
-                            // Abrir en una nueva pestaña
-                            window.open(url, '_blank', 'noopener,noreferrer');
+                            e.stopPropagation();
+                            openAuthenticatedFile(`/tareas-consorcio/${selectedTask._id}/comprobante`);
                           }}
                           className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors flex items-center"
                         >

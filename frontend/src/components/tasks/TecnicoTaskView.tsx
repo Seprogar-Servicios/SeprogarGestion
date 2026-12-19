@@ -7,6 +7,8 @@ import {
   Phone,
   User,
   Camera,
+  ImagePlus,
+  Navigation,
   Save,
   DollarSign,
   FileText,
@@ -154,28 +156,38 @@ const TecnicoTaskView: React.FC<TecnicoTaskViewProps> = ({
     .filter(Boolean)
     .join(' · ');
 
+  const mapsDestination =
+    task.ubicacionDireccion?.lat != null && task.ubicacionDireccion?.lng != null
+      ? `${task.ubicacionDireccion.lat},${task.ubicacionDireccion.lng}`
+      : task.ubicacionMapa?.lat != null && task.ubicacionMapa?.lng != null
+      ? `${task.ubicacionMapa.lat},${task.ubicacionMapa.lng}`
+      : task.direccion || '';
+  const mapsUrl = mapsDestination
+    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapsDestination)}`
+    : '';
+
   return (
-    <div className="max-w-3xl mx-auto space-y-5 pb-10">
+    <div className="max-w-3xl mx-auto space-y-4 sm:space-y-5 pb-6">
       {/* Barra superior */}
       <div className="flex items-center justify-between gap-3">
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white"
+          className="inline-flex items-center gap-1.5 min-h-[40px] px-2 -ml-2 rounded-lg text-sm font-medium text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white active:bg-gray-100 dark:active:bg-gray-800"
         >
           <ArrowLeft className="h-4 w-4" />
           Volver
         </button>
-        <span className="text-xs font-semibold text-gray-500 dark:text-gray-400">
+        <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300">
           Orden #{task.numero || '—'}
         </span>
       </div>
 
       {/* Tarjeta resumen de la tarea (sin proveedor ni datos comerciales/financieros) */}
-      <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 p-5 space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h1 className="text-xl font-bold text-gray-900 dark:text-white">
+      <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 p-4 sm:p-5 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="text-lg sm:text-xl font-bold text-gray-900 dark:text-white leading-snug">
               {task.titulo || 'Tarea'}
             </h1>
             <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -201,46 +213,48 @@ const TecnicoTaskView: React.FC<TecnicoTaskViewProps> = ({
             </div>
           </div>
 
-          {/* Acciones rápidas de estado */}
-          <div className="flex flex-wrap gap-2">
-            {task.estado === 'pendiente' && (
-              <button
-                type="button"
-                disabled={updatingEstado}
-                onClick={() => handleQuickEstado('en progreso')}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-medium hover:bg-blue-700 disabled:opacity-50"
-              >
-                <PlayCircle className="h-4 w-4" />
-                Iniciar
-              </button>
-            )}
-            {(task.estado === 'pendiente' || task.estado === 'en progreso') && (
+          {/* Acciones rápidas de estado (táctiles y grandes en celular) */}
+          {(task.estado === 'pendiente' || task.estado === 'en progreso') && (
+            <div className="grid grid-cols-2 sm:flex gap-2 w-full sm:w-auto">
+              {task.estado === 'pendiente' && (
+                <button
+                  type="button"
+                  disabled={updatingEstado}
+                  onClick={() => handleQuickEstado('en progreso')}
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-4 py-2 rounded-xl bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 active:scale-[0.99] disabled:opacity-50"
+                >
+                  <PlayCircle className="h-4 w-4" />
+                  Iniciar
+                </button>
+              )}
               <button
                 type="button"
                 disabled={updatingEstado}
                 onClick={() => handleQuickEstado('completada')}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-medium hover:bg-emerald-700 disabled:opacity-50"
+                className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 active:scale-[0.99] disabled:opacity-50 ${
+                  task.estado !== 'pendiente' ? 'col-span-2 sm:col-span-1' : ''
+                }`}
               >
                 <CheckCircle2 className="h-4 w-4" />
                 Completar
               </button>
-            )}
-          </div>
+            </div>
+          )}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm pt-2 border-t border-gray-100 dark:border-gray-700">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm pt-3 border-t border-gray-100 dark:border-gray-700">
           {task.cliente && (
             <div className="flex items-start gap-2 text-gray-700 dark:text-gray-200">
               <User className="h-4 w-4 mt-0.5 text-gray-400 shrink-0" />
-              <span>{task.cliente}</span>
+              <span className="font-medium">{task.cliente}</span>
             </div>
           )}
           {task.numeroTitular && (
-            <div className="flex items-start gap-2 text-gray-700 dark:text-gray-200">
-              <Phone className="h-4 w-4 mt-0.5 text-gray-400 shrink-0" />
+            <div className="flex items-center gap-2 text-gray-700 dark:text-gray-200">
+              <Phone className="h-4 w-4 text-gray-400 shrink-0" />
               <a
                 href={`tel:${task.numeroTitular}`}
-                className="text-blue-600 dark:text-blue-400 hover:underline"
+                className="text-blue-600 dark:text-blue-400 font-medium hover:underline"
               >
                 {task.numeroTitular}
               </a>
@@ -253,6 +267,36 @@ const TecnicoTaskView: React.FC<TecnicoTaskViewProps> = ({
             </div>
           )}
         </div>
+
+        {/* Accesos directos táctiles de calle: Llamar / Cómo llegar */}
+        {(task.numeroTitular || mapsUrl) && (
+          <div className="grid grid-cols-2 gap-2 pt-1">
+            {task.numeroTitular && (
+              <a
+                href={`tel:${task.numeroTitular}`}
+                className={`inline-flex items-center justify-center gap-2 min-h-[44px] px-3 py-2 rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50/70 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300 text-sm font-semibold active:scale-[0.99] ${
+                  !mapsUrl ? 'col-span-2' : ''
+                }`}
+              >
+                <Phone className="h-4 w-4" />
+                Llamar
+              </a>
+            )}
+            {mapsUrl && (
+              <a
+                href={mapsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={`inline-flex items-center justify-center gap-2 min-h-[44px] px-3 py-2 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-300 text-sm font-semibold active:scale-[0.99] ${
+                  !task.numeroTitular ? 'col-span-2' : ''
+                }`}
+              >
+                <Navigation className="h-4 w-4" />
+                Cómo llegar
+              </a>
+            )}
+          </div>
+        )}
 
         {task.descripcion && (
           <div className="rounded-lg bg-gray-50 dark:bg-gray-900/50 p-3 text-sm text-gray-700 dark:text-gray-300 whitespace-pre-wrap">
@@ -275,22 +319,36 @@ const TecnicoTaskView: React.FC<TecnicoTaskViewProps> = ({
 
         {/* Fotos */}
         <div className="space-y-3">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
               Fotos de evidencia ({fotos.length})
             </label>
-            <label className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-blue-600 text-white text-sm font-medium hover:bg-blue-700 cursor-pointer">
-              <Camera className="h-4 w-4" />
-              {uploadingFotos ? 'Subiendo...' : 'Subir / Sacar fotos'}
-              <input
-                type="file"
-                accept="image/*"
-                multiple
-                disabled={uploadingFotos}
-                onChange={handleUploadFotos}
-                className="hidden"
-              />
-            </label>
+            <div className="grid grid-cols-2 sm:flex gap-2">
+              <label className="inline-flex items-center justify-center gap-2 min-h-[44px] sm:min-h-[38px] px-3 py-2 rounded-xl bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 active:scale-[0.99] cursor-pointer">
+                <Camera className="h-4 w-4" />
+                {uploadingFotos ? 'Subiendo...' : 'Sacar foto'}
+                <input
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  disabled={uploadingFotos}
+                  onChange={handleUploadFotos}
+                  className="hidden"
+                />
+              </label>
+              <label className="inline-flex items-center justify-center gap-2 min-h-[44px] sm:min-h-[38px] px-3 py-2 rounded-xl border border-blue-300 dark:border-blue-700 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300 text-sm font-semibold hover:bg-blue-100 dark:hover:bg-blue-900/30 active:scale-[0.99] cursor-pointer">
+                <ImagePlus className="h-4 w-4" />
+                Galería
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  disabled={uploadingFotos}
+                  onChange={handleUploadFotos}
+                  className="hidden"
+                />
+              </label>
+            </div>
           </div>
 
           {fotos.length === 0 ? (
@@ -325,7 +383,7 @@ const TecnicoTaskView: React.FC<TecnicoTaskViewProps> = ({
               value={descripcionTrabajo}
               onChange={(e) => setDescripcionTrabajo(e.target.value)}
               placeholder="Detallá el diagnóstico y el trabajo a realizar..."
-              className="w-full rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white px-3.5 py-2.5 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
           </div>
 
@@ -339,12 +397,13 @@ const TecnicoTaskView: React.FC<TecnicoTaskViewProps> = ({
               </div>
               <input
                 type="number"
+                inputMode="decimal"
                 min="0"
                 step="any"
                 value={presupuesto}
                 onChange={(e) => setPresupuesto(e.target.value)}
                 placeholder="Ej: 150000"
-                className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
             </div>
           </div>
@@ -352,7 +411,7 @@ const TecnicoTaskView: React.FC<TecnicoTaskViewProps> = ({
           <button
             type="submit"
             disabled={savingInforme}
-            className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-emerald-600 text-white font-semibold text-sm hover:bg-emerald-700 disabled:opacity-50 transition-colors"
+            className="w-full inline-flex items-center justify-center gap-2 min-h-[48px] px-4 py-3 rounded-xl bg-emerald-600 text-white font-semibold text-sm hover:bg-emerald-700 active:scale-[0.99] disabled:opacity-50 transition-colors"
           >
             <Save className="h-4 w-4" />
             {savingInforme ? 'Guardando...' : 'Guardar informe y presupuesto'}
@@ -389,7 +448,9 @@ const TecnicoTaskView: React.FC<TecnicoTaskViewProps> = ({
           </button>
         </div>
 
-        {extraTab === 'observaciones' && <ObservationsList taskId={task._id} />}
+        {extraTab === 'observaciones' && (
+          <ObservationsList taskId={task._id} currentUserId={userId} />
+        )}
         {extraTab === 'materiales' && (
           <TaskMaterials
             taskId={task._id}

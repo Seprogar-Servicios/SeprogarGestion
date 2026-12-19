@@ -1,5 +1,6 @@
 const Usuario = require('../models/User');
 const bcrypt = require('bcryptjs');
+const crypto = require('crypto');
 const { userRegisterSchema, userUpdateSchema } = require('../utils/validators');
 const Joi = require('joi');
 const { isSuperAdmin, isPrivilegedAdmin, MAX_SUPER_ADMINS } = require('../utils/roles');
@@ -422,11 +423,11 @@ exports.resetUserPassword = async (req, res) => {
     }
 
     const generateRandomPassword = () => {
-      const length = 10;
+      const length = 12;
       const charset = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*';
       let password = '';
       for (let i = 0; i < length; i++) {
-        password += charset.charAt(Math.floor(Math.random() * charset.length));
+        password += charset.charAt(crypto.randomInt(charset.length));
       }
       return password;
     };
@@ -436,7 +437,7 @@ exports.resetUserPassword = async (req, res) => {
 
     const user = await Usuario.findByIdAndUpdate(
       id,
-      { password: hashedPassword },
+      { password: hashedPassword, $inc: { tokenVersion: 1 } },
       { new: true }
     );
 
@@ -620,6 +621,7 @@ exports.changePassword = async (req, res) => {
     }
 
     user.password = await bcrypt.hash(newPassword, 10);
+    user.tokenVersion = (user.tokenVersion || 0) + 1;
     await user.save();
 
     res.json({

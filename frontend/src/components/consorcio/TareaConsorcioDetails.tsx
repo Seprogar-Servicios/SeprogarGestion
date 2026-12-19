@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate, useParams } from 'react-router-dom';
+import { openAuthenticatedFile } from '../common/AuthFileImage';
 import {
   ArrowLeft,
   CheckCircle,
@@ -458,15 +459,18 @@ const TareaConsorcioDetails: React.FC = () => {
                   <p className="text-xs uppercase text-slate-500 mb-2">Fotos</p>
                   <div className="flex flex-wrap gap-2">
                     {task.fotos.map((f) => (
-                      <a
+                      <button
                         key={f.filename}
-                        href={`${API_BASE_URL.replace(/\/api$/, '')}/uploads/consorcio/fotos/${f.filename}`}
-                        target="_blank"
-                        rel="noreferrer"
+                        type="button"
+                        onClick={() =>
+                          openAuthenticatedFile(
+                            `/tareas-consorcio/${task._id}/fotos/${encodeURIComponent(f.filename)}`
+                          )
+                        }
                         className="text-xs text-blue-600 underline"
                       >
                         {f.originalName || f.filename}
-                      </a>
+                      </button>
                     ))}
                   </div>
                 </div>

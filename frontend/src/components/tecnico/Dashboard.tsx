@@ -292,11 +292,81 @@ const TecnicoDashboard: React.FC = () => {
         </button>
       </div>
 
+      {/* Acceso directo a las tareas de hoy (optimizado para abrir con 1 toque en celular) */}
+      {(() => {
+        const ymdHoy = [
+          today.getFullYear(),
+          String(today.getMonth() + 1).padStart(2, '0'),
+          String(today.getDate()).padStart(2, '0'),
+        ].join('-');
+        const hoyList = tareasNormales
+          .filter((t) => typeof t.fechaEjecucion === 'string' && t.fechaEjecucion.slice(0, 10) === ymdHoy)
+          .sort((a, b) => {
+            const rank = (e: string) => (e === 'en progreso' ? 0 : e === 'pendiente' ? 1 : 2);
+            return rank(a.estado) - rank(b.estado);
+          });
+        if (hoyList.length === 0) return null;
+        return (
+          <div>
+            <div className="flex items-center justify-between mb-3">
+              <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                Tus tareas de hoy ({hoyList.length})
+              </h2>
+              <Link
+                to="/tasks"
+                className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline"
+              >
+                Ver todas
+              </Link>
+            </div>
+            <div className="space-y-2.5">
+              {hoyList.map((t) => (
+                <Link
+                  key={t._id}
+                  to={`/tasks/${t._id}`}
+                  className="flex items-center justify-between gap-3 p-4 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm active:scale-[0.99] transition-transform"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 mb-1">
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                          t.estado === 'completada'
+                            ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300'
+                            : t.estado === 'en progreso'
+                            ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300'
+                            : 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300'
+                        }`}
+                      >
+                        {t.estado}
+                      </span>
+                      {t.franja_horaria && (
+                        <span className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                          {t.franja_horaria}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                      {t.titulo || `Orden #${t.numero}`}
+                    </p>
+                    {t.direccion && (
+                      <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                        {t.direccion}
+                      </p>
+                    )}
+                  </div>
+                  <ChevronRight className="h-5 w-5 text-slate-400 shrink-0" />
+                </Link>
+              ))}
+            </div>
+          </div>
+        );
+      })()}
+
       <div>
         <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-3">
           Tareas normales
         </h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3 sm:gap-4">
           <StatCard
             name="Total"
             value={statsNormales.total}
@@ -334,7 +404,7 @@ const TecnicoDashboard: React.FC = () => {
         <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-3">
           Tareas de consorcio
         </h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
           <StatCard
             name="Total"
             value={stats.total}

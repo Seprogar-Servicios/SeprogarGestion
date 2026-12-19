@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import type { TareaConsorcio } from '../../types';
 import { showSuccess, showError } from '../../utils/toastUtils';
+import AuthFileImage from '../common/AuthFileImage';
 import AdminPageHeader from '../common/AdminPageHeader';
 
 const TecnicoTareasConsorcio: React.FC = () => {
@@ -453,11 +454,10 @@ const TecnicoTareasConsorcio: React.FC = () => {
                     <div className="mt-2 grid grid-cols-3 gap-2">
                       {selectedTask.fotos.map((foto, index) => (
                         <div key={index} className="relative group">
-                          <img
-                            src={`/uploads/${foto.filename}`}
+                          <AuthFileImage
+                            apiPath={`/tareas-consorcio/${selectedTask._id}/fotos/${encodeURIComponent(foto.filename)}`}
                             alt={`Foto ${index + 1}`}
                             className="w-full h-24 object-cover rounded-lg cursor-pointer"
-                            onClick={() => window.open(`/uploads/${foto.filename}`, '_blank')}
                           />
                           <div className="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-50 transition-all rounded-lg flex items-center justify-center">
                             <Eye className="h-6 w-6 text-white opacity-0 group-hover:opacity-100 transition-all" />

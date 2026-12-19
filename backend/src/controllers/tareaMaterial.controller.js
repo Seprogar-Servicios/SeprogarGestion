@@ -1,9 +1,21 @@
 const Tarea = require('../models/Tarea');
 const Material = require('../models/Material');
 const TareaLiquidacion = require('../models/TareaLiquidacion');
+const { isPrivilegedAdmin } = require('../utils/roles');
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
+
+const canAccessTarea = (tarea, user) => {
+  if (!tarea || !user) return false;
+  if (isPrivilegedAdmin(user)) return true;
+  const uid = (user._id || user.id).toString();
+  const isCreator = tarea.creadoPor && tarea.creadoPor.toString() === uid;
+  const isAssigned =
+    Array.isArray(tarea.tecnicos) &&
+    tarea.tecnicos.some((t) => (t?._id || t)?.toString() === uid);
+  return isCreator || isAssigned;
+};
 
 // Configuración de multer para upload de comprobantes
 const storage = multer.diskStorage({
@@ -46,6 +58,13 @@ const getMaterialesTarea = async (req, res) => {
       return res.status(404).json({
         success: false,
         message: 'Tarea no encontrada'
+      });
+    }
+
+    if (!canAccessTarea(tarea, req.user)) {
+      return res.status(403).json({
+        success: false,
+        message: 'No autorizado para ver los materiales de esta tarea'
       });
     }
 
@@ -643,8 +662,8 @@ const validarComprobante = async (req, res) => {
     const { estadoValidacion, observacionesValidacion } = req.body;
     const userId = req.user._id;
 
-    // Solo admin puede validar
-    if (req.user.rol !== 'admin') {
+    // Solo admin o super_admin puede validar
+    if (!isPrivilegedAdmin(req.user)) {
       return res.status(403).json({
         success: false,
         message: 'Solo el administrador puede validar comprobantes'
@@ -717,6 +736,13 @@ const descargarComprobante = async (req, res) => {
       });
     }
 
+    if (!canAccessTarea(tarea, req.user)) {
+      return res.status(403).json({
+        success: false,
+        message: 'No autorizado para descargar comprobantes de esta tarea'
+      });
+    }
+
     const materialTarea = tarea.materialesTarea.id(materialId);
     if (!materialTarea || !materialTarea.comprobante) {
       return res.status(404).json({
@@ -725,7 +751,16 @@ const descargarComprobante = async (req, res) => {
       });
     }
 
-    res.download(materialTarea.comprobante.path, materialTarea.comprobante.originalName);
+    const uploadsRoot = path.resolve(process.cwd(), 'uploads');
+    const resolvedPath = path.resolve(process.cwd(), materialTarea.comprobante.path);
+    if (!resolvedPath.startsWith(uploadsRoot + path.sep) || !fs.existsSync(resolvedPath)) {
+      return res.status(404).json({
+        success: false,
+        message: 'Archivo de comprobante no encontrado'
+      });
+    }
+
+    res.download(resolvedPath, materialTarea.comprobante.originalName);
   } catch (error) {
     console.error('Error descargando comprobante:', error);
     res.status(500).json({

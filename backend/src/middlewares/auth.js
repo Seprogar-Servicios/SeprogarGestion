@@ -11,10 +11,13 @@ const authenticateToken = async (req, res, next) => {
     const decoded = jwt.verify(token, config.jwt.accessSecret);
     // Select acotado: menos datos por request (latencia Mongo).
     const user = await Usuario.findById(decoded.id).select(
-      '_id nombre email rol aprobado especialidad'
+      '_id nombre email rol aprobado especialidad tokenVersion'
     );
     if (!user) return res.status(401).json({ message: 'Usuario no encontrado' });
     if (!user.aprobado) return res.status(403).json({ message: 'Cuenta pendiente de aprobación' });
+    if ((decoded.tv ?? 0) !== (user.tokenVersion || 0)) {
+      return res.status(401).json({ message: 'Sesión revocada, iniciá sesión nuevamente' });
+    }
     req.user = user;
     next();
   } catch (err) {

@@ -1085,10 +1085,15 @@ const deleteFoto = async (req, res) => {
       });
     }
 
-    // Eliminar el archivo físico
+    // Eliminar el archivo físico (prevenir path traversal)
     const fs = require('fs').promises;
     const path = require('path');
-    const fotoPath = path.join(process.cwd(), 'uploads', 'consorcio', 'fotos', photoFilename);
+    const safeFilename = path.basename(photoFilename);
+    const fotosRoot = path.resolve(process.cwd(), 'uploads', 'consorcio', 'fotos');
+    const fotoPath = path.resolve(fotosRoot, safeFilename);
+    if (!fotoPath.startsWith(fotosRoot + path.sep)) {
+      return res.status(400).json({ message: 'Nombre de archivo inválido' });
+    }
     
     try {
       await fs.unlink(fotoPath);
@@ -1113,6 +1118,102 @@ const deleteFoto = async (req, res) => {
   }
 };
 
+const canViewTareaConsorcioFiles = (tarea, user) => {
+  if (!tarea || !user) return false;
+  if (isPrivilegedAdmin(user)) return true;
+  const uid = (user._id || user.id).toString();
+  if (
+    user.rol === 'adminConsorcio' &&
+    tarea.administradorConsorcio &&
+    tarea.administradorConsorcio.toString() === uid
+  ) {
+    return true;
+  }
+  if (
+    user.rol === 'usuario' &&
+    Array.isArray(tarea.tecnicos) &&
+    tarea.tecnicos.some((t) => (t?._id || t)?.toString() === uid)
+  ) {
+    return true;
+  }
+  return false;
+};
+
+// Servir foto de tarea consorcio de forma autenticada
+const getFoto = async (req, res) => {
+  try {
+    const { id, photoFilename } = req.params;
+    const tarea = await TareaConsorcio.findById(id);
+    if (!tarea) {
+      return res.status(404).json({ message: 'Tarea de consorcio no encontrada' });
+    }
+    if (!canViewTareaConsorcioFiles(tarea, req.user)) {
+      return res.status(403).json({ message: 'No autorizado para ver fotos de esta tarea' });
+    }
+
+    const path = require('path');
+    const fs = require('fs');
+    const safeFilename = path.basename(photoFilename);
+    const foto = (tarea.fotos || []).find((f) => f.filename === safeFilename);
+    if (!foto) {
+      return res.status(404).json({ message: 'Foto no encontrada' });
+    }
+
+    const uploadsRoot = path.resolve(process.cwd(), 'uploads');
+    const candidate = foto.path
+      ? path.resolve(process.cwd(), foto.path)
+      : path.resolve(uploadsRoot, 'consorcio', 'fotos', safeFilename);
+
+    if (!candidate.startsWith(uploadsRoot + path.sep) || !fs.existsSync(candidate)) {
+      return res.status(404).json({ message: 'Archivo de foto no encontrado' });
+    }
+
+    res.sendFile(candidate);
+  } catch (error) {
+    console.error('Error al servir foto de consorcio:', error);
+    res.status(500).json({ message: 'Error al obtener la foto' });
+  }
+};
+
+// Servir comprobante de pago de tarea consorcio de forma autenticada
+const getComprobantePago = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const tarea = await TareaConsorcio.findById(id);
+    if (!tarea) {
+      return res.status(404).json({ message: 'Tarea de consorcio no encontrada' });
+    }
+    if (!canViewTareaConsorcioFiles(tarea, req.user)) {
+      return res.status(403).json({ message: 'No autorizado para ver el comprobante de esta tarea' });
+    }
+    if (!tarea.comprobantePago || (!tarea.comprobantePago.path && !tarea.comprobantePago.filename)) {
+      return res.status(404).json({ message: 'Comprobante no encontrado' });
+    }
+
+    const path = require('path');
+    const fs = require('fs');
+    const uploadsRoot = path.resolve(process.cwd(), 'uploads');
+    const safeFilename = tarea.comprobantePago.filename
+      ? path.basename(tarea.comprobantePago.filename)
+      : null;
+    const candidate = tarea.comprobantePago.path
+      ? path.resolve(process.cwd(), tarea.comprobantePago.path)
+      : path.resolve(uploadsRoot, 'consorcio', 'comprobantes', safeFilename);
+
+    if (!candidate.startsWith(uploadsRoot + path.sep) || !fs.existsSync(candidate)) {
+      return res.status(404).json({ message: 'Archivo de comprobante no encontrado' });
+    }
+
+    if (tarea.comprobantePago.mimetype) {
+      res.setHeader('Content-Type', tarea.comprobantePago.mimetype);
+    }
+    res.sendFile(candidate);
+  } catch (error) {
+    console.error('Error al servir comprobante de consorcio:', error);
+    res.status(500).json({ message: 'Error al obtener el comprobante' });
+  }
+};
+
 module.exports = {
   createTareaConsorcio,
   getTareasConsorcio,
@@ -1127,5 +1228,7 @@ module.exports = {
   deleteTareaConsorcio,
   getTareasConsorcioCalendario,
   getMisTareas,
-  deleteFoto
+  deleteFoto,
+  getFoto,
+  getComprobantePago
 };

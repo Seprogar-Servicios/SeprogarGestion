@@ -1,11 +1,23 @@
 const express = require('express');
+const rateLimit = require('express-rate-limit');
 const router = express.Router();
 const userCtrl = require('../controllers/user.controller');
 const authCtrl = require('../controllers/auth.controller');
 const { authenticateToken, authorizeRoles } = require('../middlewares/auth');
 
+const registerLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: process.env.NODE_ENV === 'production' ? 15 : 100,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: 'Demasiados intentos de registro. Intentá nuevamente en 15 minutos.',
+  },
+});
+
 // Public routes (no authentication required)
-router.post('/register', authCtrl.register);
+router.post('/register', registerLimiter, authCtrl.register);
 
 // Protected routes (require authentication)
 router.use(authenticateToken);
