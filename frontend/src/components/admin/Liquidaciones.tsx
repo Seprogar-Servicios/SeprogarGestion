@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { fetchLiquidaciones, updateLiquidacion } from '../../store/slices/tareaLiquidacionSlice';
 import { fetchUsers } from '../../store/slices/usersSlice';
@@ -6,17 +6,217 @@ import { Download, DollarSign, Filter } from 'lucide-react';
 import type { TareaLiquidacion } from '../../types';
 import api from '../../config/api';
 import AdminPageHeader from '../common/AdminPageHeader';
+import { showError } from '../../utils/toastUtils';
+
+const currencyFormatter = new Intl.NumberFormat('es-AR', {
+  style: 'currency',
+  currency: 'ARS',
+});
+
+const formatCurrency = (value: number | undefined | null) =>
+  currencyFormatter.format(Number(value) || 0);
+
+type EditableField =
+  | 'manoObra'
+  | 'materiales'
+  | 'cobertura'
+  | 'excedente'
+  | 'materialReal'
+  | 'boletasMateriales';
+
+type TableField =
+  | EditableField
+  | 'totalPresupuesto'
+  | 'gananciaMaterial'
+  | 'repartida'
+  | 'pagoTecnico'
+  | 'futurgas'
+  | 'pago15Dias'
+  | 'gananciaFuturgas';
+
+const EDITABLE_FIELDS = new Set<TableField>([
+  'manoObra',
+  'materiales',
+  'cobertura',
+  'excedente',
+  'materialReal',
+  'boletasMateriales',
+]);
+
+const TABLE_FIELDS: TableField[] = [
+  'manoObra',
+  'materiales',
+  'cobertura',
+  'excedente',
+  'materialReal',
+  'boletasMateriales',
+  'totalPresupuesto',
+  'gananciaMaterial',
+  'repartida',
+  'pagoTecnico',
+  'futurgas',
+  'pago15Dias',
+  'gananciaFuturgas',
+];
+
+interface EditableCellProps {
+  liquidacionId: string;
+  field: EditableField;
+  value: number;
+  onSave: (id: string, field: EditableField, numericValue: number) => Promise<void>;
+}
+
+const EditableCell: React.FC<EditableCellProps> = React.memo(
+  ({ liquidacionId, field, value, onSave }) => {
+    const [isEditing, setIsEditing] = useState(false);
+    const [draft, setDraft] = useState('');
+    const [saving, setSaving] = useState(false);
+
+    const startEditing = () => {
+      if (saving) return;
+      setDraft(String(value ?? 0));
+      setIsEditing(true);
+    };
+
+    const commit = async () => {
+      if (!isEditing) return;
+      setIsEditing(false);
+
+      const trimmed = draft.trim();
+      const numericValue = trimmed === '' ? 0 : parseFloat(trimmed);
+      if (Number.isNaN(numericValue) || numericValue < 0) return;
+      if (numericValue === (value ?? 0)) return;
+
+      try {
+        setSaving(true);
+        await onSave(liquidacionId, field, numericValue);
+      } finally {
+        setSaving(false);
+      }
+    };
+
+    const cancel = () => {
+      setIsEditing(false);
+      setDraft('');
+    };
+
+    return (
+      <td
+        className={`px-4 py-3 whitespace-nowrap text-sm text-right text-gray-900 dark:text-white cursor-pointer hover:bg-blue-50 dark:hover:bg-blue-900/20 ${
+          saving ? 'opacity-60' : ''
+        }`}
+        onClick={isEditing ? undefined : startEditing}
+        title="Clic para editar"
+      >
+        {isEditing ? (
+          <input
+            type="number"
+            min="0"
+            step="any"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onBlur={commit}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                commit();
+              } else if (e.key === 'Escape') {
+                e.preventDefault();
+                cancel();
+              }
+            }}
+            onClick={(e) => e.stopPropagation()}
+            onMouseDown={(e) => e.stopPropagation()}
+            onFocus={(e) => e.target.select()}
+            autoFocus
+            className="w-24 text-right bg-white dark:bg-gray-600 border border-blue-400 dark:border-blue-500 rounded px-1.5 py-0.5 no-arrows focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+        ) : (
+          formatCurrency(value)
+        )}
+      </td>
+    );
+  }
+);
+
+EditableCell.displayName = 'EditableCell';
+
+interface LiquidacionRowProps {
+  liquidacion: TareaLiquidacion;
+  onSaveCell: (id: string, field: EditableField, numericValue: number) => Promise<void>;
+}
+
+const LiquidacionRow: React.FC<LiquidacionRowProps> = React.memo(({ liquidacion, onSaveCell }) => {
+  return (
+    <tr className="hover:bg-gray-50 dark:hover:bg-gray-700/60 transition-colors">
+      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-white">
+        {liquidacion.tarea?.numero}
+      </td>
+      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-white">
+        {liquidacion.tarea?.cliente}
+      </td>
+      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-white">
+        {liquidacion.tarea?.tecnicos?.[0]?.nombre}
+      </td>
+      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-white">
+        {liquidacion.tarea?.fechaEjecucion}
+      </td>
+      {TABLE_FIELDS.map((field) => {
+        const val = (liquidacion[field as keyof TareaLiquidacion] as number) || 0;
+        if (EDITABLE_FIELDS.has(field)) {
+          return (
+            <EditableCell
+              key={field}
+              liquidacionId={liquidacion._id}
+              field={field as EditableField}
+              value={val}
+              onSave={onSaveCell}
+            />
+          );
+        }
+        return (
+          <td
+            key={field}
+            className="px-4 py-3 whitespace-nowrap text-sm text-right text-gray-700 dark:text-gray-200 bg-gray-50/40 dark:bg-gray-900/20"
+          >
+            {formatCurrency(val)}
+          </td>
+        );
+      })}
+    </tr>
+  );
+});
+
+LiquidacionRow.displayName = 'LiquidacionRow';
 
 const Liquidaciones: React.FC = () => {
   const dispatch = useAppDispatch();
   const { liquidaciones = [], loading } = useAppSelector((state) => state.tareaLiquidacion);
   const { users = [] } = useAppSelector((state) => state.users);
-  
+
   const [filterTecnico, setFilterTecnico] = useState('');
   const [filterMes, setFilterMes] = useState('');
   const [showCalculoMensual, setShowCalculoMensual] = useState(false);
-  const [editingCell, setEditingCell] = useState<{ id: string; field: string } | null>(null);
-  const [editValue, setEditValue] = useState('');
+
+  useEffect(() => {
+    dispatch(fetchLiquidaciones());
+    dispatch(fetchUsers());
+  }, [dispatch]);
+
+  const tecnicos = useMemo(
+    () =>
+      users
+        .filter((user) => user.rol === 'usuario')
+        .map((user) => user.nombre)
+        .filter(Boolean),
+    [users]
+  );
+
+  useEffect(() => {
+    if (!filterTecnico && tecnicos.length > 0) {
+      setFilterTecnico(tecnicos[0]);
+    }
+  }, [tecnicos, filterTecnico]);
 
   const handleResetFilters = () => {
     setFilterMes('');
@@ -26,115 +226,104 @@ const Liquidaciones: React.FC = () => {
     }
   };
 
-  useEffect(() => {
-    dispatch(fetchLiquidaciones());
-    dispatch(fetchUsers());
-  }, [dispatch]);
+  const filteredLiquidaciones = useMemo(
+    () =>
+      liquidaciones.filter((liquidacion) => {
+        const matchesTecnico =
+          !filterTecnico || liquidacion.tarea?.tecnicos?.[0]?.nombre === filterTecnico;
+        const matchesMes =
+          !filterMes ||
+          (liquidacion.tarea?.fechaEjecucion &&
+            liquidacion.tarea.fechaEjecucion.startsWith(filterMes));
+        return matchesTecnico && matchesMes;
+      }),
+    [liquidaciones, filterTecnico, filterMes]
+  );
 
-  // Obtener técnicos únicos de la base de datos
-  const tecnicos = users
-    .filter(user => user.rol === 'usuario')
-    .map(user => user.nombre)
-    .filter(Boolean);
+  const groupedByTecnico = useMemo(
+    () =>
+      filteredLiquidaciones.reduce((acc, liquidacion) => {
+        const tecnico = liquidacion.tarea?.tecnicos?.[0]?.nombre || 'Sin técnico';
+        if (!acc[tecnico]) {
+          acc[tecnico] = [];
+        }
+        acc[tecnico].push(liquidacion);
+        return acc;
+      }, {} as Record<string, TareaLiquidacion[]>),
+    [filteredLiquidaciones]
+  );
 
-  // Inicializar filterTecnico con el primer técnico si está vacío
-  useEffect(() => {
-    if (!filterTecnico && tecnicos.length > 0) {
-      setFilterTecnico(tecnicos[0]);
-    }
-  }, [tecnicos, filterTecnico]);
+  const totals = useMemo(
+    () =>
+      filteredLiquidaciones.reduce(
+        (acc, l) => ({
+          manoObra: acc.manoObra + (l.manoObra || 0),
+          materiales: acc.materiales + (l.materiales || 0),
+          cobertura: acc.cobertura + (l.cobertura || 0),
+          excedente: acc.excedente + (l.excedente || 0),
+          materialReal: acc.materialReal + (l.materialReal || 0),
+          boletasMateriales: acc.boletasMateriales + (l.boletasMateriales || 0),
+          totalPresupuesto: acc.totalPresupuesto + (l.totalPresupuesto || 0),
+          gananciaMaterial: acc.gananciaMaterial + (l.gananciaMaterial || 0),
+          gananciaTotal: acc.gananciaTotal + (l.gananciaTotal || 0),
+          repartida: acc.repartida + (l.repartida || 0),
+          pagoTecnico: acc.pagoTecnico + (l.pagoTecnico || 0),
+          futurgas: acc.futurgas + (l.futurgas || 0),
+          pago15Dias: acc.pago15Dias + (l.pago15Dias || 0),
+          gananciaFuturgas: acc.gananciaFuturgas + (l.gananciaFuturgas || 0),
+        }),
+        {
+          manoObra: 0,
+          materiales: 0,
+          cobertura: 0,
+          excedente: 0,
+          materialReal: 0,
+          boletasMateriales: 0,
+          totalPresupuesto: 0,
+          gananciaMaterial: 0,
+          gananciaTotal: 0,
+          repartida: 0,
+          pagoTecnico: 0,
+          futurgas: 0,
+          pago15Dias: 0,
+          gananciaFuturgas: 0,
+        }
+      ),
+    [filteredLiquidaciones]
+  );
 
-  // Filtrar liquidaciones
-  const filteredLiquidaciones = liquidaciones.filter(liquidacion => {
-    const matchesTecnico = !filterTecnico || 
-      liquidacion.tarea?.tecnicos?.[0]?.nombre === filterTecnico;
-    
-    const matchesMes = !filterMes || 
-      (liquidacion.tarea?.fechaEjecucion && liquidacion.tarea.fechaEjecucion.startsWith(filterMes));
-    
-    return matchesTecnico && matchesMes;
-  });
-
-  // Agrupar por técnico
-  const groupedByTecnico = filteredLiquidaciones.reduce((acc, liquidacion) => {
-    const tecnico = liquidacion.tarea?.tecnicos?.[0]?.nombre || 'Sin técnico';
-    if (!acc[tecnico]) {
-      acc[tecnico] = [];
-    }
-    acc[tecnico].push(liquidacion);
-    return acc;
-  }, {} as Record<string, TareaLiquidacion[]>);
-
-  // Calcular totales
-  const totals = filteredLiquidaciones.reduce((acc, l) => ({
-    manoObra: acc.manoObra + (l.manoObra || 0),
-    materiales: acc.materiales + (l.materiales || 0),
-    cobertura: acc.cobertura + (l.cobertura || 0),
-    excedente: acc.excedente + (l.excedente || 0),
-    materialReal: acc.materialReal + (l.materialReal || 0),
-    boletasMateriales: acc.boletasMateriales + (l.boletasMateriales || 0),
-    totalPresupuesto: acc.totalPresupuesto + (l.totalPresupuesto || 0),
-    gananciaMaterial: acc.gananciaMaterial + (l.gananciaMaterial || 0),
-    gananciaTotal: acc.gananciaTotal + (l.gananciaTotal || 0),
-    repartida: acc.repartida + (l.repartida || 0),
-    pagoTecnico: acc.pagoTecnico + (l.pagoTecnico || 0),
-    futurgas: acc.futurgas + (l.futurgas || 0),
-    pago15Dias: acc.pago15Dias + (l.pago15Dias || 0),
-  }), {
-    manoObra: 0,
-    materiales: 0,
-    cobertura: 0,
-    excedente: 0,
-    materialReal: 0,
-    boletasMateriales: 0,
-    totalPresupuesto: 0,
-    gananciaMaterial: 0,
-    gananciaTotal: 0,
-    repartida: 0,
-    pagoTecnico: 0,
-    futurgas: 0,
-    pago15Dias: 0,
-  });
-
-  const handleCellEdit = (liquidacion: TareaLiquidacion, field: string) => {
-    setEditingCell({ id: liquidacion._id, field });
-    const currentValue = liquidacion[field as keyof TareaLiquidacion];
-    setEditValue(currentValue !== undefined && currentValue !== null ? String(currentValue) : '0');
-  };
-
-  const handleCellSave = async (liquidacion: TareaLiquidacion, newValue: string) => {
-    if (!editingCell) return;
-
-    const numericValue = parseFloat(newValue);
-    if (isNaN(numericValue)) return;
-
-    try {
-      console.log('Guardando valor:', editingCell.field, numericValue);
-      const result = await dispatch(updateLiquidacion({
-        id: liquidacion._id,
-        data: { [editingCell.field]: numericValue }
-      })).unwrap();
-      console.log('Valor guardado exitosamente:', result);
-      setEditingCell(null);
-      setEditValue('');
-      // Recargar liquidaciones para asegurar sincronización
-      await dispatch(fetchLiquidaciones()).unwrap();
-    } catch (error) {
-      console.error('Error updating liquidacion:', error);
-      // No limpiar el estado de edición si hay error para permitir reintentar
-    }
-  };
+  const handleSaveCell = useCallback(
+    async (id: string, field: EditableField, numericValue: number) => {
+      try {
+        await dispatch(
+          updateLiquidacion({
+            id,
+            data: { [field]: numericValue },
+          })
+        ).unwrap();
+      } catch (error) {
+        console.error('Error updating liquidacion:', error);
+        showError('Error al guardar el valor');
+      }
+    },
+    [dispatch]
+  );
 
   const handleExportExcel = async () => {
     try {
       const response = await api.get('/liquidaciones/export', {
-        responseType: 'blob'
+        responseType: 'blob',
       });
-      
-      const url = window.URL.createObjectURL(new Blob([response.data], { type: 'application/pdf' }));
+
+      const url = window.URL.createObjectURL(
+        new Blob([response.data], { type: 'application/pdf' })
+      );
       const link = document.createElement('a');
       link.href = url;
-      link.setAttribute('download', `liquidaciones_admin_${new Date().toISOString().split('T')[0]}.pdf`);
+      link.setAttribute(
+        'download',
+        `liquidaciones_admin_${new Date().toISOString().split('T')[0]}.pdf`
+      );
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -150,15 +339,20 @@ const Liquidaciones: React.FC = () => {
       const response = await api.get('/liquidaciones/export/calculo-mensual', {
         params: {
           tecnico: filterTecnico,
-          mes: filterMes
+          mes: filterMes,
         },
-        responseType: 'blob'
+        responseType: 'blob',
       });
-      
-      const url = window.URL.createObjectURL(new Blob([response.data], { type: 'application/pdf' }));
+
+      const url = window.URL.createObjectURL(
+        new Blob([response.data], { type: 'application/pdf' })
+      );
       const link = document.createElement('a');
       link.href = url;
-      link.setAttribute('download', `calculo-mensual-${filterMes}-${filterTecnico || 'todos'}.pdf`);
+      link.setAttribute(
+        'download',
+        `calculo-mensual-${filterMes}-${filterTecnico || 'todos'}.pdf`
+      );
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -169,18 +363,7 @@ const Liquidaciones: React.FC = () => {
     }
   };
 
-  const formatCurrency = (value: number) => {
-    return new Intl.NumberFormat('es-AR', {
-      style: 'currency',
-      currency: 'ARS'
-    }).format(value);
-  };
-
-  const getCellColor = (_value: number, _field: string) => {
-    return '';
-  };
-
-  if (loading) {
+  if (loading && liquidaciones.length === 0) {
     return (
       <div className="flex items-center justify-center h-64">
         <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
@@ -223,8 +406,10 @@ const Liquidaciones: React.FC = () => {
                 onChange={(e) => setFilterTecnico(e.target.value)}
                 className="block w-full pl-10 pr-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
               >
-                {tecnicos.map(tecnico => (
-                  <option key={tecnico} value={tecnico}>{tecnico}</option>
+                {tecnicos.map((tecnico) => (
+                  <option key={tecnico} value={tecnico}>
+                    {tecnico}
+                  </option>
                 ))}
               </select>
             </div>
@@ -282,101 +467,81 @@ const Liquidaciones: React.FC = () => {
                 </th>
                 <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                   Materiales
-                  <span className="ml-1 px-1.5 py-0.5 bg-blue-200 dark:bg-blue-800 text-blue-800 dark:text-blue-200 text-xs rounded">Calc</span>
                 </th>
                 <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                   Cobertura
                 </th>
                 <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                   Excedente
-                  <span className="ml-1 px-1.5 py-0.5 bg-green-200 dark:bg-green-800 text-green-800 dark:text-green-200 text-xs rounded">Calc</span>
                 </th>
                 <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                   Material Real
                 </th>
                 <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  Boletas
+                </th>
+                <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                   Total Presupuesto
-                  <span className="ml-1 px-1.5 py-0.5 bg-orange-200 dark:bg-orange-800 text-orange-800 dark:text-orange-200 text-xs rounded">Calc</span>
+                  <span className="ml-1 px-1.5 py-0.5 bg-orange-200 dark:bg-orange-800 text-orange-800 dark:text-orange-200 text-xs rounded">
+                    Calc
+                  </span>
                 </th>
                 <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                   Ganancia Material
-                  <span className="ml-1 px-1.5 py-0.5 bg-pink-200 dark:bg-pink-800 text-pink-800 dark:text-pink-200 text-xs rounded">Calc</span>
+                  <span className="ml-1 px-1.5 py-0.5 bg-pink-200 dark:bg-pink-800 text-pink-800 dark:text-pink-200 text-xs rounded">
+                    Calc
+                  </span>
                 </th>
                 <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                   Repartida
-                  <span className="ml-1 px-1.5 py-0.5 bg-teal-200 dark:bg-teal-800 text-teal-800 dark:text-teal-200 text-xs rounded">Calc</span>
+                  <span className="ml-1 px-1.5 py-0.5 bg-teal-200 dark:bg-teal-800 text-teal-800 dark:text-teal-200 text-xs rounded">
+                    Calc
+                  </span>
                 </th>
                 <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                   Pago Técnico
-                  <span className="ml-1 px-1.5 py-0.5 bg-yellow-200 dark:bg-yellow-800 text-yellow-800 dark:text-yellow-200 text-xs rounded">Calc</span>
+                  <span className="ml-1 px-1.5 py-0.5 bg-yellow-200 dark:bg-yellow-800 text-yellow-800 dark:text-yellow-200 text-xs rounded">
+                    Calc
+                  </span>
                 </th>
                 <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                   Seprogar
-                  <span className="ml-1 px-1.5 py-0.5 bg-red-200 dark:bg-red-800 text-red-800 dark:text-red-200 text-xs rounded">Calc</span>
+                  <span className="ml-1 px-1.5 py-0.5 bg-red-200 dark:bg-red-800 text-red-800 dark:text-red-200 text-xs rounded">
+                    Calc
+                  </span>
                 </th>
                 <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                   Pago 15 Días
-                  <span className="ml-1 px-1.5 py-0.5 bg-gray-200 dark:bg-gray-800 text-gray-800 dark:text-gray-200 text-xs rounded">Calc</span>
+                  <span className="ml-1 px-1.5 py-0.5 bg-gray-200 dark:bg-gray-800 text-gray-800 dark:text-gray-200 text-xs rounded">
+                    Calc
+                  </span>
+                </th>
+                <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  Ganancia Futurgas
+                  <span className="ml-1 px-1.5 py-0.5 bg-emerald-200 dark:bg-emerald-800 text-emerald-800 dark:text-emerald-200 text-xs rounded">
+                    Calc
+                  </span>
                 </th>
               </tr>
             </thead>
             <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
-              {Object.entries(groupedByTecnico).map(([tecnico, liquidaciones]) => (
+              {Object.entries(groupedByTecnico).map(([tecnico, list]) => (
                 <React.Fragment key={tecnico}>
                   {/* Técnico Header */}
                   <tr className="bg-gray-100 dark:bg-gray-900">
-                    <td colSpan={15} className="px-4 py-2 text-sm font-semibold text-gray-900 dark:text-white">
-                      {tecnico} ({liquidaciones.length} tareas)
+                    <td
+                      colSpan={17}
+                      className="px-4 py-2 text-sm font-semibold text-gray-900 dark:text-white"
+                    >
+                      {tecnico} ({list.length} tareas)
                     </td>
                   </tr>
-                  {liquidaciones.map((liquidacion) => (
-                    <tr key={liquidacion._id} className="hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
-                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-white">
-                        {liquidacion.tarea?.numero}
-                      </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-white">
-                        {liquidacion.tarea?.cliente}
-                      </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-white">
-                        {liquidacion.tarea?.tecnicos?.[0]?.nombre}
-                      </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-white">
-                        {liquidacion.tarea?.fechaEjecucion}
-                      </td>
-                      {['manoObra', 'materiales', 'cobertura', 'excedente', 'materialReal', 'totalPresupuesto', 'gananciaMaterial', 'repartida', 'pagoTecnico', 'futurgas', 'pago15Dias'].map((field) => (
-                        <td
-                          key={field}
-                          className={`px-4 py-3 whitespace-nowrap text-sm text-right text-gray-900 dark:text-white cursor-pointer hover:bg-blue-50  ${getCellColor(liquidacion[field as keyof TareaLiquidacion] as number, field)}`}
-                          onClick={() => handleCellEdit(liquidacion, field)}
-                        >
-                          {editingCell?.id === liquidacion._id && editingCell?.field === field ? (
-                            <input
-                              type="number"
-                              value={editValue}
-                              onChange={(e) => setEditValue(e.target.value)}
-                              onBlur={() => handleCellSave(liquidacion, editValue)}
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter') {
-                                  e.preventDefault();
-                                  handleCellSave(liquidacion, editValue);
-                                }
-                                if (e.key === 'Escape') {
-                                  e.preventDefault();
-                                  setEditingCell(null);
-                                  setEditValue('');
-                                }
-                              }}
-                              onClick={(e) => e.stopPropagation()}
-                              onMouseDown={(e) => e.stopPropagation()}
-                              autoFocus
-                              className="w-24 text-right bg-white dark:bg-gray-600 border border-gray-300 dark:border-gray-500 rounded px-1 no-arrows"
-                            />
-                          ) : (
-                            formatCurrency(liquidacion[field as keyof TareaLiquidacion] as number)
-                          )}
-                        </td>
-                      ))}
-                    </tr>
+                  {list.map((liquidacion) => (
+                    <LiquidacionRow
+                      key={liquidacion._id}
+                      liquidacion={liquidacion}
+                      onSaveCell={handleSaveCell}
+                    />
                   ))}
                 </React.Fragment>
               ))}
@@ -384,7 +549,10 @@ const Liquidaciones: React.FC = () => {
             <tfoot className="bg-gray-100 dark:bg-gray-900 font-semibold">
               {showCalculoMensual && (
                 <tr className="bg-gradient-to-r from-green-500 to-emerald-600 dark:from-green-600 dark:to-emerald-700 border-t-4 border-green-700 dark:border-green-800 shadow-lg">
-                  <td colSpan={4} className="px-6 py-4 text-left text-sm font-extrabold text-white uppercase tracking-wider">
+                  <td
+                    colSpan={4}
+                    className="px-6 py-4 text-left text-sm font-extrabold text-white uppercase tracking-wider"
+                  >
                     <div className="flex items-center gap-2">
                       <DollarSign className="h-5 w-5" />
                       CÁLCULO MENSUAL - {filterTecnico} - {filterMes}
@@ -406,6 +574,9 @@ const Liquidaciones: React.FC = () => {
                     {formatCurrency(totals.materialReal)}
                   </td>
                   <td className="px-4 py-4 text-right text-sm font-bold text-white">
+                    {formatCurrency(totals.boletasMateriales)}
+                  </td>
+                  <td className="px-4 py-4 text-right text-sm font-bold text-white">
                     {formatCurrency(totals.totalPresupuesto)}
                   </td>
                   <td className="px-4 py-4 text-right text-sm font-bold text-white">
@@ -420,8 +591,11 @@ const Liquidaciones: React.FC = () => {
                   <td className="px-4 py-4 text-right text-sm font-bold text-white">
                     {formatCurrency(totals.futurgas)}
                   </td>
-                  <td className="px-4 py-4 text-right text-sm font-bold text-white flex items-center justify-end gap-2">
+                  <td className="px-4 py-4 text-right text-sm font-bold text-white">
                     {formatCurrency(totals.pago15Dias)}
+                  </td>
+                  <td className="px-4 py-4 text-right text-sm font-bold text-white flex items-center justify-end gap-2">
+                    {formatCurrency(totals.gananciaFuturgas)}
                     <button
                       onClick={handleExportCalculoMensual}
                       className="ml-2 p-2 bg-white hover:bg-gray-100 text-green-600 rounded-full shadow-md transition-all hover:scale-110"

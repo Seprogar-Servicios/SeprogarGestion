@@ -515,7 +515,8 @@ const actualizarMaterialTarea = async (req, res) => {
     }
 
     // Validar permisos
-    if (userRole !== 'admin') {
+    const isAdminUser = userRole === 'admin' || userRole === 'super_admin';
+    if (!isAdminUser) {
       // Si es técnico, solo puede modificar materiales que él agregó
       if (materialTarea.agregadoPor === 'admin') {
         return res.status(403).json({
@@ -581,7 +582,8 @@ const eliminarMaterialTarea = async (req, res) => {
     }
 
     // Validar permisos
-    if (userRole !== 'admin') {
+    const isAdminUser = userRole === 'admin' || userRole === 'super_admin';
+    if (!isAdminUser) {
       // Si es técnico, solo puede eliminar materiales que él agregó
       if (materialTarea.agregadoPor === 'admin') {
         return res.status(403).json({
@@ -733,36 +735,97 @@ const descargarComprobante = async (req, res) => {
   }
 };
 
-// Función auxiliar para actualizar liquidación
-const actualizarLiquidacion = async (tareaId) => {
+// Agregar material manual a tarea (Admin o Técnico - solo monto y concepto opcional, sin stock)
+const agregarMaterialManual = async (req, res) => {
   try {
-    const liquidacion = await TareaLiquidacion.findOne({ tarea: tareaId });
-    if (liquidacion) {
-      const tarea = await Tarea.findById(tareaId).populate('materialesTarea');
+    const { tareaId } = req.params;
+    const { nombre, descripcion, observaciones } = req.body;
+    const rawMonto = req.body.monto !== undefined ? req.body.monto : req.body.precio;
+    const monto = Number(rawMonto);
+    const userId = req.user._id;
+    const isAdmin = req.user.rol === 'admin' || req.user.rol === 'super_admin';
 
-      if (tarea && tarea.materialesTarea) {
-        // Calcular materiales: suma de materiales agregados por admin
-        const materialesAdmin = tarea.materialesTarea
-          .filter(m => m.agregadoPor === 'admin')
-          .reduce((sum, m) => sum + (m.cantidad * m.precio), 0);
+    if (rawMonto === undefined || rawMonto === '' || Number.isNaN(monto) || monto < 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Debe ingresar un monto válido (mayor o igual a 0)'
+      });
+    }
 
-        // Calcular excedente: suma de materiales agregados por técnico que estén aprobados
-        const materialesTecnico = tarea.materialesTarea
-          .filter(m => m.agregadoPor === 'tecnico' && m.estadoValidacion === 'aprobado')
-          .reduce((sum, m) => sum + (m.cantidad * m.precio), 0);
+    const tarea = await Tarea.findById(tareaId);
+    if (!tarea) {
+      return res.status(404).json({
+        success: false,
+        message: 'Tarea no encontrada'
+      });
+    }
 
-        liquidacion.materiales = materialesAdmin;
-        liquidacion.excedente = materialesTecnico;
-        await liquidacion.save();
+    if (!isAdmin) {
+      const esTecnicoAsignado = tarea.tecnicos.some(tec => tec.toString() === userId.toString());
+      if (!esTecnicoAsignado) {
+        return res.status(403).json({
+          success: false,
+          message: 'No eres técnico asignado a esta tarea'
+        });
       }
     }
+
+    const nombreFinal = typeof nombre === 'string' && nombre.trim() ? nombre.trim() : 'Materiales';
+
+    const nuevoMaterialTarea = {
+      nombre: nombreFinal,
+      descripcion: typeof descripcion === 'string' ? descripcion.trim() : '',
+      cantidad: 1,
+      unidad: 'un',
+      precio: monto,
+      origen: 'excedente',
+      agregadoPor: isAdmin ? 'admin' : 'tecnico',
+      ...(isAdmin ? {} : { tecnico: userId }),
+      ...(req.file
+        ? {
+            comprobante: {
+              filename: req.file.filename,
+              originalName: req.file.originalname,
+              path: req.file.path,
+              mimetype: req.file.mimetype,
+              size: req.file.size,
+              uploadDate: new Date()
+            }
+          }
+        : {}),
+      estadoValidacion: isAdmin ? 'aprobado' : (req.file ? 'pendiente' : 'aprobado'),
+      observaciones: typeof observaciones === 'string' ? observaciones.trim() : ''
+    };
+
+    tarea.materialesTarea.push(nuevoMaterialTarea);
+    await tarea.save();
+
+    const tareaActualizada = await Tarea.findById(tareaId)
+      .populate('materialesTarea.material')
+      .populate('materialesTarea.tecnico');
+
+    res.json({
+      success: true,
+      data: tareaActualizada.materialesTarea,
+      message: 'Material agregado exitosamente'
+    });
   } catch (error) {
-    console.error('Error actualizando liquidación:', error);
+    console.error('Error agregando material manual:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error al agregar material a la tarea'
+    });
   }
+};
+
+// Función auxiliar (ya no sobrescribe liquidacion.materiales ni excedente porque se cargan manualmente)
+const actualizarLiquidacion = async (_tareaId) => {
+  return;
 };
 
 module.exports = {
   getMaterialesTarea,
+  agregarMaterialManual,
   agregarMaterialAdmin,
   agregarMultiplesMaterialesAdmin,
   agregarMaterialTecnico,

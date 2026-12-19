@@ -396,6 +396,7 @@ export interface TareaLiquidacion {
   pagoTecnico?: number;
   futurgas?: number;
   pago15Dias?: number;
+  gananciaFuturgas?: number;
   createdAt: string;
   updatedAt: string;
 }

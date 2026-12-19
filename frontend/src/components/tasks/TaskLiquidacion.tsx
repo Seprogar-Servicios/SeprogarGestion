@@ -2,7 +2,7 @@ import { getErrorMessage } from '../../utils/errorMessage';
 import React, { useEffect, useState } from 'react';
 import api from '../../config/api';
 import { showSuccess, showError } from '../../utils/toastUtils';
-import { DollarSign, Edit, Save, X } from 'lucide-react';
+import { DollarSign, Edit, Save, X, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import type { TareaLiquidacion } from '../../types';
 import { isAdminRole } from '../../utils/roles';
 
@@ -18,7 +18,9 @@ const TaskLiquidacion: React.FC<TaskLiquidacionProps> = ({ taskId, userRole }) =
   const [editing, setEditing] = useState(false);
   const [formData, setFormData] = useState({
     manoObra: 0,
+    materiales: 0,
     cobertura: 0,
+    excedente: 0,
     materialReal: 0,
     boletasMateriales: 0,
     observacionesFinancieras: ''
@@ -36,7 +38,9 @@ const TaskLiquidacion: React.FC<TaskLiquidacionProps> = ({ taskId, userRole }) =
       if (response.data.data) {
         setFormData({
           manoObra: response.data.data.manoObra || 0,
+          materiales: response.data.data.materiales || 0,
           cobertura: response.data.data.cobertura || 0,
+          excedente: response.data.data.excedente || 0,
           materialReal: response.data.data.materialReal || 0,
           boletasMateriales: response.data.data.boletasMateriales || 0,
           observacionesFinancieras: response.data.data.observacionesFinancieras || ''
@@ -59,7 +63,9 @@ const TaskLiquidacion: React.FC<TaskLiquidacionProps> = ({ taskId, userRole }) =
       setLiquidacion(response.data.data);
       setFormData({
         manoObra: response.data.data.manoObra || 0,
+        materiales: response.data.data.materiales || 0,
         cobertura: response.data.data.cobertura || 0,
+        excedente: response.data.data.excedente || 0,
         materialReal: response.data.data.materialReal || 0,
         boletasMateriales: response.data.data.boletasMateriales || 0,
         observacionesFinancieras: response.data.data.observacionesFinancieras || ''
@@ -86,7 +92,9 @@ const TaskLiquidacion: React.FC<TaskLiquidacionProps> = ({ taskId, userRole }) =
     if (liquidacion) {
       setFormData({
         manoObra: liquidacion.manoObra || 0,
+        materiales: liquidacion.materiales || 0,
         cobertura: liquidacion.cobertura || 0,
+        excedente: liquidacion.excedente || 0,
         materialReal: liquidacion.materialReal || 0,
         boletasMateriales: liquidacion.boletasMateriales || 0,
         observacionesFinancieras: liquidacion.observacionesFinancieras || ''
@@ -111,6 +119,16 @@ const TaskLiquidacion: React.FC<TaskLiquidacionProps> = ({ taskId, userRole }) =
       </div>
     );
   }
+
+  const currentManoObra = editing ? formData.manoObra : (liquidacion.manoObra || 0);
+  const currentMateriales = editing ? formData.materiales : (liquidacion.materiales || 0);
+  const currentCobertura = editing ? formData.cobertura : (liquidacion.cobertura || 0);
+  const currentExcedente = editing ? formData.excedente : (liquidacion.excedente || 0);
+  const currentTotalPresupuesto = currentManoObra + currentMateriales;
+  const currentCobMasExc = currentCobertura + currentExcedente;
+  const diferenciaControl = currentCobMasExc - currentTotalPresupuesto;
+  const hayValores = currentTotalPresupuesto > 0 || currentCobMasExc > 0;
+  const controlOk = diferenciaControl === 0;
 
   return (
     <div className="space-y-4">
@@ -149,9 +167,36 @@ const TaskLiquidacion: React.FC<TaskLiquidacionProps> = ({ taskId, userRole }) =
         )}
       </div>
 
+      {/* Control: Cobertura + Excedente = Total Presupuesto */}
+      {hayValores && (
+        <div
+          className={`flex items-center gap-2 rounded-lg border px-4 py-2.5 text-sm ${
+            controlOk
+              ? 'bg-emerald-50 dark:bg-emerald-900/20 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200'
+              : 'bg-amber-50 dark:bg-amber-900/20 border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200'
+          }`}
+        >
+          {controlOk ? (
+            <>
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+              <span>
+                Control correcto: Cobertura + Excedente (${currentCobMasExc.toLocaleString()}) coincide con Total Presupuesto (${currentTotalPresupuesto.toLocaleString()}).
+              </span>
+            </>
+          ) : (
+            <>
+              <AlertTriangle className="h-4 w-4 shrink-0" />
+              <span>
+                Atención: Cobertura + Excedente (${currentCobMasExc.toLocaleString()}) no coincide con Total Presupuesto (${currentTotalPresupuesto.toLocaleString()}) — diferencia de ${diferenciaControl.toLocaleString()}.
+              </span>
+            </>
+          )}
+        </div>
+      )}
+
       {/* Liquidación Details */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {/* Campos Editables */}
+        {/* Campos Editables (orden del flujo: Mano de Obra, Materiales, Cobertura, Excedente, Material Real, Boletas) */}
         <div className="bg-white dark:bg-gray-800 rounded-lg shadow border border-gray-200 dark:border-gray-700 p-4">
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
             Mano de Obra
@@ -165,6 +210,22 @@ const TaskLiquidacion: React.FC<TaskLiquidacionProps> = ({ taskId, userRole }) =
             />
           ) : (
             <p className="text-2xl font-bold text-gray-900 dark:text-white">${liquidacion.manoObra?.toLocaleString() || 0}</p>
+          )}
+        </div>
+
+        <div className="bg-white dark:bg-gray-800 rounded-lg shadow border border-gray-200 dark:border-gray-700 p-4">
+          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+            Materiales
+          </label>
+          {editing ? (
+            <input
+              type="number"
+              value={formData.materiales}
+              onChange={(e) => setFormData({ ...formData, materiales: parseFloat(e.target.value) || 0 })}
+              className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white px-3 py-2"
+            />
+          ) : (
+            <p className="text-2xl font-bold text-gray-900 dark:text-white">${liquidacion.materiales?.toLocaleString() || 0}</p>
           )}
         </div>
 
@@ -186,8 +247,27 @@ const TaskLiquidacion: React.FC<TaskLiquidacionProps> = ({ taskId, userRole }) =
 
         <div className="bg-white dark:bg-gray-800 rounded-lg shadow border border-gray-200 dark:border-gray-700 p-4">
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+            Excedente
+          </label>
+          {editing ? (
+            <input
+              type="number"
+              value={formData.excedente}
+              onChange={(e) => setFormData({ ...formData, excedente: parseFloat(e.target.value) || 0 })}
+              className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white px-3 py-2"
+            />
+          ) : (
+            <p className="text-2xl font-bold text-gray-900 dark:text-white">${liquidacion.excedente?.toLocaleString() || 0}</p>
+          )}
+        </div>
+
+        <div className="bg-white dark:bg-gray-800 rounded-lg shadow border border-gray-200 dark:border-gray-700 p-4">
+          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
             Material Real
           </label>
+          <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">
+            Factura de materiales para reintegro al técnico
+          </p>
           {editing ? (
             <input
               type="number"
@@ -214,31 +294,6 @@ const TaskLiquidacion: React.FC<TaskLiquidacionProps> = ({ taskId, userRole }) =
           ) : (
             <p className="text-2xl font-bold text-gray-900 dark:text-white">${liquidacion.boletasMateriales?.toLocaleString() || 0}</p>
           )}
-        </div>
-
-        {/* Campos Calculados (Solo Lectura) */}
-        <div className="bg-blue-50 dark:bg-blue-900/20 rounded-lg shadow border border-blue-200 dark:border-blue-800 p-4">
-          <div className="flex justify-between items-center mb-2">
-            <label className="block text-sm font-medium text-blue-800 dark:text-blue-300">
-              Materiales
-            </label>
-            <span className="px-2 py-1 bg-blue-200 dark:bg-blue-800 text-blue-800 dark:text-blue-200 text-xs font-medium rounded">
-              Calculado
-            </span>
-          </div>
-          <p className="text-2xl font-bold text-blue-900 dark:text-blue-100">${liquidacion.materiales?.toLocaleString() || 0}</p>
-        </div>
-
-        <div className="bg-green-50 dark:bg-green-900/20 rounded-lg shadow border border-green-200 dark:border-green-800 p-4">
-          <div className="flex justify-between items-center mb-2">
-            <label className="block text-sm font-medium text-green-800 dark:text-green-300">
-              Excedente
-            </label>
-            <span className="px-2 py-1 bg-green-200 dark:bg-green-800 text-green-800 dark:text-green-200 text-xs font-medium rounded">
-              Calculado
-            </span>
-          </div>
-          <p className="text-2xl font-bold text-green-900 dark:text-green-100">${liquidacion.excedente?.toLocaleString() || 0}</p>
         </div>
 
         {/* Virtuals Calculados */}
@@ -336,6 +391,18 @@ const TaskLiquidacion: React.FC<TaskLiquidacionProps> = ({ taskId, userRole }) =
             </span>
           </div>
           <p className="text-2xl font-bold text-gray-900 dark:text-gray-100">${(liquidacion as any).pago15Dias?.toLocaleString() || 0}</p>
+        </div>
+
+        <div className="bg-emerald-50 dark:bg-emerald-900/20 rounded-lg shadow border border-emerald-200 dark:border-emerald-800 p-4">
+          <div className="flex justify-between items-center mb-2">
+            <label className="block text-sm font-medium text-emerald-800 dark:text-emerald-300">
+              Ganancia Futurgas
+            </label>
+            <span className="px-2 py-1 bg-emerald-200 dark:bg-emerald-800 text-emerald-800 dark:text-emerald-200 text-xs font-medium rounded">
+              Calculado
+            </span>
+          </div>
+          <p className="text-2xl font-bold text-emerald-900 dark:text-emerald-100">${(liquidacion as any).gananciaFuturgas?.toLocaleString() || 0}</p>
         </div>
       </div>
 

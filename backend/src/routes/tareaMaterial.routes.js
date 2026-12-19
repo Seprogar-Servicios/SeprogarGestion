@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const {
   getMaterialesTarea,
+  agregarMaterialManual,
   agregarMaterialAdmin,
   agregarMultiplesMaterialesAdmin,
   agregarMaterialTecnico,
@@ -20,6 +21,9 @@ router.use(authenticateToken);
 
 // Obtener materiales de una tarea
 router.get('/tarea/:tareaId', getMaterialesTarea);
+
+// Agregar material manual a tarea (Admin o Técnico - solo monto y concepto opcional, sin stock)
+router.post('/tarea/:tareaId/manual', authorizeRoles('admin', 'usuario'), upload.single('comprobante'), agregarMaterialManual);
 
 // Agregar material a tarea (Admin - desde lista existente)
 router.post('/tarea/:tareaId/admin', authorizeRoles('admin'), agregarMaterialAdmin);
