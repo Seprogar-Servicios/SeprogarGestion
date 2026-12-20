@@ -4,6 +4,7 @@ const crypto = require('crypto');
 const { userRegisterSchema, userUpdateSchema } = require('../utils/validators');
 const Joi = require('joi');
 const { isSuperAdmin, isPrivilegedAdmin, isProtectedSuperAdmin } = require('../utils/roles');
+const { registrarActividad } = require('../utils/actividadLogger');
 const { normalizeColor, nextAvailableColor } = require('../utils/tecnicoColors');
 
 /** UI puede mandar 0–100; en DB siempre fracción 0–1. */
@@ -336,6 +337,18 @@ exports.updateUser = async (req, res) => {
       throw err;
     }
     if (!usuario) return res.status(404).json({ message: 'Usuario no encontrado' });
+    if (newRol && newRol !== target.rol) {
+      registrarActividad({
+        req,
+        modulo: 'usuario',
+        accion: 'cambiar_rol',
+        sensible: true,
+        entidadId: target._id,
+        entidadLabel: `${target.nombre} (${target.email})`,
+        resumen: `Cambió rol de ${target.nombre}: ${target.rol} → ${newRol}`,
+        cambios: [{ campo: 'rol', antes: target.rol, despues: newRol }],
+      });
+    }
     res.json({ message: 'Usuario actualizado', usuario });
   } catch (err) {
     res.status(500).json({ message: 'Error al actualizar usuario', error: err.message });
@@ -370,6 +383,15 @@ exports.deleteUser = async (req, res) => {
     }
 
     await Usuario.findByIdAndDelete(req.params.id);
+    registrarActividad({
+      req,
+      modulo: 'usuario',
+      accion: 'eliminar',
+      sensible: true,
+      entidadId: target._id,
+      entidadLabel: `${target.nombre} (${target.email})`,
+      resumen: `Eliminó al usuario ${target.nombre} (${target.rol})`,
+    });
     res.json({ message: 'Usuario eliminado' });
   } catch (err) {
     res.status(500).json({ message: 'Error al eliminar usuario', error: err.message });

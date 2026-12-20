@@ -8,7 +8,8 @@ import { fetchEspecialidades } from '../../store/slices/especialidadesSlice';
 import UpcomingTasksFilter from '../filters/UpcomingTasksFilter';
 import AvisosDashboardCard from '../avisos/AvisosDashboardCard';
 import type { TaskFilters } from '../../types';
-import { isAdminRole } from '../../utils/roles';
+import { isAdminRole, isSuperAdmin } from '../../utils/roles';
+import SuperAdminSupervision from './SuperAdminSupervision';
 import { 
   Calendar, 
   CheckCircle, 
@@ -22,7 +23,9 @@ import {
   Settings,
   ArrowRight,
   XCircle,
-  Tag
+  Tag,
+  Shield,
+  Wrench
 } from 'lucide-react';
 
 type TasksResumen = {
@@ -48,6 +51,8 @@ const Dashboard: React.FC = () => {
     pendiente_confirmacion: number;
   } | null>(null);
   const [resumen, setResumen] = useState<TasksResumen | null>(null);
+  const [activeTab, setActiveTab] = useState<'resumen' | 'supervision_admins' | 'supervision_tecnicos'>('resumen');
+  const viewerIsSuper = isSuperAdmin(user);
   
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -318,6 +323,55 @@ const Dashboard: React.FC = () => {
           </Link>
         )}
       </div>
+
+      {/* Tabs exclusivas de Supervisión para Super Admin */}
+      {viewerIsSuper && (
+        <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 dark:border-slate-700 pb-3">
+          <button
+            type="button"
+            onClick={() => setActiveTab('resumen')}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-colors cursor-pointer ${
+              activeTab === 'resumen'
+                ? 'bg-blue-600 text-white shadow-sm'
+                : 'bg-white dark:bg-gray-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-gray-700'
+            }`}
+          >
+            <BarChart2 className="h-4 w-4" />
+            Resumen
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('supervision_admins')}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-colors cursor-pointer ${
+              activeTab === 'supervision_admins'
+                ? 'bg-purple-600 text-white shadow-sm'
+                : 'bg-white dark:bg-gray-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-gray-700'
+            }`}
+          >
+            <Shield className="h-4 w-4" />
+            Supervisión Admins
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('supervision_tecnicos')}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-colors cursor-pointer ${
+              activeTab === 'supervision_tecnicos'
+                ? 'bg-emerald-600 text-white shadow-sm'
+                : 'bg-white dark:bg-gray-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-gray-700'
+            }`}
+          >
+            <Wrench className="h-4 w-4" />
+            Supervisión Técnicos
+          </button>
+        </div>
+      )}
+
+      {viewerIsSuper && activeTab === 'supervision_admins' ? (
+        <SuperAdminSupervision categoria="admin" />
+      ) : viewerIsSuper && activeTab === 'supervision_tecnicos' ? (
+        <SuperAdminSupervision categoria="tecnico" />
+      ) : (
+        <>
 
       {isAdminRole(user) && (
         <UpcomingTasksFilter
@@ -688,6 +742,8 @@ const Dashboard: React.FC = () => {
           </div>
         </section>
       </div>
+        </>
+      )}
     </div>
   );
 };

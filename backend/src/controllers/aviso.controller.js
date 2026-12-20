@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const Joi = require('joi');
 const Aviso = require('../models/Aviso');
+const { registrarActividad } = require('../utils/actividadLogger');
 const Usuario = require('../models/User');
 const Subscription = require('../models/Subscription');
 const { sendNotification } = require('../utils/push');
@@ -108,6 +109,14 @@ exports.createAviso = async (req, res) => {
       console.error('Error notificando avisos:', err.message)
     );
 
+    registrarActividad({
+      req,
+      modulo: 'aviso',
+      accion: 'crear_aviso',
+      entidadId: aviso._id,
+      entidadLabel: aviso.titulo || 'Aviso',
+      resumen: `Creó el aviso/notificación "${aviso.titulo || aviso.mensaje?.slice(0, 60) || 'Sin título'}"`,
+    });
     res.status(201).json({ success: true, data: aviso, message: 'Aviso creado' });
   } catch (err) {
     res.status(500).json({ success: false, message: 'Error al crear aviso', error: err.message });

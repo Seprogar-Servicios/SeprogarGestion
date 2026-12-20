@@ -1,5 +1,6 @@
 const TareaLiquidacion = require('../models/TareaLiquidacion');
 const GastoEmpresa = require('../models/GastoEmpresa');
+const { registrarActividad } = require('../utils/actividadLogger');
 
 /**
  * GET /api/informe-maestro/resumen?mes=YYYY-MM
@@ -141,6 +142,15 @@ exports.createGasto = async (req, res) => {
       creadoPor: req.user._id,
     });
 
+    registrarActividad({
+      req,
+      modulo: 'gasto',
+      accion: 'crear_gasto',
+      sensible: true,
+      entidadId: gasto._id,
+      entidadLabel: `${gasto.mes} · ${gasto.concepto}`,
+      resumen: `Cargó gasto "${gasto.concepto}" por $${Number(gasto.monto || 0).toLocaleString('es-AR')} (${gasto.mes})`,
+    });
     res.status(201).json({ success: true, data: gasto });
   } catch (err) {
     res.status(500).json({ message: 'Error al registrar gasto' });
@@ -151,6 +161,15 @@ exports.deleteGasto = async (req, res) => {
   try {
     const gasto = await GastoEmpresa.findByIdAndDelete(req.params.id);
     if (!gasto) return res.status(404).json({ message: 'Gasto no encontrado' });
+    registrarActividad({
+      req,
+      modulo: 'gasto',
+      accion: 'eliminar_gasto',
+      sensible: true,
+      entidadId: req.params.id,
+      entidadLabel: 'Gasto empresa',
+      resumen: `Eliminó un gasto de empresa (ID ${req.params.id})`,
+    });
     res.json({ success: true, message: 'Gasto eliminado' });
   } catch (err) {
     res.status(500).json({ message: 'Error al eliminar gasto' });

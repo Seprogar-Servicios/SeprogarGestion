@@ -16,6 +16,7 @@ const {
 const fs = require('fs');
 const path = require('path');
 const { generateInformeSeguroPdf } = require('../utils/informeSeguroPdf');
+const { registrarActividad } = require('../utils/actividadLogger');
 
 /** Envía una notificación push (no bloqueante) a todos los técnicos asignados a la tarea. */
 const notifyAssignedTecnicos = async (tarea, payload, extraTecnicos = []) => {
@@ -229,6 +230,15 @@ exports.createTarea = async (req, res) => {
       fechaModificacion: new Date(),
     });
     await tarea.save();
+
+    registrarActividad({
+      req,
+      modulo: 'tarea',
+      accion: 'crear',
+      entidadId: tarea._id,
+      entidadLabel: `${tarea.numero || ''} · ${tarea.titulo}`.trim(),
+      resumen: `Creó la tarea "${tarea.titulo}"${tarea.numeroExpediente ? ` (Exp. ${tarea.numeroExpediente})` : ''}`,
+    });
 
     // Enviar notificación a los técnicos asignados
     if (req.body.tecnicos && req.body.tecnicos.length > 0) {
@@ -818,11 +828,36 @@ exports.updateTarea = async (req, res) => {
           title: 'Servicio cancelado',
           body: `Se canceló la tarea: ${tarea.titulo}${exp}${dir}.`,
           tag: `tarea-cancelada-${tarea._id}`,
-          url: `/tareas/${tarea._id}`,
+          url: `/tasks/${tarea._id}`,
         },
         tecnicosPrevios
       );
     }
+
+    const cambiosTarea = [];
+    if (estadoNuevo !== estadoAnterior) {
+      cambiosTarea.push({ campo: 'estado', antes: estadoAnterior, despues: estadoNuevo });
+    }
+    const prevIds = tecnicosPrevios.map((t) => String(t?._id || t)).sort().join(',');
+    const nextIds = (tarea.tecnicos || []).map((t) => String(t?._id || t)).sort().join(',');
+    if (prevIds !== nextIds) {
+      cambiosTarea.push({ campo: 'tecnicos', antes: tecnicosPrevios.length, despues: (tarea.tecnicos || []).length });
+    }
+    registrarActividad({
+      req,
+      modulo: 'tarea',
+      accion: estadoNuevo !== estadoAnterior ? 'cambio_estado' : prevIds !== nextIds ? 'asignar_tecnico' : 'editar',
+      sensible: estadoNuevo === 'cancelada' && estadoAnterior !== 'cancelada',
+      entidadId: tarea._id,
+      entidadLabel: `${tarea.numero || ''} · ${tarea.titulo}`.trim(),
+      resumen:
+        estadoNuevo !== estadoAnterior
+          ? `Cambió estado de "${estadoAnterior}" → "${estadoNuevo}" en "${tarea.titulo}"`
+          : prevIds !== nextIds
+          ? `Actualizó técnicos asignados en "${tarea.titulo}"`
+          : `Editó la tarea "${tarea.titulo}"`,
+      cambios: cambiosTarea,
+    });
 
     const populated = await Tarea.findById(tarea._id)
       .populate('tecnicos', 'nombre telefono direccion')
@@ -1201,6 +1236,15 @@ exports.deleteTarea = async (req, res) => {
       return res.status(403).json({ message: 'No autorizado' });
     }
     await tarea.deleteOne();
+    registrarActividad({
+      req,
+      modulo: 'tarea',
+      accion: 'eliminar',
+      sensible: true,
+      entidadId: tarea._id,
+      entidadLabel: `${tarea.numero || ''} · ${tarea.titulo}`.trim(),
+      resumen: `Eliminó la tarea "${tarea.titulo}"`,
+    });
     res.json({ success: true, message: 'Tarea eliminada' });
   } catch (err) {
     res.status(500).json({ success: false, message: 'Error al eliminar tarea', error: err.message });
@@ -1517,6 +1561,23 @@ exports.updateInformeSeguro = async (req, res) => {
       message: 'Informe actualizado correctamente',
       data: sanitizeTareasProveedor(populated, req.user),
     });
+
+    const soloMaterialReal =
+      req.body &&
+      req.body.materialReal !== undefined &&
+      req.body.manoObra === undefined &&
+      req.body.materiales === undefined &&
+      req.body.descripcionTrabajo === undefined;
+    registrarActividad({
+      req,
+      modulo: 'seguro',
+      accion: soloMaterialReal ? 'cargar_material_real' : 'cargar_informe',
+      entidadId: tarea._id,
+      entidadLabel: `${tarea.numero || ''} · ${tarea.titulo}`.trim(),
+      resumen: soloMaterialReal
+        ? `Cargó material real ($${Number(tarea.informeSeguro?.materialReal || 0).toLocaleString('es-AR')}) en "${tarea.titulo}"`
+        : `Cargó informe/presupuesto ($${Number(tarea.informeSeguro?.presupuesto || 0).toLocaleString('es-AR')}) en "${tarea.titulo}"`,
+    });
   } catch (err) {
     if (err.statusCode === 400) {
       return res.status(400).json({ message: err.message });
@@ -1608,19 +1669,33 @@ exports.resolverSeguro = async (req, res) => {
     await tarea.save();
 
     const expLabel = tarea.numeroExpediente ? ` (Exp. ${tarea.numeroExpediente})` : '';
+    registrarActividad({
+      req,
+      modulo: 'seguro',
+      accion: 'resolver_seguro',
+      sensible: true,
+      entidadId: tarea._id,
+      entidadLabel: `${tarea.numero || ''} · ${tarea.titulo}`.trim(),
+      resumen:
+        decision === 'aceptado_seguro'
+          ? `Aprobó por seguro "${tarea.titulo}"${expLabel} (Cob. $${Number(cobertura || 0).toLocaleString('es-AR')}, Exc. $${Number(excedente || 0).toLocaleString('es-AR')})`
+          : decision === 'visita'
+          ? `Resolvió como visita "${tarea.titulo}"${expLabel} ($${Number(montoVisita || 0).toLocaleString('es-AR')})`
+          : `Devolvió a espera de aprobación "${tarea.titulo}"${expLabel}`,
+    });
     if (decision === 'aceptado_seguro') {
       notifyAssignedTecnicos(tarea, {
         title: 'Presupuesto aprobado por el seguro',
         body: `${tarea.titulo}${expLabel} fue aprobado por el seguro. Recordá cargar el material real al finalizar.`,
         tag: `seguro-aprobado-${tarea._id}`,
-        url: `/tareas/${tarea._id}`,
+        url: `/tasks/${tarea._id}`,
       });
     } else if (decision === 'visita') {
       notifyAssignedTecnicos(tarea, {
         title: 'Servicio resuelto como visita',
         body: `${tarea.titulo}${expLabel} pasó como visita.`,
         tag: `seguro-visita-${tarea._id}`,
-        url: `/tareas/${tarea._id}`,
+        url: `/tasks/${tarea._id}`,
       });
     }
 

@@ -161,6 +161,7 @@ app.use('/api/categorias-materiales', require('./routes/categoriaMaterial.routes
 app.use('/api/materiales', require('./routes/material.routes'));
 app.use('/api/liquidaciones', require('./routes/tareaLiquidacion.routes'));
 app.use('/api/informe-maestro', require('./routes/informeMaestro.routes'));
+app.use('/api/actividad', require('./routes/actividad.routes'));
 app.use('/api/tarea-materiales', require('./routes/tareaMaterial.routes'));
 app.use('/api/motivos-pago', require('./routes/motivoPago.routes'));
 app.use('/api/pagos-manuales', require('./routes/pagoManual.routes'));
