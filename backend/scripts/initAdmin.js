@@ -28,6 +28,7 @@ async function initAdmin() {
       let legacy = await Usuario.findOne({ email: LEGACY_ADMIN_EMAIL });
       if (legacy) {
         legacy.rol = 'super_admin';
+        legacy.esSuperAdminPrincipal = true;
         legacy.aprobado = true;
         // Resetear contraseña a una conocida para no quedar bloqueados tras el promote
         const resetPassword = process.env.SUPER_ADMIN_PASSWORD || DEFAULT_SUPER_ADMIN_PASSWORD;
@@ -48,6 +49,7 @@ async function initAdmin() {
             email: DEFAULT_SUPER_ADMIN_EMAIL,
             password: hashedPassword,
             rol: 'super_admin',
+            esSuperAdminPrincipal: true,
             aprobado: true,
           });
           await existing.save();
@@ -60,6 +62,7 @@ async function initAdmin() {
           console.log('⚠️  IMPORTANTE: Cambiá esta contraseña después del primer login');
         } else {
           existing.rol = 'super_admin';
+          existing.esSuperAdminPrincipal = true;
           existing.aprobado = true;
           await existing.save();
           console.log('✅ Usuario existente promovido a Super Admin');
@@ -67,7 +70,7 @@ async function initAdmin() {
         }
       }
     } else {
-      console.log(`ℹ️  Ya existen ${superCount} Super Admin(s) (máximo ${MAX_SUPER_ADMINS})`);
+      console.log(`ℹ️  Ya existen ${superCount} Super Admin(s)`);
       const supers = await Usuario.find({ rol: 'super_admin' }).select('email nombre');
       supers.forEach((s) => console.log(`  - ${s.email} (${s.nombre})`));
     }

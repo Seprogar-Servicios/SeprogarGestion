@@ -17,6 +17,32 @@ const fs = require('fs');
 const path = require('path');
 const { generateInformeSeguroPdf } = require('../utils/informeSeguroPdf');
 
+/** Envía una notificación push (no bloqueante) a todos los técnicos asignados a la tarea. */
+const notifyAssignedTecnicos = async (tarea, payload, extraTecnicos = []) => {
+  try {
+    const rawList = [...(tarea?.tecnicos || []), ...(extraTecnicos || [])];
+    const ids = Array.from(
+      new Set(
+        rawList
+          .map((t) => {
+            if (!t) return null;
+            if (typeof t === 'string') return t;
+            if (typeof t.toHexString === 'function') return t.toHexString();
+            if (t._id) return String(t._id);
+            return String(t);
+          })
+          .filter(Boolean)
+      )
+    );
+    if (!ids.length) return;
+    const subscriptions = await Subscription.find({ user: { $in: ids } });
+    if (!subscriptions.length) return;
+    await Promise.all(subscriptions.map((sub) => sendNotification(sub, payload)));
+  } catch (err) {
+    console.error('Error enviando push a técnicos:', err?.message || err);
+  }
+};
+
 /** El técnico nunca debe ver proveedor, cuentaCliente (IKE/Vaitty), ni datos internos/comerciales. */
 function stripProveedorFromTask(task) {
   if (!task) return task;
@@ -771,6 +797,7 @@ exports.updateTarea = async (req, res) => {
       }
     }
 
+    const tecnicosPrevios = Array.isArray(tarea.tecnicos) ? [...tarea.tecnicos] : [];
     Object.assign(tarea, datosActualizados, { fechaModificacion: new Date() });
     if (datosActualizados.ubicacionMapa === null) {
       tarea.ubicacionMapa = undefined;
@@ -781,6 +808,21 @@ exports.updateTarea = async (req, res) => {
       tarea.markModified('ubicacionDireccion');
     }
     await tarea.save();
+
+    if (estadoNuevo === 'cancelada' && estadoAnterior !== 'cancelada') {
+      const exp = tarea.numeroExpediente ? ` (Exp. ${tarea.numeroExpediente})` : '';
+      const dir = tarea.direccion ? ` · ${tarea.direccion}` : '';
+      notifyAssignedTecnicos(
+        tarea,
+        {
+          title: 'Servicio cancelado',
+          body: `Se canceló la tarea: ${tarea.titulo}${exp}${dir}.`,
+          tag: `tarea-cancelada-${tarea._id}`,
+          url: `/tareas/${tarea._id}`,
+        },
+        tecnicosPrevios
+      );
+    }
 
     const populated = await Tarea.findById(tarea._id)
       .populate('tecnicos', 'nombre telefono direccion')
@@ -1564,6 +1606,23 @@ exports.resolverSeguro = async (req, res) => {
     tarea.informeSeguro.actualizadoPor = req.user._id;
     tarea.fechaModificacion = new Date();
     await tarea.save();
+
+    const expLabel = tarea.numeroExpediente ? ` (Exp. ${tarea.numeroExpediente})` : '';
+    if (decision === 'aceptado_seguro') {
+      notifyAssignedTecnicos(tarea, {
+        title: 'Presupuesto aprobado por el seguro',
+        body: `${tarea.titulo}${expLabel} fue aprobado por el seguro. Recordá cargar el material real al finalizar.`,
+        tag: `seguro-aprobado-${tarea._id}`,
+        url: `/tareas/${tarea._id}`,
+      });
+    } else if (decision === 'visita') {
+      notifyAssignedTecnicos(tarea, {
+        title: 'Servicio resuelto como visita',
+        body: `${tarea.titulo}${expLabel} pasó como visita.`,
+        tag: `seguro-visita-${tarea._id}`,
+        url: `/tareas/${tarea._id}`,
+      });
+    }
 
     const populated = await Tarea.findById(tarea._id)
       .populate({

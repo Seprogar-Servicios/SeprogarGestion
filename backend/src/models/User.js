@@ -5,6 +5,8 @@ const userSchema = new mongoose.Schema({
   email: { type: String, required: true, unique: true },
   password: { type: String, required: true },
   rol: { type: String, enum: ['super_admin', 'admin', 'usuario', 'adminConsorcio'], required: true },
+  /** Super Admin principal creado por defecto: protegido contra cambio de rol o eliminación */
+  esSuperAdminPrincipal: { type: Boolean, default: false },
   /** Legacy: primera especialidad (compatibilidad / UI vieja) */
   especialidad: { type: mongoose.Schema.Types.ObjectId, ref: 'Especialidad', default: null },
   /** Especialidades del técnico (recomendación y filtros) */

@@ -88,8 +88,8 @@ const ProfilePage: React.FC = () => {
         icon={<User className="h-5 w-5" />}
       />
 
-      {/* Por ahora push solo para admin y super admin */}
-      {isAdminRole(user) && <PushNotificationsCard />}
+      {/* Push habilitado para admin, super_admin y técnicos */}
+      {(isAdminRole(user) || user?.rol === 'usuario') && <PushNotificationsCard />}
 
       <div className={user?.rol === 'usuario' ? 'grid grid-cols-1 gap-6' : 'grid grid-cols-1 md:grid-cols-3 gap-6'}>
         <div className={user?.rol === 'tecnico' ? '' : 'md:col-span-1'}>

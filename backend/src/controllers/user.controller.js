@@ -3,7 +3,7 @@ const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
 const { userRegisterSchema, userUpdateSchema } = require('../utils/validators');
 const Joi = require('joi');
-const { isSuperAdmin, isPrivilegedAdmin, MAX_SUPER_ADMINS } = require('../utils/roles');
+const { isSuperAdmin, isPrivilegedAdmin, isProtectedSuperAdmin } = require('../utils/roles');
 const { normalizeColor, nextAvailableColor } = require('../utils/tecnicoColors');
 
 /** UI puede mandar 0–100; en DB siempre fracción 0–1. */
@@ -110,22 +110,10 @@ const assertCanManageTarget = async (actor, target) => {
   return { ok: true };
 };
 
-const assertSuperAdminQuota = async ({ creatingSuper, promotingToSuper, demotingSuper, targetId }) => {
-  if (creatingSuper || promotingToSuper) {
-    const current = await countSuperAdmins(promotingToSuper ? targetId : null);
-    if (current >= MAX_SUPER_ADMINS) {
-      return {
-        ok: false,
-        status: 400,
-        message: `Solo puede haber un máximo de ${MAX_SUPER_ADMINS} Super Admins`,
-      };
-    }
-  }
-
+const assertSuperAdminQuota = async ({ demotingSuper, targetId }) => {
   if (demotingSuper) {
     const remaining = await countSuperAdmins(targetId);
     if (remaining < 1) {
-      // Al demotar/eliminar este, no quedaría ninguno: permitir si hay otro; si es el último, bloquear demote accidental por admin (solo super puede) — ya filtrado.
       // Bloquear si sería el último super_admin del sistema
       const total = await countSuperAdmins();
       if (total <= 1) {
@@ -237,6 +225,16 @@ exports.updateUser = async (req, res) => {
     const newRol = req.body.rol;
     const promotingToSuper = newRol === 'super_admin' && target.rol !== 'super_admin';
     const demotingSuper = target.rol === 'super_admin' && newRol && newRol !== 'super_admin';
+
+    if (newRol && newRol !== target.rol && !isSuperAdmin(req.user)) {
+      return res.status(403).json({ message: 'Solo un Super Admin puede cambiar el rol de un usuario' });
+    }
+
+    if (demotingSuper && isProtectedSuperAdmin(target)) {
+      return res.status(403).json({
+        message: 'El Super Admin principal está protegido y no se le puede cambiar el rol',
+      });
+    }
 
     if ((promotingToSuper || (newRol === 'super_admin')) && !isSuperAdmin(req.user)) {
       return res.status(403).json({ message: 'Solo un Super Admin puede asignar el rol Super Admin' });
@@ -356,6 +354,11 @@ exports.deleteUser = async (req, res) => {
     if (isSuperAdmin(target)) {
       if (!isSuperAdmin(req.user)) {
         return res.status(403).json({ message: 'No autorizado' });
+      }
+      if (isProtectedSuperAdmin(target)) {
+        return res.status(403).json({
+          message: 'El Super Admin principal está protegido y no puede ser eliminado',
+        });
       }
       const total = await countSuperAdmins();
       if (total <= 1) {

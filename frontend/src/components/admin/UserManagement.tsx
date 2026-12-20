@@ -97,8 +97,13 @@ const UserManagement: React.FC = () => {
   const { users, pendingUsers, loading } = useAppSelector((state) => state.users);
   const { especialidades } = useAppSelector((state) => state.especialidades);
   const viewerIsSuper = isSuperAdmin(user);
-  const superAdminCount = users.filter((u) => u.rol === 'super_admin').length;
-  const canAddSuperAdmin = viewerIsSuper && superAdminCount < MAX_SUPER_ADMINS;
+  const canAddSuperAdmin = viewerIsSuper;
+  const isProtectedSuperAdmin = (target: User | null | undefined) => {
+    if (!target || target.rol !== 'super_admin') return false;
+    if ((target as any).esSuperAdminPrincipal) return true;
+    const email = String(target.email || '').trim().toLowerCase();
+    return email === 'superadmin@seprogar.com' || email === 'admin@futurgas.com';
+  };
 
   const canManageUser = (target: User) => {
     if (isSuperAdmin(target) && !viewerIsSuper) return false;
@@ -110,6 +115,7 @@ const UserManagement: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'approved' | 'pending'>('approved');
   const [editingUser, setEditingUser] = useState<User | null>(null);
   const [showEditModal, setShowEditModal] = useState(false);
+  const [showRoleChanger, setShowRoleChanger] = useState(false);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showResetPasswordModal, setShowResetPasswordModal] = useState(false);
   const [resetPasswordUserId, setResetPasswordUserId] = useState<string>('');
@@ -401,6 +407,7 @@ const UserManagement: React.FC = () => {
         ? { lat: target.ubicacionBase.lat, lng: target.ubicacionBase.lng }
         : null
     );
+    setShowRoleChanger(false);
     setShowEditModal(true);
   };
 
@@ -844,13 +851,15 @@ const UserManagement: React.FC = () => {
                                 >
                                   <Edit className="h-4 w-4" />
                                 </button>
-                                <button
-                                  onClick={() => handleDeleteUser(user._id, user.nombre)}
-                                  className="p-2 text-gray-400 hover:text-red-500 transition-colors duration-200 cursor-pointer"
-                                  title="Eliminar usuario"
-                                >
-                                  <Trash2 className="h-4 w-4" />
-                                </button>
+                                {!isProtectedSuperAdmin(user) && (
+                                  <button
+                                    onClick={() => handleDeleteUser(user._id, user.nombre)}
+                                    className="p-2 text-gray-400 hover:text-red-500 transition-colors duration-200 cursor-pointer"
+                                    title="Eliminar usuario"
+                                  >
+                                    <Trash2 className="h-4 w-4" />
+                                  </button>
+                                )}
                               </>
                             ) : (
                               <span className="text-xs text-purple-600 dark:text-purple-300 font-medium">
@@ -1128,36 +1137,72 @@ const UserManagement: React.FC = () => {
 
                 <div>
                   <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                    Rol *
+                    Rol
                   </label>
-                  <div className="relative">
-                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                      <Shield className="h-5 w-5 text-gray-400 dark:text-gray-500" />
-                    </div>
-                    <select
-                      value={formData.rol}
-                      onChange={(e) => setFormData({ ...formData, rol: e.target.value as any })}
-                      className="w-full px-3 py-2 pl-10 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white"
-                      required
-                    >
-                      <option value="usuario">Técnico</option>
-                      <option value="admin">Administrador</option>
-                      <option value="adminConsorcio">Administrador de Consorcio</option>
-                      {viewerIsSuper && (
-                        <option
-                          value="super_admin"
-                          disabled={!canAddSuperAdmin && formData.rol !== 'super_admin'}
-                        >
-                          Super Admin {canAddSuperAdmin || formData.rol === 'super_admin' ? '' : `(máx. ${MAX_SUPER_ADMINS})`}
-                        </option>
+                  <div className="flex items-center justify-between gap-3 px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700/50">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Shield className="h-4 w-4 text-gray-500 dark:text-gray-400 shrink-0" />
+                      <span className="text-sm font-medium text-gray-900 dark:text-white truncate">
+                        {roleLabel(formData.rol)}
+                      </span>
+                      {formData.rol !== editingUser.rol && (
+                        <span className="text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200 font-medium">
+                          Modificado
+                        </span>
                       )}
-                    </select>
-                    <div className="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
-                      <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                      </svg>
                     </div>
+                    {isProtectedSuperAdmin(editingUser) ? (
+                      <span className="shrink-0 text-xs px-2.5 py-1 rounded-full bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-200 font-semibold">
+                        Protegido
+                      </span>
+                    ) : viewerIsSuper ? (
+                      <button
+                        type="button"
+                        onClick={() => setShowRoleChanger((prev) => !prev)}
+                        className="shrink-0 px-3 py-1.5 text-xs font-semibold rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/50 transition-colors cursor-pointer"
+                      >
+                        {showRoleChanger ? 'Ocultar' : 'Cambiar rol'}
+                      </button>
+                    ) : null}
                   </div>
+
+                  {viewerIsSuper && showRoleChanger && !isProtectedSuperAdmin(editingUser) && (
+                    <div className="mt-2 p-3 rounded-lg border border-blue-200 dark:border-blue-800/60 bg-blue-50/50 dark:bg-blue-900/15 space-y-2.5">
+                      {editingUser.rol === 'admin' && formData.rol !== 'super_admin' && canAddSuperAdmin && (
+                        <button
+                          type="button"
+                          onClick={() => setFormData({ ...formData, rol: 'super_admin' })}
+                          className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold transition-colors cursor-pointer"
+                        >
+                          <Shield className="h-4 w-4" />
+                          Promover a Super Admin
+                        </button>
+                      )}
+                      <div className="relative">
+                        <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                          <Shield className="h-4 w-4 text-gray-400 dark:text-gray-500" />
+                        </div>
+                        <select
+                          value={formData.rol}
+                          onChange={(e) => setFormData({ ...formData, rol: e.target.value as any })}
+                          className="w-full px-3 py-2 pl-9 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 dark:text-white text-sm"
+                          required
+                        >
+                          <option value="usuario">Técnico</option>
+                          <option value="admin">Administrador</option>
+                          <option value="adminConsorcio">Administrador de Consorcio</option>
+                          <option value="super_admin">
+                            Super Admin
+                          </option>
+                        </select>
+                      </div>
+                      {formData.rol !== editingUser.rol && (
+                        <p className="text-xs text-amber-700 dark:text-amber-300">
+                          Al guardar, el rol cambiará de <strong>{roleLabel(editingUser.rol)}</strong> a <strong>{roleLabel(formData.rol)}</strong>.
+                        </p>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 {formData.rol === 'usuario' && (
