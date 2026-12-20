@@ -1,5 +1,6 @@
 const TareaLiquidacion = require('../models/TareaLiquidacion');
 const Tarea = require('../models/Tarea');
+const { resolveCuentaCliente } = require('../utils/cuentaCliente');
 const { tareaLiquidacionSchema, tareaLiquidacionUpdateSchema } = require('../utils/validators');
 const {
   generateLiquidacionesListPdf,
@@ -14,16 +15,32 @@ exports.getLiquidaciones = async (req, res) => {
       .populate({
         path: 'tarea',
         match: { tecnicos: { $exists: true, $ne: [] } },
-        select: 'numero titulo estado fechaEjecucion cliente cuentaCliente tecnicos',
-        populate: {
-          path: 'tecnicos',
-          select: 'nombre email porcentajeTecnico especialidad',
-          populate: { path: 'especialidad', select: 'nombre' },
-        }
+        select: 'numero titulo estado fechaEjecucion cliente cuentaCliente proveedor tipoResolucion informeSeguro.estadoAprobacion tecnicos',
+        populate: [
+          {
+            path: 'tecnicos',
+            select: 'nombre email porcentajeTecnico especialidad',
+            populate: { path: 'especialidad', select: 'nombre' },
+          },
+          {
+            path: 'proveedor',
+            select: 'nombre',
+          },
+        ],
       });
 
-    // Filtrar liquidaciones donde la tarea existe (match funciona como filtro)
-    const liquidacionesFiltradas = liquidaciones.filter(l => l.tarea !== null);
+    // Filtrar liquidaciones donde la tarea existe (match funciona como filtro) y adjuntar seguro resuelto
+    const liquidacionesFiltradas = liquidaciones
+      .filter((l) => l.tarea !== null)
+      .map((l) => {
+        const obj = typeof l.toObject === 'function' ? l.toObject({ virtuals: true }) : l;
+        const provNombre = obj.tarea?.proveedor?.nombre || '';
+        const seguro = resolveCuentaCliente(
+          `${provNombre} ${obj.tarea?.cliente || ''}`,
+          obj.tarea?.cuentaCliente || provNombre
+        );
+        return { ...obj, seguro };
+      });
 
     res.json({ data: liquidacionesFiltradas });
   } catch (err) {
@@ -161,6 +178,7 @@ exports.getLiquidacionesByTecnico = async (req, res) => {
           tarea: obj.tarea,
           manoObra: obj.manoObra || 0,
           materiales: obj.materiales || 0,
+          excedente: obj.excedente || 0,
           materialReal: obj.materialReal || 0,
           pagoTecnico: obj.pagoTecnico || 0,
           pago15Dias: obj.pago15Dias || 0,

@@ -58,10 +58,17 @@ const TecnicoTaskView: React.FC<TecnicoTaskViewProps> = ({
   const [descripcionTrabajo, setDescripcionTrabajo] = useState(
     task.informeSeguro?.descripcionTrabajo || ''
   );
-  const [presupuesto, setPresupuesto] = useState<string>(
-    task.informeSeguro?.presupuesto ? String(task.informeSeguro.presupuesto) : ''
+  const [manoObra, setManoObra] = useState<string>(
+    task.informeSeguro?.manoObra ? String(task.informeSeguro.manoObra) : ''
+  );
+  const [materiales, setMateriales] = useState<string>(
+    task.informeSeguro?.materiales ? String(task.informeSeguro.materiales) : ''
+  );
+  const [materialReal, setMaterialReal] = useState<string>(
+    task.informeSeguro?.materialReal ? String(task.informeSeguro.materialReal) : ''
   );
   const [savingInforme, setSavingInforme] = useState(false);
+  const [savingMaterialReal, setSavingMaterialReal] = useState(false);
   const [uploadingFotos, setUploadingFotos] = useState(false);
   const [updatingEstado, setUpdatingEstado] = useState(false);
   const [extraTab, setExtraTab] = useState<'none' | 'observaciones' | 'materiales'>('none');
@@ -69,16 +76,30 @@ const TecnicoTaskView: React.FC<TecnicoTaskViewProps> = ({
 
   useEffect(() => {
     setDescripcionTrabajo(task.informeSeguro?.descripcionTrabajo || '');
-    setPresupuesto(task.informeSeguro?.presupuesto ? String(task.informeSeguro.presupuesto) : '');
-  }, [task._id, task.informeSeguro?.descripcionTrabajo, task.informeSeguro?.presupuesto]);
+    setManoObra(task.informeSeguro?.manoObra ? String(task.informeSeguro.manoObra) : '');
+    setMateriales(task.informeSeguro?.materiales ? String(task.informeSeguro.materiales) : '');
+    setMaterialReal(task.informeSeguro?.materialReal ? String(task.informeSeguro.materialReal) : '');
+  }, [
+    task._id,
+    task.informeSeguro?.descripcionTrabajo,
+    task.informeSeguro?.manoObra,
+    task.informeSeguro?.materiales,
+    task.informeSeguro?.materialReal,
+  ]);
 
   const fotos = task.informeSeguro?.fotos || [];
+  const estadoAprobacion = task.informeSeguro?.estadoAprobacion || '';
+  const moNum = manoObra.trim() === '' ? 0 : parseFloat(manoObra) || 0;
+  const matNum = materiales.trim() === '' ? 0 : parseFloat(materiales) || 0;
+  const totalPresupuesto = moNum + matNum;
+
+  const formatARS = (v: number) =>
+    new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(v || 0);
 
   const handleSaveInforme = async (e: React.FormEvent) => {
     e.preventDefault();
-    const monto = presupuesto.trim() === '' ? 0 : parseFloat(presupuesto);
-    if (Number.isNaN(monto) || monto < 0) {
-      showError('Ingresá un presupuesto válido');
+    if (moNum < 0 || matNum < 0) {
+      showError('Ingresá montos válidos para mano de obra y materiales');
       return;
     }
 
@@ -86,14 +107,38 @@ const TecnicoTaskView: React.FC<TecnicoTaskViewProps> = ({
       setSavingInforme(true);
       await api.put(`/tareas/${task._id}/informe-seguro`, {
         descripcionTrabajo,
-        presupuesto: monto,
+        manoObra: moNum,
+        materiales: matNum,
+        presupuesto: totalPresupuesto,
+        enviarAAprobacion: true,
       });
-      showSuccess('Informe y presupuesto guardados');
+      showSuccess('Informe enviado — la tarea quedó en espera de aprobación del seguro');
       onTaskUpdated();
     } catch (error) {
       showError(getErrorMessage(error, 'Error al guardar el informe'));
     } finally {
       setSavingInforme(false);
+    }
+  };
+
+  const handleSaveMaterialReal = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const val = materialReal.trim() === '' ? 0 : parseFloat(materialReal);
+    if (Number.isNaN(val) || val < 0) {
+      showError('Ingresá un monto válido para material real');
+      return;
+    }
+    try {
+      setSavingMaterialReal(true);
+      await api.put(`/tareas/${task._id}/informe-seguro`, {
+        materialReal: val,
+      });
+      showSuccess('Material real guardado correctamente');
+      onTaskUpdated();
+    } catch (error) {
+      showError(getErrorMessage(error, 'Error al guardar el material real'));
+    } finally {
+      setSavingMaterialReal(false);
     }
   };
 
@@ -305,15 +350,93 @@ const TecnicoTaskView: React.FC<TecnicoTaskViewProps> = ({
         )}
       </div>
 
-      {/* Tarjeta principal: Fotos + Descripción del trabajo + Presupuesto */}
-      <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border-2 border-blue-200 dark:border-blue-800 p-5 space-y-5">
+      {/* Banner de estado con el seguro */}
+      {estadoAprobacion === 'en_espera' && (
+        <div className="rounded-2xl bg-amber-50 dark:bg-amber-900/20 border border-amber-300 dark:border-amber-700 p-4 text-sm text-amber-900 dark:text-amber-200 flex items-center gap-3">
+          <Clock className="h-5 w-5 text-amber-600 shrink-0" />
+          <div>
+            <p className="font-semibold">En espera de aprobación</p>
+            <p className="text-xs opacity-90">
+              Se envió el presupuesto y las fotos a administración para pasarlo al seguro.
+            </p>
+          </div>
+        </div>
+      )}
+      {estadoAprobacion === 'aceptado_seguro' && (
+        <div className="rounded-2xl bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-300 dark:border-emerald-700 p-4 text-sm text-emerald-900 dark:text-emerald-200 flex items-center gap-3">
+          <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
+          <div>
+            <p className="font-semibold">Aceptado por el seguro</p>
+            <p className="text-xs opacity-90">
+              Podés realizar el trabajo y cargar abajo el Material real gastado.
+            </p>
+          </div>
+        </div>
+      )}
+      {estadoAprobacion === 'visita' && (
+        <div className="rounded-2xl bg-orange-50 dark:bg-orange-900/20 border border-orange-300 dark:border-orange-700 p-4 text-sm text-orange-900 dark:text-orange-200 flex items-center gap-3">
+          <FileText className="h-5 w-5 text-orange-600 shrink-0" />
+          <div>
+            <p className="font-semibold">Resuelto como Visita</p>
+            <p className="text-xs opacity-90">
+              El trabajo quedó registrado como visita.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Bloque Material Real (cuando vuelve aceptado por el seguro) */}
+      {estadoAprobacion === 'aceptado_seguro' && (
+        <form
+          onSubmit={handleSaveMaterialReal}
+          className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border-2 border-emerald-300 dark:border-emerald-700 p-4 sm:p-5 space-y-3"
+        >
+          <div>
+            <h2 className="text-base font-bold text-emerald-900 dark:text-emerald-200 flex items-center gap-2">
+              <Package className="h-5 w-5 text-emerald-600" />
+              Cargar Material Real gastado
+            </h2>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+              Ingresá el monto real que gastaste en materiales al terminar el trabajo.
+            </p>
+          </div>
+          <div className="flex flex-col sm:flex-row gap-2">
+            <div className="relative flex-1">
+              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                <DollarSign className="h-4 w-4 text-gray-400" />
+              </div>
+              <input
+                type="number"
+                inputMode="decimal"
+                min="0"
+                step="any"
+                value={materialReal}
+                onChange={(e) => setMaterialReal(e.target.value)}
+                placeholder="Ej: 45000"
+                className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={savingMaterialReal}
+              className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl bg-emerald-600 text-white font-semibold text-sm hover:bg-emerald-700 active:scale-[0.99] disabled:opacity-50"
+            >
+              <Save className="h-4 w-4" />
+              {savingMaterialReal ? 'Guardando...' : 'Guardar Material Real'}
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* Tarjeta principal: Fotos + Descripción del trabajo + Mano de obra y Materiales */}
+      <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border-2 border-blue-200 dark:border-blue-800 p-4 sm:p-5 space-y-5">
         <div>
           <h2 className="text-lg font-semibold text-gray-900 dark:text-white flex items-center gap-2">
             <FileText className="h-5 w-5 text-blue-600 dark:text-blue-400" />
             Informe de Trabajo y Presupuesto
           </h2>
           <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-            Cargá las fotos, qué trabajo se va a realizar y el presupuesto estimado.
+            Cargá las fotos, la descripción del trabajo, mano de obra y materiales para enviar a aprobación.
           </p>
         </div>
 
@@ -387,25 +510,57 @@ const TecnicoTaskView: React.FC<TecnicoTaskViewProps> = ({
             />
           </div>
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-              Presupuesto ($)
-            </label>
-            <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                <DollarSign className="h-4 w-4 text-gray-400" />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                Mano de obra ($)
+              </label>
+              <div className="relative">
+                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                  <DollarSign className="h-4 w-4 text-gray-400" />
+                </div>
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  min="0"
+                  step="any"
+                  value={manoObra}
+                  onChange={(e) => setManoObra(e.target.value)}
+                  placeholder="Ej: 90000"
+                  className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
               </div>
-              <input
-                type="number"
-                inputMode="decimal"
-                min="0"
-                step="any"
-                value={presupuesto}
-                onChange={(e) => setPresupuesto(e.target.value)}
-                placeholder="Ej: 150000"
-                className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
             </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                Materiales ($)
+              </label>
+              <div className="relative">
+                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                  <DollarSign className="h-4 w-4 text-gray-400" />
+                </div>
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  min="0"
+                  step="any"
+                  value={materiales}
+                  onChange={(e) => setMateriales(e.target.value)}
+                  placeholder="Ej: 60000"
+                  className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-xl bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 px-4 py-3 flex items-center justify-between">
+            <span className="text-xs font-medium text-blue-800 dark:text-blue-200">
+              Presupuesto total (MO + Mat)
+            </span>
+            <span className="text-base font-bold text-blue-900 dark:text-white">
+              {formatARS(totalPresupuesto)}
+            </span>
           </div>
 
           <button
@@ -414,7 +569,11 @@ const TecnicoTaskView: React.FC<TecnicoTaskViewProps> = ({
             className="w-full inline-flex items-center justify-center gap-2 min-h-[48px] px-4 py-3 rounded-xl bg-emerald-600 text-white font-semibold text-sm hover:bg-emerald-700 active:scale-[0.99] disabled:opacity-50 transition-colors"
           >
             <Save className="h-4 w-4" />
-            {savingInforme ? 'Guardando...' : 'Guardar informe y presupuesto'}
+            {savingInforme
+              ? 'Guardando...'
+              : estadoAprobacion === 'en_espera'
+              ? 'Actualizar presupuesto enviado'
+              : 'Guardar y enviar a aprobación'}
           </button>
         </form>
       </div>

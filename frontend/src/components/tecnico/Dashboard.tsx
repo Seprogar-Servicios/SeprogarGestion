@@ -12,8 +12,10 @@ import {
   ChevronRight,
   RefreshCw,
   Wrench,
+  Play,
 } from 'lucide-react';
-import { showError } from '../../utils/toastUtils';
+import { showError, showSuccess } from '../../utils/toastUtils';
+import api from '../../config/api';
 import { useAppSelector } from '../../store';
 
 const TecnicoDashboard: React.FC = () => {
@@ -22,6 +24,28 @@ const TecnicoDashboard: React.FC = () => {
   const [tareas, setTareas] = useState<any[]>([]);
   const [tareasNormales, setTareasNormales] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [startingTaskId, setStartingTaskId] = useState<string | null>(null);
+
+  const handleQuickStartTask = async (e: React.MouseEvent, t: any) => {
+    e.preventDefault();
+    e.stopPropagation();
+    try {
+      setStartingTaskId(t._id);
+      await api.put(`/tareas/${t._id}`, {
+        numero: t.numero,
+        titulo: t.titulo,
+        descripcion: t.descripcion || '',
+        estado: 'en progreso',
+        fechaEjecucion: t.fechaEjecucion || '',
+      });
+      showSuccess(`Tarea "${t.titulo || t.numero}" iniciada`);
+      fetchTareasNormales();
+    } catch (error) {
+      showError(getErrorMessage(error, 'Error al iniciar la tarea'));
+    } finally {
+      setStartingTaskId(null);
+    }
+  };
   const [stats, setStats] = useState({
     total: 0,
     pendientes: 0,
@@ -354,7 +378,21 @@ const TecnicoDashboard: React.FC = () => {
                       </p>
                     )}
                   </div>
-                  <ChevronRight className="h-5 w-5 text-slate-400 shrink-0" />
+                  <div className="flex items-center gap-2 shrink-0">
+                    {t.estado === 'pendiente' && (
+                      <button
+                        type="button"
+                        disabled={startingTaskId === t._id}
+                        onClick={(e) => handleQuickStartTask(e, t)}
+                        title="Iniciar tarea rápido"
+                        className="inline-flex items-center gap-1 min-h-[40px] px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm active:scale-95 disabled:opacity-50"
+                      >
+                        <Play className="h-3.5 w-3.5 fill-current" />
+                        {startingTaskId === t._id ? '...' : 'Iniciar'}
+                      </button>
+                    )}
+                    <ChevronRight className="h-5 w-5 text-slate-400" />
+                  </div>
                 </Link>
               ))}
             </div>

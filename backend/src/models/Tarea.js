@@ -104,7 +104,16 @@ const tareaSchema = new mongoose.Schema({
   // Informe de evidencia y presupuesto cargado por el técnico (editable por admin para enviar al seguro)
   informeSeguro: {
     descripcionTrabajo: { type: String, default: '' },
+    manoObra: { type: Number, default: 0 },
+    materiales: { type: Number, default: 0 },
     presupuesto: { type: Number, default: 0 },
+    materialReal: { type: Number, default: 0 },
+    montoVisita: { type: Number, default: 0 },
+    estadoAprobacion: {
+      type: String,
+      enum: ['', 'en_espera', 'aceptado_seguro', 'visita'],
+      default: '',
+    },
     observacionesSeguro: { type: String, default: '' },
     fotos: [
       {
@@ -119,6 +128,12 @@ const tareaSchema = new mongoose.Schema({
     ],
     actualizadoAt: { type: Date, default: null },
     actualizadoPor: { type: mongoose.Schema.Types.ObjectId, ref: 'Usuario', default: null },
+  },
+  // Deduplicación de alertas push automáticas (solo admin/super_admin)
+  alertasEnviadas: {
+    retrasoInicioAt: { type: Date, default: null },
+    franjaVencidaAt: { type: Date, default: null },
+    sinTecnico1DiaAt: { type: Date, default: null },
   },
 }, {
   timestamps: true,

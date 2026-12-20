@@ -1,4 +1,5 @@
 const Tarea = require('../models/Tarea');
+const TareaLiquidacion = require('../models/TareaLiquidacion');
 const Usuario = require('../models/User');
 const Material = require('../models/Material');
 const { tareaSchema, sanitizeTareaBody } = require('../utils/validators');
@@ -305,7 +306,7 @@ exports.createTarea = async (req, res) => {
 
 /** Campos de listado (sin materiales / mensaje WhatsApp / blobs pesados). */
 const TAREA_LIST_SELECT =
-  'numero titulo descripcion estado tecnicos fechaCreacion fechaModificacion fechaEjecucion franja_horaria creadoPor cliente cuentaCliente fechaCompletado numeroTitular direccion direccionExtra entreCalles especialidad proveedor vip ubicacionMapa ubicacionDireccion origen tipoResolucion';
+  'numero titulo descripcion estado tecnicos fechaCreacion fechaModificacion fechaEjecucion franja_horaria creadoPor cliente cuentaCliente fechaCompletado numeroTitular direccion direccionExtra entreCalles especialidad proveedor vip ubicacionMapa ubicacionDireccion origen tipoResolucion informeSeguro.estadoAprobacion';
 
 const TAREA_LIST_DEFAULT_LIMIT = 500;
 const TAREA_LIST_MAX_LIMIT = 1000;
@@ -1350,33 +1351,90 @@ exports.updateInformeSeguro = async (req, res) => {
     }
 
     const isAdmin = isPrivilegedAdmin(req.user);
-    const { descripcionTrabajo, presupuesto, observacionesSeguro, tipoResolucion } = req.body || {};
+    const {
+      descripcionTrabajo,
+      manoObra,
+      materiales,
+      presupuesto,
+      materialReal,
+      enviarAAprobacion,
+      observacionesSeguro,
+      tipoResolucion,
+      estadoAprobacion,
+    } = req.body || {};
 
     if (!tarea.informeSeguro) {
       tarea.informeSeguro = {
         descripcionTrabajo: '',
+        manoObra: 0,
+        materiales: 0,
         presupuesto: 0,
+        materialReal: 0,
+        montoVisita: 0,
+        estadoAprobacion: '',
         observacionesSeguro: '',
         fotos: [],
       };
     }
 
+    const parseNonNeg = (raw, label) => {
+      if (raw === '' || raw === null) return 0;
+      const num = Number(raw);
+      if (Number.isNaN(num) || num < 0) {
+        const err = new Error(`${label} debe ser un número mayor o igual a 0`);
+        err.statusCode = 400;
+        throw err;
+      }
+      return num;
+    };
+
     if (descripcionTrabajo !== undefined) {
       tarea.informeSeguro.descripcionTrabajo = String(descripcionTrabajo);
     }
 
-    if (presupuesto !== undefined && presupuesto !== '') {
-      const num = Number(presupuesto);
-      if (Number.isNaN(num) || num < 0) {
-        return res.status(400).json({ message: 'El presupuesto debe ser un número mayor o igual a 0' });
+    let liqSync = {};
+
+    if (manoObra !== undefined) {
+      const val = parseNonNeg(manoObra, 'La mano de obra');
+      tarea.informeSeguro.manoObra = val;
+      liqSync.manoObra = val;
+    }
+
+    if (materiales !== undefined) {
+      const val = parseNonNeg(materiales, 'El monto de materiales');
+      tarea.informeSeguro.materiales = val;
+      liqSync.materiales = val;
+    }
+
+    if (manoObra !== undefined || materiales !== undefined) {
+      tarea.informeSeguro.presupuesto =
+        (tarea.informeSeguro.manoObra || 0) + (tarea.informeSeguro.materiales || 0);
+    } else if (presupuesto !== undefined) {
+      tarea.informeSeguro.presupuesto = parseNonNeg(presupuesto, 'El presupuesto');
+    }
+
+    if (materialReal !== undefined) {
+      const val = parseNonNeg(materialReal, 'El material real');
+      tarea.informeSeguro.materialReal = val;
+      liqSync.materialReal = val;
+    }
+
+    // Cuando el técnico envía todo al seguro, pasa a "en_espera" (sin pisar si ya fue resuelta)
+    if (enviarAAprobacion === true) {
+      if (!tarea.informeSeguro.estadoAprobacion || tarea.informeSeguro.estadoAprobacion === 'en_espera') {
+        tarea.informeSeguro.estadoAprobacion = 'en_espera';
       }
-      tarea.informeSeguro.presupuesto = num;
-    } else if (presupuesto === '') {
-      tarea.informeSeguro.presupuesto = 0;
     }
 
     if (observacionesSeguro !== undefined && isAdmin) {
       tarea.informeSeguro.observacionesSeguro = String(observacionesSeguro);
+    }
+
+    if (estadoAprobacion !== undefined && isAdmin) {
+      if (!['', 'en_espera', 'aceptado_seguro', 'visita'].includes(estadoAprobacion)) {
+        return res.status(400).json({ message: 'Valor de estadoAprobacion inválido' });
+      }
+      tarea.informeSeguro.estadoAprobacion = estadoAprobacion;
     }
 
     if (tipoResolucion !== undefined && isAdmin) {
@@ -1391,6 +1449,16 @@ exports.updateInformeSeguro = async (req, res) => {
     tarea.fechaModificacion = new Date();
 
     await tarea.save();
+
+    // Sincronizar MO, Materiales y/o Material Real con TareaLiquidacion (lógica del Excel)
+    if (Object.keys(liqSync).length > 0) {
+      let liq = await TareaLiquidacion.findOne({ tarea: tarea._id });
+      if (!liq) liq = new TareaLiquidacion({ tarea: tarea._id });
+      if (liqSync.manoObra !== undefined) liq.manoObra = liqSync.manoObra;
+      if (liqSync.materiales !== undefined) liq.materiales = liqSync.materiales;
+      if (liqSync.materialReal !== undefined) liq.materialReal = liqSync.materialReal;
+      await liq.save();
+    }
 
     const populated = await Tarea.findById(tarea._id)
       .populate({
@@ -1408,8 +1476,124 @@ exports.updateInformeSeguro = async (req, res) => {
       data: sanitizeTareasProveedor(populated, req.user),
     });
   } catch (err) {
+    if (err.statusCode === 400) {
+      return res.status(400).json({ message: err.message });
+    }
     console.error('Error al actualizar informe de seguro:', err);
     res.status(500).json({ message: 'Error al actualizar informe', error: err.message });
+  }
+};
+
+// Resolución del seguro (solo admin/super_admin): Aceptado por seguro (cobertura + excedente) o Visita (monto con % técnico/empresa)
+exports.resolverSeguro = async (req, res) => {
+  try {
+    if (!isPrivilegedAdmin(req.user)) {
+      return res.status(403).json({ message: 'Solo administradores pueden resolver el estado del seguro' });
+    }
+
+    const tarea = await Tarea.findById(req.params.id);
+    if (!tarea) return res.status(404).json({ message: 'Tarea no encontrada' });
+
+    const { decision, cobertura, excedente, montoVisita, manoObra, materiales } = req.body || {};
+    if (!['aceptado_seguro', 'visita', 'en_espera'].includes(decision)) {
+      return res.status(400).json({ message: 'Decisión inválida (usar aceptado_seguro, visita o en_espera)' });
+    }
+
+    if (!tarea.informeSeguro) {
+      tarea.informeSeguro = {
+        descripcionTrabajo: '',
+        manoObra: 0,
+        materiales: 0,
+        presupuesto: 0,
+        materialReal: 0,
+        montoVisita: 0,
+        estadoAprobacion: '',
+        observacionesSeguro: '',
+        fotos: [],
+      };
+    }
+
+    const toNum = (v) => {
+      const n = Number(v);
+      return Number.isFinite(n) && n >= 0 ? n : 0;
+    };
+
+    let liq = await TareaLiquidacion.findOne({ tarea: tarea._id });
+    if (!liq) liq = new TareaLiquidacion({ tarea: tarea._id });
+
+    if (decision === 'aceptado_seguro') {
+      const mo = manoObra !== undefined ? toNum(manoObra) : (tarea.informeSeguro.manoObra || liq.manoObra || 0);
+      const mat = materiales !== undefined ? toNum(materiales) : (tarea.informeSeguro.materiales || liq.materiales || 0);
+      const cob = toNum(cobertura);
+      const exc = toNum(excedente);
+
+      tarea.tipoResolucion = 'por_seguro';
+      tarea.informeSeguro.estadoAprobacion = 'aceptado_seguro';
+      tarea.informeSeguro.manoObra = mo;
+      tarea.informeSeguro.materiales = mat;
+      tarea.informeSeguro.presupuesto = mo + mat;
+
+      liq.manoObra = mo;
+      liq.materiales = mat;
+      liq.cobertura = cob;
+      liq.excedente = exc;
+      await liq.save();
+    } else if (decision === 'visita') {
+      const visita = toNum(montoVisita);
+      if (visita <= 0) {
+        return res.status(400).json({ message: 'Ingresá un monto de visita mayor a 0' });
+      }
+      tarea.tipoResolucion = 'visita';
+      tarea.informeSeguro.estadoAprobacion = 'visita';
+      tarea.informeSeguro.montoVisita = visita;
+
+      // Visita: se liquida como MO = visita, Mat = 0, Cob = visita, Exc = 0 (aplica % técnico y resto Futurgas, ej. 65% / 35%)
+      liq.manoObra = visita;
+      liq.materiales = 0;
+      liq.cobertura = visita;
+      liq.excedente = 0;
+      liq.materialReal = 0;
+      liq.boletasMateriales = 0;
+      await liq.save();
+    } else {
+      tarea.tipoResolucion = '';
+      tarea.informeSeguro.estadoAprobacion = 'en_espera';
+    }
+
+    tarea.informeSeguro.actualizadoAt = new Date();
+    tarea.informeSeguro.actualizadoPor = req.user._id;
+    tarea.fechaModificacion = new Date();
+    await tarea.save();
+
+    const populated = await Tarea.findById(tarea._id)
+      .populate({
+        path: 'tecnicos',
+        select: 'nombre email telefono color especialidad porcentajeTecnico localidad',
+        populate: { path: 'especialidad', select: 'nombre' },
+      })
+      .populate('especialidad', 'nombre')
+      .populate('proveedor', 'nombre')
+      .populate('creadoPor', 'nombre email');
+
+    const populatedLiq = await TareaLiquidacion.findById(liq._id).populate({
+      path: 'tarea',
+      populate: { path: 'tecnicos', select: 'nombre email porcentajeTecnico' },
+    });
+
+    res.json({
+      success: true,
+      message:
+        decision === 'aceptado_seguro'
+          ? 'Marcada como aceptada por el seguro y liquidación actualizada'
+          : decision === 'visita'
+          ? 'Resuelta como visita y liquidación actualizada'
+          : 'Devuelta a espera de aprobación',
+      data: populated,
+      liquidacion: populatedLiq,
+    });
+  } catch (err) {
+    console.error('Error al resolver estado del seguro:', err);
+    res.status(500).json({ message: 'Error al resolver estado del seguro', error: err.message });
   }
 };
 

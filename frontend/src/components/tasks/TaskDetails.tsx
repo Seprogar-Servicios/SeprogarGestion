@@ -38,6 +38,7 @@ import TaskLiquidacion from './TaskLiquidacion';
 import TecnicoTaskView from './TecnicoTaskView';
 import InformeSeguroModal from './InformeSeguroModal';
 import InformeSeguroTab from './InformeSeguroTab';
+import InformeSeguroQuickPanel from './InformeSeguroQuickPanel';
 import AddressAutocomplete from '../common/AddressAutocomplete';
 import TecnicoMultiSelect from '../common/TecnicoMultiSelect';
 import type { RootState } from '../../store';
@@ -232,10 +233,10 @@ const TaskDetails: React.FC = () => {
                 lng: formData.ubicacionMapa.lng,
                 fuente: 'direccion' as const,
               },
-                ubicacionDireccion: {
-                  lat: formData.ubicacionMapa.lat,
-                  lng: formData.ubicacionMapa.lng,
-                },
+              ubicacionDireccion: {
+                lat: formData.ubicacionMapa.lat,
+                lng: formData.ubicacionMapa.lng,
+              },
             }
           : { ubicacionDireccion: null }),
       };
@@ -647,6 +648,17 @@ const TaskDetails: React.FC = () => {
           />
         ) : (
           <>
+            {/* Acceso rápido para Admin/Super Admin: Presupuesto del técnico, texto para seguro y resolución */}
+            {isAdminRole(user) && (
+              <InformeSeguroQuickPanel
+                task={currentTask}
+                onUpdated={() => {
+                  if (id) dispatch(fetchTaskById(id));
+                }}
+                onOpenFullTab={() => setActiveTab('seguro')}
+              />
+            )}
+
             {/* Content Grid */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               {/* Left Column */}
@@ -1085,9 +1097,9 @@ const TaskDetails: React.FC = () => {
                           direccion: s.label,
                           ubicacionMapa: {
                             lat: s.lat,
-                              lng: s.lng,
-                              fuente: 'direccion',
-                            },
+                            lng: s.lng,
+                            fuente: 'direccion',
+                          } as any,
                         })
                       }
                     />

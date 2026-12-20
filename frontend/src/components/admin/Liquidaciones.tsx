@@ -7,6 +7,7 @@ import type { TareaLiquidacion } from '../../types';
 import api from '../../config/api';
 import AdminPageHeader from '../common/AdminPageHeader';
 import { showError } from '../../utils/toastUtils';
+import InformeFinancieroMaestro from './InformeFinancieroMaestro';
 
 const currencyFormatter = new Intl.NumberFormat('es-AR', {
   style: 'currency',
@@ -146,11 +147,33 @@ interface LiquidacionRowProps {
   onSaveCell: (id: string, field: EditableField, numericValue: number) => Promise<void>;
 }
 
+const resolveSeguroLabel = (l: TareaLiquidacion): string => {
+  if (l.seguro && l.seguro !== 'Sin clasificar') return l.seguro;
+  const prov =
+    typeof l.tarea?.proveedor === 'object' && l.tarea?.proveedor
+      ? l.tarea.proveedor.nombre || ''
+      : '';
+  const cc = (l.tarea?.cuentaCliente || prov || '').trim();
+  return cc || 'Sin clasificar';
+};
+
 const LiquidacionRow: React.FC<LiquidacionRowProps> = React.memo(({ liquidacion, onSaveCell }) => {
+  const seguroLabel = resolveSeguroLabel(liquidacion);
+  const seguroBadge =
+    seguroLabel === 'IKE'
+      ? 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300'
+      : seguroLabel === 'VAITTY'
+      ? 'bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300'
+      : 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200';
   return (
     <tr className="hover:bg-gray-50 dark:hover:bg-gray-700/60 transition-colors">
       <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-white">
         {liquidacion.tarea?.numero}
+      </td>
+      <td className="px-4 py-3 whitespace-nowrap text-xs">
+        <span className={`px-2 py-0.5 rounded-full font-semibold ${seguroBadge}`}>
+          {seguroLabel}
+        </span>
       </td>
       <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-white">
         {liquidacion.tarea?.cliente}
@@ -196,7 +219,9 @@ const Liquidaciones: React.FC = () => {
 
   const [filterTecnico, setFilterTecnico] = useState('');
   const [filterMes, setFilterMes] = useState('');
+  const [filterSeguro, setFilterSeguro] = useState('');
   const [showCalculoMensual, setShowCalculoMensual] = useState(false);
+  const [activeView, setActiveView] = useState<'liquidaciones' | 'maestro'>('liquidaciones');
 
   useEffect(() => {
     dispatch(fetchLiquidaciones());
@@ -220,13 +245,20 @@ const Liquidaciones: React.FC = () => {
 
   const handleResetFilters = () => {
     setFilterMes('');
+    setFilterSeguro('');
     setShowCalculoMensual(false);
     if (tecnicos.length > 0) {
       setFilterTecnico(tecnicos[0]);
     }
   };
 
-  const filteredLiquidaciones = useMemo(
+  const segurosDisponibles = useMemo(() => {
+    const set = new Set<string>();
+    liquidaciones.forEach((l) => set.add(resolveSeguroLabel(l)));
+    return Array.from(set).sort();
+  }, [liquidaciones]);
+
+  const filteredByTecnicoYMes = useMemo(
     () =>
       liquidaciones.filter((liquidacion) => {
         const matchesTecnico =
@@ -238,6 +270,55 @@ const Liquidaciones: React.FC = () => {
         return matchesTecnico && matchesMes;
       }),
     [liquidaciones, filterTecnico, filterMes]
+  );
+
+  // Totales discriminados por seguro (IKE vs otro seguro)
+  const totalsBySeguro = useMemo(() => {
+    const map: Record<
+      string,
+      {
+        seguro: string;
+        count: number;
+        totalPresupuesto: number;
+        cobertura: number;
+        excedente: number;
+        pagoTecnico: number;
+        futurgas: number;
+        gananciaFuturgas: number;
+      }
+    > = {};
+    filteredByTecnicoYMes.forEach((l) => {
+      const seg = resolveSeguroLabel(l);
+      if (!map[seg]) {
+        map[seg] = {
+          seguro: seg,
+          count: 0,
+          totalPresupuesto: 0,
+          cobertura: 0,
+          excedente: 0,
+          pagoTecnico: 0,
+          futurgas: 0,
+          gananciaFuturgas: 0,
+        };
+      }
+      map[seg].count += 1;
+      map[seg].totalPresupuesto += l.totalPresupuesto || 0;
+      map[seg].cobertura += l.cobertura || 0;
+      map[seg].excedente += l.excedente || 0;
+      map[seg].pagoTecnico += l.pagoTecnico || 0;
+      map[seg].futurgas += l.futurgas || 0;
+      map[seg].gananciaFuturgas += l.gananciaFuturgas || 0;
+    });
+    return Object.values(map).sort((a, b) => b.cobertura - a.cobertura);
+  }, [filteredByTecnicoYMes]);
+
+  const filteredLiquidaciones = useMemo(
+    () =>
+      filteredByTecnicoYMes.filter((liquidacion) => {
+        if (!filterSeguro) return true;
+        return resolveSeguroLabel(liquidacion) === filterSeguro;
+      }),
+    [filteredByTecnicoYMes, filterSeguro]
   );
 
   const groupedByTecnico = useMemo(
@@ -390,6 +471,36 @@ const Liquidaciones: React.FC = () => {
         }
       />
 
+      {/* Selector de vista: Liquidaciones por tarea vs Informe Maestro (50/25/25 + Gastos) */}
+      <div className="inline-flex rounded-xl bg-slate-100 dark:bg-gray-800 p-1 border border-slate-200 dark:border-slate-700">
+        <button
+          type="button"
+          onClick={() => setActiveView('liquidaciones')}
+          className={`px-4 py-2 rounded-lg text-sm font-semibold transition-colors ${
+            activeView === 'liquidaciones'
+              ? 'bg-white dark:bg-gray-700 text-blue-600 dark:text-blue-300 shadow-sm'
+              : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+          }`}
+        >
+          Liquidaciones por Tarea
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveView('maestro')}
+          className={`px-4 py-2 rounded-lg text-sm font-semibold transition-colors ${
+            activeView === 'maestro'
+              ? 'bg-white dark:bg-gray-700 text-blue-600 dark:text-blue-300 shadow-sm'
+              : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+          }`}
+        >
+          Informe Maestro (Gastos y 50/25/25)
+        </button>
+      </div>
+
+      {activeView === 'maestro' ? (
+        <InformeFinancieroMaestro />
+      ) : (
+      <>
       {/* Filters */}
       <div className="bg-white dark:bg-gray-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6">
         <div className="flex flex-col md:flex-row gap-4 items-end">
@@ -406,6 +517,7 @@ const Liquidaciones: React.FC = () => {
                 onChange={(e) => setFilterTecnico(e.target.value)}
                 className="block w-full pl-10 pr-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
               >
+                <option value="">Todos los técnicos</option>
                 {tecnicos.map((tecnico) => (
                   <option key={tecnico} value={tecnico}>
                     {tecnico}
@@ -413,6 +525,23 @@ const Liquidaciones: React.FC = () => {
                 ))}
               </select>
             </div>
+          </div>
+          <div className="flex-1 w-full">
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              Seguro / Cuenta
+            </label>
+            <select
+              value={filterSeguro}
+              onChange={(e) => setFilterSeguro(e.target.value)}
+              className="block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
+            >
+              <option value="">Todos los seguros</option>
+              {segurosDisponibles.map((seg) => (
+                <option key={seg} value={seg}>
+                  {seg}
+                </option>
+              ))}
+            </select>
           </div>
           <div className="flex-1 w-full">
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
@@ -444,6 +573,59 @@ const Liquidaciones: React.FC = () => {
         </div>
       </div>
 
+      {/* Resumen discriminado por Seguro (IKE vs otros seguros) */}
+      {totalsBySeguro.length > 0 && (
+        <div className="space-y-2">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            Cálculo discriminado por Seguro / Cuenta
+          </h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            {totalsBySeguro.map((item) => {
+              const selected = filterSeguro === item.seguro;
+              return (
+                <button
+                  key={item.seguro}
+                  type="button"
+                  onClick={() => setFilterSeguro(selected ? '' : item.seguro)}
+                  className={`text-left rounded-2xl border p-4 transition-all ${
+                    selected
+                      ? 'border-blue-500 ring-2 ring-blue-500/20 bg-blue-50/50 dark:bg-blue-900/20'
+                      : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800 hover:border-blue-300 dark:hover:border-blue-700'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2 mb-3">
+                    <span className="text-sm font-bold text-slate-900 dark:text-white">
+                      {item.seguro}
+                    </span>
+                    <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
+                      {item.count} {item.count === 1 ? 'tarea' : 'tareas'}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-y-1.5 gap-x-3 text-xs">
+                    <div className="text-slate-500 dark:text-slate-400">Cobertura:</div>
+                    <div className="text-right font-semibold text-blue-700 dark:text-blue-300">
+                      {formatCurrency(item.cobertura)}
+                    </div>
+                    <div className="text-slate-500 dark:text-slate-400">Excedente:</div>
+                    <div className="text-right font-semibold text-slate-900 dark:text-white">
+                      {formatCurrency(item.excedente)}
+                    </div>
+                    <div className="text-slate-500 dark:text-slate-400">Pago Técnico:</div>
+                    <div className="text-right font-semibold text-emerald-700 dark:text-emerald-400">
+                      {formatCurrency(item.pagoTecnico)}
+                    </div>
+                    <div className="text-slate-500 dark:text-slate-400">Ganancia Futurgas:</div>
+                    <div className="text-right font-bold text-indigo-700 dark:text-indigo-300">
+                      {formatCurrency(item.gananciaFuturgas)}
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Table */}
       <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg overflow-hidden">
         <div className="overflow-x-auto max-h-[600px] overflow-y-auto">
@@ -452,6 +634,9 @@ const Liquidaciones: React.FC = () => {
               <tr>
                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                   Número
+                </th>
+                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  Seguro
                 </th>
                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                   Cliente
@@ -530,7 +715,7 @@ const Liquidaciones: React.FC = () => {
                   {/* Técnico Header */}
                   <tr className="bg-gray-100 dark:bg-gray-900">
                     <td
-                      colSpan={17}
+                      colSpan={18}
                       className="px-4 py-2 text-sm font-semibold text-gray-900 dark:text-white"
                     >
                       {tecnico} ({list.length} tareas)
@@ -550,7 +735,7 @@ const Liquidaciones: React.FC = () => {
               {showCalculoMensual && (
                 <tr className="bg-gradient-to-r from-green-500 to-emerald-600 dark:from-green-600 dark:to-emerald-700 border-t-4 border-green-700 dark:border-green-800 shadow-lg">
                   <td
-                    colSpan={4}
+                    colSpan={5}
                     className="px-6 py-4 text-left text-sm font-extrabold text-white uppercase tracking-wider"
                   >
                     <div className="flex items-center gap-2">
@@ -610,6 +795,8 @@ const Liquidaciones: React.FC = () => {
           </table>
         </div>
       </div>
+      </>
+      )}
     </div>
   );
 };

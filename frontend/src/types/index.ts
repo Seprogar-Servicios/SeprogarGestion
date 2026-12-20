@@ -70,7 +70,12 @@ export interface Task {
   /** Informe de evidencia y presupuesto cargado por el técnico (editable por admin para seguro). */
   informeSeguro?: {
     descripcionTrabajo?: string;
+    manoObra?: number;
+    materiales?: number;
     presupuesto?: number;
+    materialReal?: number;
+    montoVisita?: number;
+    estadoAprobacion?: '' | 'en_espera' | 'aceptado_seguro' | 'visita';
     observacionesSeguro?: string;
     fotos?: Array<{
       _id?: string;
@@ -392,6 +397,9 @@ export interface TareaLiquidacion {
     direccion: string;
     estado: string;
     fechaEjecucion: string;
+    cuentaCliente?: string;
+    proveedor?: { _id?: string; nombre?: string } | string | null;
+    tipoResolucion?: '' | 'por_seguro' | 'visita';
     tecnicos: Array<{
       _id: string;
       nombre: string;
@@ -399,6 +407,8 @@ export interface TareaLiquidacion {
       porcentajeTecnico: number;
     }>;
   };
+  /** Seguro resuelto por el backend (IKE, VAITTY, MDO, Particular, etc.) */
+  seguro?: string;
   manoObra: number;
   materiales: number;
   cobertura: number;

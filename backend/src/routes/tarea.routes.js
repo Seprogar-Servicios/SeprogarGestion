@@ -20,8 +20,9 @@ router.get('/mapa-dia', authorizeRoles('admin'), tareaCtrl.getMapaDia);
 router.post('/recomendar-tecnicos', authorizeRoles('admin'), tareaCtrl.recomendarTecnicos);
 router.get('/numero/:numero', tareaCtrl.getTareaByNumero);
 
-// Informe de evidencia y presupuesto (técnico asignado y admin/super_admin) + PDF para seguro (solo admin/super_admin)
+// Informe de evidencia y presupuesto (técnico asignado y admin/super_admin) + resolución y PDF para seguro (solo admin/super_admin)
 router.put('/:id/informe-seguro', tareaCtrl.updateInformeSeguro);
+router.put('/:id/resolucion-seguro', authorizeRoles('admin'), tareaCtrl.resolverSeguro);
 router.post('/:id/informe-seguro/fotos', uploadFotosEvidencia, handleUploadError, tareaCtrl.uploadInformeSeguroFotos);
 router.get('/:id/informe-seguro/fotos/:filename', tareaCtrl.getInformeSeguroFoto);
 router.delete('/:id/informe-seguro/fotos/:filename', tareaCtrl.deleteInformeSeguroFoto);

@@ -160,6 +160,7 @@ app.use('/api/proveedores', require('./routes/proveedor.routes'));
 app.use('/api/categorias-materiales', require('./routes/categoriaMaterial.routes'));
 app.use('/api/materiales', require('./routes/material.routes'));
 app.use('/api/liquidaciones', require('./routes/tareaLiquidacion.routes'));
+app.use('/api/informe-maestro', require('./routes/informeMaestro.routes'));
 app.use('/api/tarea-materiales', require('./routes/tareaMaterial.routes'));
 app.use('/api/motivos-pago', require('./routes/motivoPago.routes'));
 app.use('/api/pagos-manuales', require('./routes/pagoManual.routes'));
@@ -195,6 +196,8 @@ app.use((err, req, res, next) => {
 const PORT = process.env.PORT || 4000;
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
-  // Iniciar jobs automáticos
-  agenda.start();
+  // Iniciar jobs automáticos (incluye alertas de franja horaria y tareas sin técnico)
+  agenda.startAgendaJobs().catch((err) => {
+    console.error('Error iniciando Agenda.js:', err.message);
+  });
 });
