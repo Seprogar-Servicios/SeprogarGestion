@@ -21,6 +21,9 @@ const InformeSeguroTab: React.FC<InformeSeguroTabProps> = ({ task, onUpdated }) 
   const [materiales, setMateriales] = useState<string>(
     task.informeSeguro?.materiales ? String(task.informeSeguro.materiales) : ''
   );
+  const [materialReal, setMaterialReal] = useState<string>(
+    task.informeSeguro?.materialReal ? String(task.informeSeguro.materialReal) : ''
+  );
   const [presupuesto, setPresupuesto] = useState<string>(
     task.informeSeguro?.presupuesto ? String(task.informeSeguro.presupuesto) : ''
   );
@@ -39,6 +42,7 @@ const InformeSeguroTab: React.FC<InformeSeguroTabProps> = ({ task, onUpdated }) 
     setDescripcionTrabajo(task.informeSeguro?.descripcionTrabajo || '');
     setManoObra(task.informeSeguro?.manoObra ? String(task.informeSeguro.manoObra) : '');
     setMateriales(task.informeSeguro?.materiales ? String(task.informeSeguro.materiales) : '');
+    setMaterialReal(task.informeSeguro?.materialReal ? String(task.informeSeguro.materialReal) : '');
     setPresupuesto(task.informeSeguro?.presupuesto ? String(task.informeSeguro.presupuesto) : '');
     setObservacionesSeguro(task.informeSeguro?.observacionesSeguro || '');
     setTipoResolucion(task.tipoResolucion || '');
@@ -69,9 +73,15 @@ const InformeSeguroTab: React.FC<InformeSeguroTabProps> = ({ task, onUpdated }) 
   const saveChanges = async (): Promise<boolean> => {
     const mo = manoObra.trim() === '' ? 0 : parseFloat(manoObra);
     const mat = materiales.trim() === '' ? 0 : parseFloat(materiales);
+    const matReal = materialReal.trim() === '' ? 0 : parseFloat(materialReal);
     const monto = presupuesto.trim() === '' ? mo + mat : parseFloat(presupuesto);
-    if (Number.isNaN(mo) || mo < 0 || Number.isNaN(mat) || mat < 0 || Number.isNaN(monto) || monto < 0) {
-      showError('Ingresá montos válidos (mano de obra, materiales y presupuesto)');
+    if (
+      Number.isNaN(mo) || mo < 0 ||
+      Number.isNaN(mat) || mat < 0 ||
+      Number.isNaN(matReal) || matReal < 0 ||
+      Number.isNaN(monto) || monto < 0
+    ) {
+      showError('Ingresá montos válidos (mano de obra, materiales, material real y presupuesto)');
       return false;
     }
 
@@ -81,6 +91,7 @@ const InformeSeguroTab: React.FC<InformeSeguroTabProps> = ({ task, onUpdated }) 
         descripcionTrabajo,
         manoObra: mo,
         materiales: mat,
+        materialReal: matReal,
         presupuesto: monto,
         observacionesSeguro,
         tipoResolucion,
@@ -288,6 +299,26 @@ const InformeSeguroTab: React.FC<InformeSeguroTabProps> = ({ task, onUpdated }) 
                   className="w-full pl-9 pr-3 py-2.5 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm font-semibold"
                 />
               </div>
+            </div>
+          </div>
+
+          <div className="max-w-xs">
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              Material Real ($) <span className="text-xs text-gray-400 font-normal">(editable por admin)</span>
+            </label>
+            <div className="relative">
+              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                <DollarSign className="h-4 w-4 text-gray-400" />
+              </div>
+              <input
+                type="number"
+                min="0"
+                step="any"
+                value={materialReal}
+                onChange={(e) => setMaterialReal(e.target.value)}
+                placeholder="0"
+                className="w-full pl-9 pr-3 py-2.5 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm"
+              />
             </div>
           </div>
           <p className="text-xs text-gray-500 dark:text-gray-400 -mt-2">

@@ -513,7 +513,7 @@ const agregarMaterialTecnicoDesdeLista = async (req, res) => {
 const actualizarMaterialTarea = async (req, res) => {
   try {
     const { tareaId, materialId } = req.params;
-    const { cantidad, precio, observaciones } = req.body;
+    const { nombre, cantidad, precio, observaciones } = req.body;
     const userId = req.user._id;
     const userRole = req.user.rol;
 
@@ -552,6 +552,7 @@ const actualizarMaterialTarea = async (req, res) => {
     }
 
     // Actualizar campos
+    if (typeof nombre === 'string' && nombre.trim()) materialTarea.nombre = nombre.trim();
     if (cantidad !== undefined) materialTarea.cantidad = cantidad;
     if (precio !== undefined) materialTarea.precio = precio;
     if (observaciones !== undefined) materialTarea.observaciones = observaciones;

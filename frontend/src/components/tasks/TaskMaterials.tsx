@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 import api from '../../config/api';
 import { showSuccess, showError } from '../../utils/toastUtils';
 import { preventEnterSubmit } from '../../utils/formGuards';
-import { Package, Plus, Download, CheckCircle, XCircle, Clock, Eye, X, Trash } from 'lucide-react';
+import { Package, Plus, Download, CheckCircle, XCircle, Clock, Eye, X, Trash, Edit2, Save } from 'lucide-react';
 import type { MaterialTarea } from '../../types';
 import { isAdminRole } from '../../utils/roles';
 
@@ -30,6 +30,49 @@ const TaskMaterials: React.FC<TaskMaterialsProps> = ({ taskId, userRole, userId,
     observaciones: '',
     comprobante: null as File | null,
   });
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editForm, setEditForm] = useState({
+    nombre: '',
+    cantidad: '1',
+    precio: '0',
+    observaciones: '',
+  });
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  const startEdit = (material: MaterialTarea) => {
+    setEditingId(material._id);
+    setEditForm({
+      nombre: material.nombre || '',
+      cantidad: String(material.cantidad ?? 1),
+      precio: String(material.precio ?? 0),
+      observaciones: material.observaciones || '',
+    });
+  };
+
+  const handleSaveEdit = async (materialId: string) => {
+    const precioNum = parseFloat(editForm.precio);
+    const cantidadNum = parseFloat(editForm.cantidad);
+    if (Number.isNaN(precioNum) || precioNum < 0 || Number.isNaN(cantidadNum) || cantidadNum <= 0) {
+      showError('Ingresá una cantidad y un precio válidos');
+      return;
+    }
+    try {
+      setSavingEdit(true);
+      await api.put(`/tarea-materiales/tarea/${taskId}/material/${materialId}`, {
+        nombre: editForm.nombre.trim() || 'Materiales',
+        cantidad: cantidadNum,
+        precio: precioNum,
+        observaciones: editForm.observaciones,
+      });
+      showSuccess('Material actualizado y sincronizado con liquidación');
+      setEditingId(null);
+      fetchMateriales();
+    } catch (error) {
+      showError(getErrorMessage(error, 'Error al actualizar el material'));
+    } finally {
+      setSavingEdit(false);
+    }
+  };
 
   const isTecnicoAsignado = taskTechnicians?.some(
     (tec) => (typeof tec === 'object' ? tec._id : tec) === userId
@@ -331,16 +374,83 @@ const TaskMaterials: React.FC<TaskMaterialsProps> = ({ taskId, userRole, userId,
                   </div>
 
                   {canDelete && (
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteMaterial(material._id, material.nombre || 'Materiales')}
-                      className="p-2 text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-md transition-colors"
-                      title="Eliminar material"
-                    >
-                      <Trash className="h-4 w-4" />
-                    </button>
+                    <div className="flex items-center gap-1 shrink-0">
+                      {isAdmin && (
+                        <button
+                          type="button"
+                          onClick={() => (editingId === material._id ? setEditingId(null) : startEdit(material))}
+                          className="p-2 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-md transition-colors cursor-pointer"
+                          title="Editar material"
+                        >
+                          <Edit2 className="h-4 w-4" />
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteMaterial(material._id, material.nombre || 'Materiales')}
+                        className="p-2 text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-md transition-colors cursor-pointer"
+                        title="Eliminar material"
+                      >
+                        <Trash className="h-4 w-4" />
+                      </button>
+                    </div>
                   )}
                 </div>
+
+                {isAdmin && editingId === material._id && (
+                  <div className="mt-3 pt-3 border-t border-gray-200 dark:border-gray-700 grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+                    <input
+                      type="text"
+                      value={editForm.nombre}
+                      onChange={(e) => setEditForm({ ...editForm, nombre: e.target.value })}
+                      placeholder="Nombre del material"
+                      className="sm:col-span-2 px-3 py-1.5 text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                    />
+                    <input
+                      type="number"
+                      min="1"
+                      step="any"
+                      value={editForm.cantidad}
+                      onChange={(e) => setEditForm({ ...editForm, cantidad: e.target.value })}
+                      placeholder="Cant."
+                      className="px-3 py-1.5 text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                    />
+                    <input
+                      type="number"
+                      min="0"
+                      step="any"
+                      value={editForm.precio}
+                      onChange={(e) => setEditForm({ ...editForm, precio: e.target.value })}
+                      placeholder="Precio ($)"
+                      className="px-3 py-1.5 text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                    />
+                    <input
+                      type="text"
+                      value={editForm.observaciones}
+                      onChange={(e) => setEditForm({ ...editForm, observaciones: e.target.value })}
+                      placeholder="Observaciones (opcional)"
+                      className="sm:col-span-2 px-3 py-1.5 text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                    />
+                    <div className="sm:col-span-2 flex items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setEditingId(null)}
+                        className="px-3 py-1.5 text-xs font-medium rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-200 cursor-pointer"
+                      >
+                        Cancelar
+                      </button>
+                      <button
+                        type="button"
+                        disabled={savingEdit}
+                        onClick={() => handleSaveEdit(material._id)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-blue-600 hover:bg-blue-700 text-white disabled:opacity-60 cursor-pointer"
+                      >
+                        <Save className="h-3.5 w-3.5" />
+                        {savingEdit ? 'Guardando...' : 'Guardar'}
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             );
           })}
