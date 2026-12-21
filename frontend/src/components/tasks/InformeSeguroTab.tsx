@@ -15,6 +15,12 @@ const InformeSeguroTab: React.FC<InformeSeguroTabProps> = ({ task, onUpdated }) 
   const [descripcionTrabajo, setDescripcionTrabajo] = useState(
     task.informeSeguro?.descripcionTrabajo || ''
   );
+  const [manoObra, setManoObra] = useState<string>(
+    task.informeSeguro?.manoObra ? String(task.informeSeguro.manoObra) : ''
+  );
+  const [materiales, setMateriales] = useState<string>(
+    task.informeSeguro?.materiales ? String(task.informeSeguro.materiales) : ''
+  );
   const [presupuesto, setPresupuesto] = useState<string>(
     task.informeSeguro?.presupuesto ? String(task.informeSeguro.presupuesto) : ''
   );
@@ -31,17 +37,41 @@ const InformeSeguroTab: React.FC<InformeSeguroTabProps> = ({ task, onUpdated }) 
 
   useEffect(() => {
     setDescripcionTrabajo(task.informeSeguro?.descripcionTrabajo || '');
+    setManoObra(task.informeSeguro?.manoObra ? String(task.informeSeguro.manoObra) : '');
+    setMateriales(task.informeSeguro?.materiales ? String(task.informeSeguro.materiales) : '');
     setPresupuesto(task.informeSeguro?.presupuesto ? String(task.informeSeguro.presupuesto) : '');
     setObservacionesSeguro(task.informeSeguro?.observacionesSeguro || '');
     setTipoResolucion(task.tipoResolucion || '');
   }, [task]);
 
+  const handleManoObraChange = (val: string) => {
+    setManoObra(val);
+    const mo = val.trim() === '' ? 0 : parseFloat(val);
+    const mat = materiales.trim() === '' ? 0 : parseFloat(materiales);
+    if (!Number.isNaN(mo) && !Number.isNaN(mat)) {
+      const sum = mo + mat;
+      setPresupuesto(sum > 0 ? String(sum) : '');
+    }
+  };
+
+  const handleMaterialesChange = (val: string) => {
+    setMateriales(val);
+    const mo = manoObra.trim() === '' ? 0 : parseFloat(manoObra);
+    const mat = val.trim() === '' ? 0 : parseFloat(val);
+    if (!Number.isNaN(mo) && !Number.isNaN(mat)) {
+      const sum = mo + mat;
+      setPresupuesto(sum > 0 ? String(sum) : '');
+    }
+  };
+
   const fotos = task.informeSeguro?.fotos || [];
 
   const saveChanges = async (): Promise<boolean> => {
-    const monto = presupuesto.trim() === '' ? 0 : parseFloat(presupuesto);
-    if (Number.isNaN(monto) || monto < 0) {
-      showError('Ingresá un presupuesto válido');
+    const mo = manoObra.trim() === '' ? 0 : parseFloat(manoObra);
+    const mat = materiales.trim() === '' ? 0 : parseFloat(materiales);
+    const monto = presupuesto.trim() === '' ? mo + mat : parseFloat(presupuesto);
+    if (Number.isNaN(mo) || mo < 0 || Number.isNaN(mat) || mat < 0 || Number.isNaN(monto) || monto < 0) {
+      showError('Ingresá montos válidos (mano de obra, materiales y presupuesto)');
       return false;
     }
 
@@ -49,6 +79,8 @@ const InformeSeguroTab: React.FC<InformeSeguroTabProps> = ({ task, onUpdated }) 
       setSaving(true);
       await api.put(`/tareas/${task._id}/informe-seguro`, {
         descripcionTrabajo,
+        manoObra: mo,
+        materiales: mat,
         presupuesto: monto,
         observacionesSeguro,
         tipoResolucion,
@@ -197,25 +229,70 @@ const InformeSeguroTab: React.FC<InformeSeguroTabProps> = ({ task, onUpdated }) 
       {/* Presupuesto + Descripción + Observaciones */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-              Presupuesto a enviar ($)
-            </label>
-            <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                <DollarSign className="h-4 w-4 text-gray-400" />
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                Mano de Obra ($)
+              </label>
+              <div className="relative">
+                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                  <DollarSign className="h-4 w-4 text-gray-400" />
+                </div>
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  value={manoObra}
+                  onChange={(e) => handleManoObraChange(e.target.value)}
+                  placeholder="0"
+                  className="w-full pl-9 pr-3 py-2.5 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm"
+                />
               </div>
-              <input
-                type="number"
-                min="0"
-                step="any"
-                value={presupuesto}
-                onChange={(e) => setPresupuesto(e.target.value)}
-                placeholder="0"
-                className="w-full pl-9 pr-3 py-2.5 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm"
-              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                Materiales ($)
+              </label>
+              <div className="relative">
+                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                  <DollarSign className="h-4 w-4 text-gray-400" />
+                </div>
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  value={materiales}
+                  onChange={(e) => handleMaterialesChange(e.target.value)}
+                  placeholder="0"
+                  className="w-full pl-9 pr-3 py-2.5 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                Presupuesto total ($)
+              </label>
+              <div className="relative">
+                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                  <DollarSign className="h-4 w-4 text-gray-400" />
+                </div>
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  value={presupuesto}
+                  onChange={(e) => setPresupuesto(e.target.value)}
+                  placeholder="0"
+                  className="w-full pl-9 pr-3 py-2.5 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm font-semibold"
+                />
+              </div>
             </div>
           </div>
+          <p className="text-xs text-gray-500 dark:text-gray-400 -mt-2">
+            La mano de obra y los materiales cargados acá se reflejan automáticamente en la solapa de <strong>Liquidación</strong>.
+          </p>
 
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">

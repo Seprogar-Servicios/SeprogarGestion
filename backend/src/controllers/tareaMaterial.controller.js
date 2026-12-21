@@ -834,6 +834,7 @@ const agregarMaterialManual = async (req, res) => {
 
     tarea.materialesTarea.push(nuevoMaterialTarea);
     await tarea.save();
+    await actualizarLiquidacion(tareaId);
 
     const tareaActualizada = await Tarea.findById(tareaId)
       .populate('materialesTarea.material')
@@ -853,9 +854,25 @@ const agregarMaterialManual = async (req, res) => {
   }
 };
 
-// Función auxiliar (ya no sobrescribe liquidacion.materiales ni excedente porque se cargan manualmente)
-const actualizarLiquidacion = async (_tareaId) => {
-  return;
+// Sincroniza el total de materiales cargados en la solapa Materiales hacia TareaLiquidacion
+const actualizarLiquidacion = async (tareaId) => {
+  try {
+    const tarea = await Tarea.findById(tareaId).select('materialesTarea');
+    if (!tarea) return;
+
+    const totalMateriales = (tarea.materialesTarea || [])
+      .filter((m) => m.estadoValidacion !== 'rechazado')
+      .reduce((acc, m) => acc + (Number(m.precio) || 0) * (Number(m.cantidad) || 0), 0);
+
+    let liquidacion = await TareaLiquidacion.findOne({ tarea: tareaId });
+    if (!liquidacion) {
+      liquidacion = new TareaLiquidacion({ tarea: tareaId });
+    }
+    liquidacion.materiales = totalMateriales;
+    await liquidacion.save();
+  } catch (err) {
+    console.error('Error sincronizando materiales con liquidación:', err?.message || err);
+  }
 };
 
 module.exports = {
