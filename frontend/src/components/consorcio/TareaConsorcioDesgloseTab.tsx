@@ -16,6 +16,7 @@ import {
   sumDesglose,
 } from '../../utils/consorcioBudget';
 import { getErrorMessage } from '../../utils/errorMessage';
+import { confirmAction } from '../../utils/confirmDialog';
 import { showError, showSuccess } from '../../utils/toastUtils';
 
 type TrabajoDraft = {
@@ -275,7 +276,7 @@ const TareaConsorcioDesgloseTab: React.FC<Props> = ({
         const msg = inicia
           ? `Los costos suman ${formatPresupuesto(body.sumaDesglose)} y no hay presupuesto. ¿Usar esa suma como presupuesto e iniciar el proceso?`
           : `Los costos (${formatPresupuesto(body.sumaDesglose)}) superan el presupuesto (${formatPresupuesto(body.precioActual)}). ¿Subir el presupuesto y volver a pedir aceptación al administrador de consorcio?`;
-        if (window.confirm(msg)) {
+        if (await confirmAction({ title: 'Actualizar presupuesto', message: msg, confirmText: 'Sí, continuar', tone: 'primary' })) {
           setSaving(false);
           await persist(true);
           return;

@@ -1,4 +1,6 @@
 import { getErrorMessage } from '../../utils/errorMessage';
+import { showSuccess, showError, showInfo } from '../../utils/toastUtils';
+import { confirmAction } from '../../utils/confirmDialog';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '../../store';
 import {
@@ -12,7 +14,6 @@ import { fetchMotivosPago } from '../../store/slices/motivoPagoSlice';
 import { fetchUsers } from '../../store/slices/usersSlice';
 import api from '../../config/api';
 import type { PagoManual, Task } from '../../types';
-import { toast } from 'react-toastify';
 import {
   DollarSign,
   Plus,
@@ -163,7 +164,7 @@ const PagoManualManagement: React.FC<Props> = ({ embedded = false }) => {
       setShowSuggestions(true);
     } catch {
       setTareaSuggestions([]);
-      toast.error('Error al buscar tareas');
+      showError('Error al buscar tareas');
     } finally {
       setSearchingTareas(false);
     }
@@ -179,7 +180,7 @@ const PagoManualManagement: React.FC<Props> = ({ embedded = false }) => {
 
   const addTarea = (tarea: TareaSeleccionada) => {
     if (selectedTareas.some((t) => t._id === tarea._id)) {
-      toast.info('Esa tarea ya está seleccionada');
+      showInfo('Esa tarea ya está seleccionada');
       return;
     }
     setSelectedTareas((prev) => [...prev, tarea]);
@@ -195,7 +196,7 @@ const PagoManualManagement: React.FC<Props> = ({ embedded = false }) => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.tecnico || !formData.motivo || !formData.monto) {
-      toast.error('Completá técnico, motivo y monto');
+      showError('Completá técnico, motivo y monto');
       return;
     }
 
@@ -212,37 +213,37 @@ const PagoManualManagement: React.FC<Props> = ({ embedded = false }) => {
     try {
       if (editingPago) {
         await dispatch(updatePagoManual({ id: editingPago._id, data: payload })).unwrap();
-        toast.success('Pago actualizado');
+        showSuccess('Pago actualizado');
       } else {
         await dispatch(createPagoManual(payload)).unwrap();
-        toast.success('Pago creado. Descargá el PDF y subilo en Recibos si corresponde.');
+        showSuccess('Pago creado. Descargá el PDF y subilo en Recibos si corresponde.');
       }
       await dispatch(fetchPagosManuales());
       setShowModal(false);
       resetForm();
     } catch (error: any) {
-      toast.error(getErrorMessage(error, 'Error al guardar el pago'));
+      showError(getErrorMessage(error, 'Error al guardar el pago'));
     } finally {
       setSaving(false);
     }
   };
 
   const handleDelete = async (id: string) => {
-    if (!window.confirm('¿Eliminar este pago manual?')) return;
+    if (!(await confirmAction({ title: 'Eliminar pago manual', message: '¿Eliminar este pago manual?', confirmText: 'Eliminar' }))) return;
     try {
       await dispatch(deletePagoManual(id)).unwrap();
-      toast.success('Pago eliminado');
+      showSuccess('Pago eliminado');
     } catch (error: any) {
-      toast.error(getErrorMessage(error, 'Error al eliminar'));
+      showError(getErrorMessage(error, 'Error al eliminar'));
     }
   };
 
   const handleDownloadPdf = async (id: string) => {
     try {
       await dispatch(downloadPagoManualPdf(id)).unwrap();
-      toast.success('PDF descargado. Podés subirlo en la sección Recibos.');
+      showSuccess('PDF descargado. Podés subirlo en la sección Recibos.');
     } catch (error: any) {
-      toast.error(getErrorMessage(error, 'Error al descargar PDF'));
+      showError(getErrorMessage(error, 'Error al descargar PDF'));
     }
   };
 
@@ -504,7 +505,7 @@ const PagoManualManagement: React.FC<Props> = ({ embedded = false }) => {
                             if (tareaSuggestions.length === 1) {
                               addTarea(tareaSuggestions[0]);
                             } else if (tareaSuggestions.length > 1) {
-                              toast.info('Seleccioná una tarea de la lista');
+                              showInfo('Seleccioná una tarea de la lista');
                             }
                           }
                         }}

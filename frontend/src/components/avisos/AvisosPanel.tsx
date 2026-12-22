@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { confirmAction } from '../../utils/confirmDialog';
 import { Link } from 'react-router-dom';
 import api from '../../config/api';
 import { useAppSelector } from '../../store';
@@ -157,7 +158,7 @@ const AvisosPanel: React.FC = () => {
   };
 
   const handleDelete = async (id: string) => {
-    if (!window.confirm('¿Eliminar este aviso?')) return;
+    if (!(await confirmAction({ title: 'Eliminar aviso', message: '¿Eliminar este aviso?', confirmText: 'Eliminar' }))) return;
     try {
       await api.delete(`/avisos/${id}`);
       showSuccess('Aviso eliminado');
@@ -397,7 +398,7 @@ const AvisosPanel: React.FC = () => {
 
       {/* Modal crear aviso (solo admin/super_admin) */}
       {showCreate && canCreate && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm overflow-y-auto flex items-center justify-center p-3 sm:p-6">
           <div className="bg-white dark:bg-gray-800 rounded-2xl w-full max-w-lg p-6 space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-bold text-slate-900 dark:text-white">Nuevo aviso</h3>

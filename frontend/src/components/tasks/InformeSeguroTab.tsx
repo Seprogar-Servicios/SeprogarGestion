@@ -3,6 +3,7 @@ import { Save, FileDown, Camera, ShieldCheck, DollarSign, X } from 'lucide-react
 import type { Task } from '../../types';
 import api from '../../config/api';
 import { showError, showSuccess } from '../../utils/toastUtils';
+import { confirmAction } from '../../utils/confirmDialog';
 import { getErrorMessage } from '../../utils/errorMessage';
 import InformeSeguroFotoThumb from './InformeSeguroFotoThumb';
 
@@ -158,7 +159,7 @@ const InformeSeguroTab: React.FC<InformeSeguroTabProps> = ({ task, onUpdated }) 
   };
 
   const handleDeleteFoto = async (filename: string) => {
-    if (!window.confirm('¿Eliminar esta foto del informe?')) return;
+    if (!(await confirmAction({ title: 'Eliminar foto', message: '¿Eliminar esta foto del informe?', confirmText: 'Eliminar' }))) return;
     try {
       await api.delete(`/tareas/${task._id}/informe-seguro/fotos/${encodeURIComponent(filename)}`);
       showSuccess('Foto eliminada');

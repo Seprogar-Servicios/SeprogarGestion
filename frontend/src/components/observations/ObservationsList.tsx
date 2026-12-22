@@ -1,4 +1,5 @@
 import { getErrorMessage } from '../../utils/errorMessage';
+import { confirmAction } from '../../utils/confirmDialog';
 import { showError } from '../../utils/toastUtils';
 import React, { useState, useEffect } from 'react';
 import { useAppDispatch, useAppSelector } from '../../store';
@@ -41,7 +42,7 @@ const ObservationsList: React.FC<ObservationsListProps> = ({ taskId, currentUser
   };
 
   const handleDeleteClick = async (id: string) => {
-    if (window.confirm('¿Estás seguro de que deseas eliminar esta observación?')) {
+    if (await confirmAction({ title: 'Eliminar observación', message: '¿Estás seguro de que deseas eliminar esta observación?', confirmText: 'Eliminar' })) {
       setDeletingId(id);
       try {
         await dispatch(deleteObservation(id)).unwrap();

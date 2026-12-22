@@ -4,7 +4,7 @@ import SignatureCanvas from 'react-signature-canvas';
 import { useAppDispatch } from '../../../store';
 import { firmarRecibo } from '../../../store/slices/recibosSlice';
 import type { Recibo } from '../../../types';
-import { toast } from 'react-toastify';
+import { showSuccess, showError } from '../../../utils/toastUtils';
 import { X, RotateCcw, Check } from 'lucide-react';
 
 interface FirmaModalProps {
@@ -64,7 +64,7 @@ const FirmaModal: React.FC<FirmaModalProps> = ({ recibo, onClose }) => {
 
     // Check if there's a signature
     if (right <= left || bottom <= top) {
-      toast.error('Por favor, realice una firma antes de continuar');
+      showError('Por favor, realice una firma antes de continuar');
       return;
     }
 
@@ -108,11 +108,11 @@ const FirmaModal: React.FC<FirmaModalProps> = ({ recibo, onClose }) => {
         formData 
       })).unwrap();
       
-      toast.success('Recibo firmado exitosamente');
+      showSuccess('Recibo firmado exitosamente');
       onClose();
     } catch (error) {
       console.error('Error al firmar el recibo:', error);
-      toast.error(getErrorMessage(error, 'Error al firmar el recibo. Por favor, intente nuevamente.'));
+      showError(getErrorMessage(error, 'Error al firmar el recibo. Por favor, intente nuevamente.'));
     } finally {
       setIsSigning(false);
     }

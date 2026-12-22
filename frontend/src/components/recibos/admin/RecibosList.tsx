@@ -1,11 +1,12 @@
 import { getErrorMessage } from '../../../utils/errorMessage';
+import { showSuccess, showError } from '../../../utils/toastUtils';
+import { confirmAction } from '../../../utils/confirmDialog';
 import React, { useEffect } from 'react';
 import { useSelector } from 'react-redux';
 import { useAppDispatch } from '../../../store';
 import type { RootState } from '../../../store';
 import { fetchRecibos, deleteRecibo } from '../../../store/slices/recibosSlice';
 import { openAuthenticatedFile } from '../../common/AuthFileImage';
-import { toast } from 'react-toastify';
 import { FileText } from 'lucide-react';
 import EmptyCrudState from '../../common/EmptyCrudState';
 
@@ -55,12 +56,12 @@ const RecibosList: React.FC<RecibosListProps> = ({ selectedTecnico, selectedPeri
   }, [dispatch]);
 
   const handleDelete = async (id: string) => {
-    if (window.confirm('¿Estás seguro de que deseas eliminar este recibo?')) {
+    if (await confirmAction({ title: 'Eliminar recibo', message: '¿Estás seguro de que deseas eliminar este recibo?', confirmText: 'Eliminar' })) {
       try {
         await dispatch(deleteRecibo(id)).unwrap();
-        toast.success('Recibo eliminado exitosamente');
+        showSuccess('Recibo eliminado exitosamente');
       } catch (err) {
-        toast.error(getErrorMessage(err, 'Error al eliminar el recibo'));
+        showError(getErrorMessage(err, 'Error al eliminar el recibo'));
       }
     }
   };

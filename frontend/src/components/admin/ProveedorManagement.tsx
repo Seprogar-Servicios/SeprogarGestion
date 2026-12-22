@@ -1,4 +1,5 @@
 import { getErrorMessage } from '../../utils/errorMessage';
+import { confirmAction } from '../../utils/confirmDialog';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '../../store';
 import {
@@ -59,7 +60,7 @@ const ProveedorManagement: React.FC = () => {
   };
 
   const handleDelete = async (id: string) => {
-    if (!window.confirm('¿Eliminar este proveedor?')) return;
+    if (!(await confirmAction({ title: 'Eliminar proveedor', message: '¿Eliminar este proveedor?', confirmText: 'Eliminar' }))) return;
     try {
       await dispatch(deleteProveedor(id)).unwrap();
       showSuccess('Proveedor eliminado');

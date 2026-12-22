@@ -6,7 +6,7 @@ import { fetchUsers } from '../../../store/slices/usersSlice';
 import { fetchMotivosPago } from '../../../store/slices/motivoPagoSlice';
 import { createRecibo } from '../../../store/slices/recibosSlice';
 import { useAppDispatch } from '../../../store';
-import { toast } from 'react-toastify';
+import { showSuccess, showError } from '../../../utils/toastUtils';
 import { Upload, User, Calendar, FileText, X, Loader2, Tag } from 'lucide-react';
 import { preventEnterSubmit } from '../../../utils/formGuards';
 
@@ -40,7 +40,7 @@ const ReciboForm: React.FC<ReciboFormProps> = ({ onSuccess }) => {
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       if (e.target.files[0].size > 10 * 1024 * 1024) { // 10MB
-        toast.error('El archivo es demasiado grande. El tamaño máximo permitido es 10MB.');
+        showError('El archivo es demasiado grande. El tamaño máximo permitido es 10MB.');
         return;
       }
       setPdf(e.target.files[0]);
@@ -59,11 +59,11 @@ const ReciboForm: React.FC<ReciboFormProps> = ({ onSuccess }) => {
     if (e.dataTransfer.files && e.dataTransfer.files[0]) {
       const file = e.dataTransfer.files[0];
       if (file.type !== 'application/pdf') {
-        toast.error('Por favor, sube un archivo PDF');
+        showError('Por favor, sube un archivo PDF');
         return;
       }
       if (file.size > 10 * 1024 * 1024) { // 10MB
-        toast.error('El archivo es demasiado grande. El tamaño máximo permitido es 10MB.');
+        showError('El archivo es demasiado grande. El tamaño máximo permitido es 10MB.');
         return;
       }
       setPdf(file);
@@ -73,7 +73,7 @@ const ReciboForm: React.FC<ReciboFormProps> = ({ onSuccess }) => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!tecnico || !motivo || !pdf) {
-      toast.error('Por favor, complete todos los campos y seleccione un archivo.');
+      showError('Por favor, complete todos los campos y seleccione un archivo.');
       return;
     }
 
@@ -86,11 +86,11 @@ const ReciboForm: React.FC<ReciboFormProps> = ({ onSuccess }) => {
 
     try {
       await dispatch(createRecibo(formData)).unwrap();
-      toast.success('Recibo cargado exitosamente');
+      showSuccess('Recibo cargado exitosamente');
       onSuccess();
     } catch (err: any) { 
       console.error('Error al cargar el recibo:', err);
-      toast.error(getErrorMessage(err, 'Error al cargar el recibo'));
+      showError(getErrorMessage(err, 'Error al cargar el recibo'));
     }
   };
 

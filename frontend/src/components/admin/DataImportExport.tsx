@@ -2,7 +2,7 @@ import { getErrorMessage } from '../../utils/errorMessage';
 import React, { useState } from 'react';
 import { useAppSelector } from '../../store';
 import { Download, FileText, CheckCircle, AlertCircle, Info, Upload, X, Loader2 } from 'lucide-react';
-import { toast } from 'react-toastify';
+import { showSuccess, showError, showWarning } from '../../utils/toastUtils';
 import api from '../../config/api';
 import AdminPageHeader from '../common/AdminPageHeader';
 import { isAdminRole } from '../../utils/roles';
@@ -64,14 +64,14 @@ const DataImportExport: React.FC = () => {
       
       // Manejar el caso de datos duplicados
       if (response.data.data.allDataIsDuplicate) {
-        toast.warning('El archivo contiene solo datos duplicados que ya existen en el sistema.');
+        showWarning('El archivo contiene solo datos duplicados que ya existen en el sistema.');
       } else if (!response.data.data.isValid) {
-        toast.error('El archivo tiene errores. Por favor, revísalos antes de continuar.');
+        showError('El archivo tiene errores. Por favor, revísalos antes de continuar.');
       } else {
-        toast.success('El archivo es válido. Puedes proceder con la importación.');
+        showSuccess('El archivo es válido. Puedes proceder con la importación.');
       }
     } catch (error: any) {
-      toast.error(getErrorMessage(error, 'Error al validar el archivo'));
+      showError(getErrorMessage(error, 'Error al validar el archivo'));
       console.error('Validation error:', error);
     } finally {
       setIsLoading(false);
@@ -80,17 +80,17 @@ const DataImportExport: React.FC = () => {
 
   const importData = async () => {
     if (!selectedFile) {
-      toast.error('Por favor selecciona un archivo');
+      showError('Por favor selecciona un archivo');
       return;
     }
     
     if (!validationReport?.data?.isValid) {
-      toast.error('El archivo no es válido para importación');
+      showError('El archivo no es válido para importación');
       return;
     }
     
     if (validationReport?.data?.allDataIsDuplicate) {
-      toast.warning('No hay datos nuevos para importar. Todos los datos ya existen en el sistema.');
+      showWarning('No hay datos nuevos para importar. Todos los datos ya existen en el sistema.');
       return;
     }
     
@@ -108,9 +108,9 @@ const DataImportExport: React.FC = () => {
       // Guardar estadísticas de importación
       if (response.data?.success && response.data?.stats) {
         setImportStats(response.data.stats);
-        toast.success('Datos importados correctamente');
+        showSuccess('Datos importados correctamente');
       } else {
-        toast.success('Datos importados correctamente');
+        showSuccess('Datos importados correctamente');
         setImportStats(null);
       }
       
@@ -123,7 +123,7 @@ const DataImportExport: React.FC = () => {
         respuesta: error.response?.data,
         estado: error.response?.status
       });
-      toast.error(getErrorMessage(error, 'Error al importar los datos'));
+      showError(getErrorMessage(error, 'Error al importar los datos'));
       setImportStats(null);
     } finally {
       setIsLoading(false);
@@ -163,9 +163,9 @@ const DataImportExport: React.FC = () => {
         }
       }
       
-      toast.success('Datos exportados correctamente');
+      showSuccess('Datos exportados correctamente');
     } catch (error: any) {
-      toast.error(getErrorMessage(error, 'Error al exportar los datos'));
+      showError(getErrorMessage(error, 'Error al exportar los datos'));
       console.error('Export error:', error);
     } finally {
       setIsLoading(false);
@@ -178,7 +178,7 @@ const DataImportExport: React.FC = () => {
       // Asegurarse de que el token esté presente
       const token = localStorage.getItem('accessToken');
       if (!token) {
-        toast.error('No estás autenticado. Por favor, inicia sesión.');
+        showError('No estás autenticado. Por favor, inicia sesión.');
         return;
       }
       
@@ -220,11 +220,11 @@ const DataImportExport: React.FC = () => {
         window.URL.revokeObjectURL(url);
       }, 100);
       
-      toast.success('Plantilla descargada correctamente');
+      showSuccess('Plantilla descargada correctamente');
     } catch (error: any) {
       console.error('Error al descargar la plantilla:', error);
       const errorMessage = error.message || 'Error al descargar la plantilla';
-      toast.error(errorMessage);
+      showError(errorMessage);
     }
   };
 

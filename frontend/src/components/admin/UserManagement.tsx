@@ -952,7 +952,7 @@ const UserManagement: React.FC = () => {
 
       {/* Reset Password Modal */}
       {showResetPasswordModal && (
-        <div className="fixed inset-0 bg-gray-600 bg-opacity-75 overflow-y-auto h-full w-full z-50 flex items-center justify-center">
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm overflow-y-auto h-full w-full z-50 flex items-center justify-center p-3 sm:p-6">
           <div className="relative mx-auto p-6 border w-full max-w-md lg:max-w-lg xl:max-w-xl shadow-xl rounded-lg bg-white dark:bg-gray-800 transition-all">
             <div className="absolute top-4 right-4">
               <button

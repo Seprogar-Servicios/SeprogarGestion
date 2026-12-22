@@ -1,4 +1,6 @@
 import { getErrorMessage } from '../../utils/errorMessage';
+import { showSuccess, showError } from '../../utils/toastUtils';
+import { confirmAction } from '../../utils/confirmDialog';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '../../store';
 import {
@@ -9,7 +11,6 @@ import {
 } from '../../store/slices/motivoPagoSlice';
 import { Tag, Edit, Plus, Search, Trash2, X } from 'lucide-react';
 import type { MotivoPago } from '../../types';
-import { toast } from 'react-toastify';
 import EmptyCrudState from '../common/EmptyCrudState';
 import AdminPageHeader from '../common/AdminPageHeader';
 import SessionSortControls from '../common/SessionSortControls';
@@ -46,11 +47,11 @@ const MotivoPagoManagement: React.FC<Props> = ({ embedded = false }) => {
     try {
       await dispatch(createMotivoPago(formData)).unwrap();
       await dispatch(fetchMotivosPago());
-      toast.success('Motivo creado');
+      showSuccess('Motivo creado');
       setShowCreateModal(false);
       resetForm();
     } catch (error: any) {
-      toast.error(getErrorMessage(error, 'Error al crear motivo'));
+      showError(getErrorMessage(error, 'Error al crear motivo'));
     }
   };
 
@@ -60,22 +61,22 @@ const MotivoPagoManagement: React.FC<Props> = ({ embedded = false }) => {
     try {
       await dispatch(updateMotivoPago({ id: editingMotivo._id, data: formData })).unwrap();
       await dispatch(fetchMotivosPago());
-      toast.success('Motivo actualizado');
+      showSuccess('Motivo actualizado');
       setEditingMotivo(null);
       setShowCreateModal(false);
       resetForm();
     } catch (error: any) {
-      toast.error(getErrorMessage(error, 'Error al actualizar motivo'));
+      showError(getErrorMessage(error, 'Error al actualizar motivo'));
     }
   };
 
   const handleDelete = async (motivoId: string) => {
-    if (!window.confirm('¿Eliminar este motivo de pago?')) return;
+    if (!(await confirmAction({ title: 'Eliminar motivo', message: '¿Eliminar este motivo de pago?', confirmText: 'Eliminar' }))) return;
     try {
       await dispatch(deleteMotivoPago(motivoId)).unwrap();
-      toast.success('Motivo eliminado');
+      showSuccess('Motivo eliminado');
     } catch (error: any) {
-      toast.error(getErrorMessage(error, 'Error al eliminar motivo'));
+      showError(getErrorMessage(error, 'Error al eliminar motivo'));
     }
   };
 

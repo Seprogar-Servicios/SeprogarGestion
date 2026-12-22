@@ -414,7 +414,7 @@ const Analytics: React.FC = () => {
     <div className="pb-6 animate-fadeIn">
       <div className="space-y-5">
         {/* Hero Banner moderno para Panel de Análisis */}
-        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-blue-600 via-sky-600 to-indigo-600 p-5 sm:p-6 text-white shadow-md">
+        <div className="relative shrink-0 overflow-hidden rounded-2xl bg-gradient-to-r from-cyan-600 via-teal-600 to-emerald-600 p-5 sm:p-6 text-white shadow-md">
           <div className="absolute -right-12 -top-12 h-48 w-48 rounded-full bg-white/10 blur-2xl pointer-events-none" />
           <div className="relative flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
             <div className="flex items-start gap-3.5">

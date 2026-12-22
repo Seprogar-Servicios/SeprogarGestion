@@ -2,6 +2,7 @@ import { getErrorMessage } from '../../utils/errorMessage';
 import React, { useEffect, useState } from 'react';
 import api from '../../config/api';
 import { showSuccess, showError } from '../../utils/toastUtils';
+import { confirmAction } from '../../utils/confirmDialog';
 import { preventEnterSubmit } from '../../utils/formGuards';
 import { Package, Plus, Download, CheckCircle, XCircle, Clock, Eye, X, Trash, Edit2, Save } from 'lucide-react';
 import type { MaterialTarea } from '../../types';
@@ -201,9 +202,11 @@ const TaskMaterials: React.FC<TaskMaterialsProps> = ({ taskId, userRole, userId,
   };
 
   const handleDeleteMaterial = async (materialId: string, materialNombre: string) => {
-    const confirmed = window.confirm(
-      `¿Estás seguro de que querés eliminar "${materialNombre}" de esta tarea?`
-    );
+    const confirmed = await confirmAction({
+      title: 'Eliminar material',
+      message: `¿Estás seguro de que querés eliminar "${materialNombre}" de esta tarea?`,
+      confirmText: 'Eliminar',
+    });
     if (!confirmed) return;
 
     try {

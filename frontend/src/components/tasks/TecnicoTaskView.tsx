@@ -25,6 +25,7 @@ import {
 import type { Task } from '../../types';
 import api from '../../config/api';
 import { showError, showSuccess } from '../../utils/toastUtils';
+import { confirmAction } from '../../utils/confirmDialog';
 import { getErrorMessage } from '../../utils/errorMessage';
 import InformeSeguroFotoThumb from './InformeSeguroFotoThumb';
 import TaskMaterials from './TaskMaterials';
@@ -228,7 +229,7 @@ const TecnicoTaskView: React.FC<TecnicoTaskViewProps> = ({
   };
 
   const handleDeleteFoto = async (filename: string) => {
-    if (!window.confirm('¿Eliminar esta foto?')) return;
+    if (!(await confirmAction({ title: 'Eliminar foto', message: '¿Eliminar esta foto?', confirmText: 'Eliminar' }))) return;
     try {
       await api.delete(`/tareas/${task._id}/informe-seguro/fotos/${encodeURIComponent(filename)}`);
       showSuccess('Foto eliminada');
@@ -278,7 +279,7 @@ const TecnicoTaskView: React.FC<TecnicoTaskViewProps> = ({
   return (
     <div className="max-w-3xl mx-auto space-y-4 sm:space-y-5 pb-6 animate-fadeIn">
       {/* Hero compacto mobile-first alineado al sistema */}
-      <div className="relative overflow-hidden rounded-2xl p-4 sm:p-5 bg-gradient-to-r from-blue-600 via-sky-600 to-indigo-600 text-white shadow-md">
+      <div className="relative shrink-0 overflow-hidden rounded-2xl p-4 sm:p-5 bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 text-white shadow-md">
         <div className="absolute -right-10 -top-10 h-36 w-36 rounded-full bg-white/10 blur-2xl pointer-events-none" />
         <div className="relative flex items-center justify-between gap-3 mb-3">
           <button

@@ -6,6 +6,7 @@ import api from '../../config/api';
 import AdminPageHeader from '../common/AdminPageHeader';
 import { preventEnterSubmit } from '../../utils/formGuards';
 import { showError, showSuccess } from '../../utils/toastUtils';
+import { confirmAction } from '../../utils/confirmDialog';
 import type { Reclamo, ReclamoEstado, ReclamoMotivo, Task, User } from '../../types';
 import {
   CUENTAS_CLIENTE,
@@ -147,7 +148,7 @@ const ReclamosManagement: React.FC = () => {
   };
 
   const handleDelete = async (id: string) => {
-    if (!window.confirm('¿Eliminar este reclamo?')) return;
+    if (!(await confirmAction({ title: 'Eliminar reclamo', message: '¿Eliminar este reclamo?', confirmText: 'Eliminar' }))) return;
     try {
       await api.delete(`/reclamos/${id}`);
       showSuccess('Reclamo eliminado');

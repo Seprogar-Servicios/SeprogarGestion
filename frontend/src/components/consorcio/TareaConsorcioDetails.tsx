@@ -34,6 +34,7 @@ import {
   sumDesglose,
 } from '../../utils/consorcioBudget';
 import { getErrorMessage } from '../../utils/errorMessage';
+import { confirmAction } from '../../utils/confirmDialog';
 import { showError, showSuccess } from '../../utils/toastUtils';
 import { preventEnterSubmit } from '../../utils/formGuards';
 
@@ -295,8 +296,8 @@ const TareaConsorcioDetails: React.FC = () => {
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    if (window.confirm('¿Rechazar / cancelar este presupuesto?')) {
+                  onClick={async () => {
+                    if (await confirmAction({ title: 'Rechazar presupuesto', message: '¿Rechazar / cancelar este presupuesto?', confirmText: 'Rechazar' })) {
                       void patchEstado('cancelada', 'Presupuesto rechazado');
                     }
                   }}

@@ -3,6 +3,7 @@ import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-d
 import { Provider } from 'react-redux';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
+import ConfirmDialogHost from './components/common/ConfirmDialogHost';
 import { store } from './store';
 import Login from './components/auth/Login';
 import Register from './components/auth/Register';
@@ -238,6 +239,7 @@ function App() {
         }}
       >
         <div className="App">
+        <ConfirmDialogHost />
         <ToastContainer 
             position="top-right"
             autoClose={5000}

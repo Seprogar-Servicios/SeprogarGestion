@@ -413,7 +413,7 @@ const Dashboard: React.FC = () => {
       ) : (
         <>
       {/* Hero estilo moderno con KPIs principales integrados */}
-      <div className="rounded-2xl p-5 sm:p-6 bg-gradient-to-r from-blue-600 via-sky-600 to-indigo-600 text-white shadow-md">
+      <div className="shrink-0 rounded-2xl p-5 sm:p-6 bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 text-white shadow-md">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div className="flex items-center gap-3.5">
             <div className="p-3 rounded-xl bg-white/15 backdrop-blur-sm">

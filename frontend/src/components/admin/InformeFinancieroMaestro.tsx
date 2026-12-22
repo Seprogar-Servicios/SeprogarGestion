@@ -3,6 +3,7 @@ import { Plus, Trash2, TrendingUp, Wallet, Users, RefreshCw } from 'lucide-react
 import api from '../../config/api';
 import { showError, showSuccess } from '../../utils/toastUtils';
 import { getErrorMessage } from '../../utils/errorMessage';
+import { confirmAction } from '../../utils/confirmDialog';
 
 interface MesResumen {
   mes: string;
@@ -114,7 +115,7 @@ const InformeFinancieroMaestro: React.FC = () => {
   };
 
   const handleDeleteGasto = async (id: string) => {
-    if (!window.confirm('¿Eliminar este gasto?')) return;
+    if (!(await confirmAction({ title: 'Eliminar gasto', message: '¿Eliminar este gasto?', confirmText: 'Eliminar' }))) return;
     try {
       await api.delete(`/informe-maestro/gastos/${id}`);
       showSuccess('Gasto eliminado');

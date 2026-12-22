@@ -229,7 +229,7 @@ const AdminConsorcioDashboard: React.FC = () => {
       ) : (
         <>
       {/* Hero Banner alineado al Dashboard principal */}
-      <div className="relative overflow-hidden rounded-2xl p-5 sm:p-6 bg-gradient-to-r from-blue-600 via-sky-600 to-indigo-600 text-white shadow-md">
+      <div className="relative shrink-0 overflow-hidden rounded-2xl p-5 sm:p-6 bg-gradient-to-r from-indigo-600 via-violet-600 to-purple-700 text-white shadow-md">
         <div className="absolute -right-12 -top-12 h-44 w-44 rounded-full bg-white/10 blur-2xl pointer-events-none" />
         <div className="relative flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div className="flex items-center gap-3.5">
