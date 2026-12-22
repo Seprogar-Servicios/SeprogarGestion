@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useAppSelector } from '../../store';
 import type { TaskFilters, User } from '../../types';
 import { isAdminRole } from '../../utils/roles';
@@ -17,14 +17,6 @@ const TasksFilter: React.FC<TasksFilterProps> = ({ filters, onFiltersChange }) =
 
   // Filtrar usuarios que son técnicos (rol 'usuario')
   const tecnicos = users?.filter((user: User) => user.rol === 'usuario' && user.aprobado) || [];
-
-  // Set initial filters on mount
-  useEffect(() => {
-    // Don't set any date filter by default to show all tasks
-    if (Object.keys(filters).length === 0) {
-      onFiltersChange({});
-    }
-  }, []);
 
   const handleApplyFilters = () => {
     const newFilters: TaskFilters = { ...filters };

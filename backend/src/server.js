@@ -62,6 +62,7 @@ const corsOptions = {
   },
   credentials: true,
   optionsSuccessStatus: 200,
+  maxAge: 86400,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
   exposedHeaders: ['Content-Range', 'X-Total-Count'],

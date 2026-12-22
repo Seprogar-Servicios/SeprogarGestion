@@ -184,7 +184,7 @@ export const fetchTaskById = createAsyncThunk(
 
 export const fetchTasks = createAsyncThunk(
   'tasks/fetchTasks',
-  async (filters: TaskFilters = {}, { rejectWithValue }) => {
+  async (filters: TaskFilters = {}, { rejectWithValue, signal }) => {
     try {
       const params = new URLSearchParams();
       const searching = Boolean(filters.q && String(filters.q).trim().length >= 2);
@@ -243,7 +243,9 @@ export const fetchTasks = createAsyncThunk(
         params.append(key, String(value));
       });
 
-      const response = await api.get<ApiResponse<Task[]>>(`/tareas?${params.toString()}`);
+      const response = await api.get<ApiResponse<Task[]>>(`/tareas?${params.toString()}`, {
+        signal,
+      });
       return response.data.data;
     } catch (error: any) {
       return rejectWithValue(error.response?.data?.message || 'Error al cargar tareas');
@@ -418,6 +420,9 @@ const tasksSlice = createSlice({
         state.tasks = action.payload;
       })
       .addCase(fetchTasks.rejected, (state, action) => {
+        if (action.meta.aborted || action.error?.name === 'AbortError') {
+          return;
+        }
         state.loading = false;
         state.error = action.payload as string;
       })

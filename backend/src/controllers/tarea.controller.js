@@ -18,6 +18,7 @@ const path = require('path');
 const { generateInformeSeguroPdf } = require('../utils/informeSeguroPdf');
 const { registrarActividad } = require('../utils/actividadLogger');
 const { crearAvisoSistema } = require('./aviso.controller');
+const { getEspecialidadesMap, getProveedoresMap } = require('../utils/catalogCache');
 
 /** Envía una notificación push (no bloqueante) a todos los técnicos asignados a la tarea. */
 const notifyAssignedTecnicos = async (tarea, payload, extraTecnicos = []) => {
@@ -460,27 +461,71 @@ exports.getTareas = async (req, res) => {
           .replace(' cuentaCliente', '')
           .replace(' tipoResolucion', '');
 
-    let query = Tarea.find(filtro)
+    const rawTareas = await Tarea.find(filtro)
       .select(listSelect)
-      .populate(
-        canSeeProveedor
-          ? {
-              path: 'tecnicos',
-              select: 'nombre email telefono color especialidad porcentajeTecnico localidad',
-              populate: { path: 'especialidad', select: 'nombre' },
-            }
-          : { path: 'tecnicos', select: 'nombre color' }
-      )
-      .populate('especialidad', 'nombre')
       .sort({ fechaEjecucion: 1 })
       .skip(skip)
-      .limit(parsedLimit);
+      .limit(parsedLimit)
+      .lean();
 
-    if (canSeeProveedor) {
-      query = query.populate('creadoPor', 'nombre email').populate('proveedor', 'nombre');
+    // Hidratación en 1 sola consulta a Usuario + catálogos cacheados (reemplaza 5 populates encadenados)
+    const userIdSet = new Set();
+    for (const t of rawTareas) {
+      if (Array.isArray(t.tecnicos)) {
+        for (const id of t.tecnicos) {
+          if (id) userIdSet.add(String(id));
+        }
+      }
+      if (canSeeProveedor && t.creadoPor) {
+        userIdSet.add(String(t.creadoPor));
+      }
     }
 
-    const tareas = await query.lean();
+    const userSelect = canSeeProveedor
+      ? '_id nombre email telefono color especialidad porcentajeTecnico localidad'
+      : '_id nombre color';
+
+    const [usuariosDocs, espMap, provMap] = await Promise.all([
+      userIdSet.size > 0
+        ? Usuario.find({ _id: { $in: Array.from(userIdSet) } }).select(userSelect).lean()
+        : Promise.resolve([]),
+      getEspecialidadesMap(),
+      canSeeProveedor ? getProveedoresMap() : Promise.resolve(null),
+    ]);
+
+    const userMap = new Map();
+    for (const u of usuariosDocs) {
+      if (canSeeProveedor && u.especialidad) {
+        const espObj = espMap.get(String(u.especialidad));
+        userMap.set(String(u._id), { ...u, especialidad: espObj || u.especialidad });
+      } else {
+        userMap.set(String(u._id), u);
+      }
+    }
+
+    const tareas = rawTareas.map((t) => {
+      const hydrated = { ...t };
+      if (Array.isArray(t.tecnicos)) {
+        hydrated.tecnicos = t.tecnicos
+          .map((id) => userMap.get(String(id)))
+          .filter(Boolean);
+      }
+      if (t.especialidad) {
+        hydrated.especialidad = espMap.get(String(t.especialidad)) || t.especialidad;
+      }
+      if (canSeeProveedor) {
+        if (t.creadoPor) {
+          const creator = userMap.get(String(t.creadoPor));
+          hydrated.creadoPor = creator
+            ? { _id: creator._id, nombre: creator.nombre, email: creator.email }
+            : t.creadoPor;
+        }
+        if (t.proveedor && provMap) {
+          hydrated.proveedor = provMap.get(String(t.proveedor)) || t.proveedor;
+        }
+      }
+      return hydrated;
+    });
 
     res.json({
       success: true,

@@ -198,13 +198,19 @@ exports.createUser = async (req, res) => {
 // Listar usuarios (admin / super_admin)
 exports.getUsers = async (req, res) => {
   try {
-    let usuarios = await Usuario.find()
-      .populate('especialidad', 'nombre')
-      .populate('especialidades', 'nombre');
-    // Un admin normal no ve cuentas super_admin
-    if (!isSuperAdmin(req.user)) {
-      usuarios = usuarios.filter((u) => u.rol !== 'super_admin');
-    }
+    const { getEspecialidadesMap } = require('../utils/catalogCache');
+    const filtro = isSuperAdmin(req.user) ? {} : { rol: { $ne: 'super_admin' } };
+    const [rawUsuarios, espMap] = await Promise.all([
+      Usuario.find(filtro).select('-password -__v').lean(),
+      getEspecialidadesMap(),
+    ]);
+    const usuarios = rawUsuarios.map((u) => ({
+      ...u,
+      especialidad: u.especialidad ? (espMap.get(String(u.especialidad)) || u.especialidad) : u.especialidad,
+      especialidades: Array.isArray(u.especialidades)
+        ? u.especialidades.map((id) => espMap.get(String(id)) || id)
+        : u.especialidades,
+    }));
     res.json({ success: true, data: usuarios });
   } catch (err) {
     res.status(500).json({ message: 'Error al obtener usuarios', error: err.message });
@@ -337,6 +343,8 @@ exports.updateUser = async (req, res) => {
       throw err;
     }
     if (!usuario) return res.status(404).json({ message: 'Usuario no encontrado' });
+    const { invalidateAuthUserCache } = require('../middlewares/auth');
+    invalidateAuthUserCache(req.params.id);
     if (newRol && newRol !== target.rol) {
       registrarActividad({
         req,
@@ -383,6 +391,8 @@ exports.deleteUser = async (req, res) => {
     }
 
     await Usuario.findByIdAndDelete(req.params.id);
+    const { invalidateAuthUserCache } = require('../middlewares/auth');
+    invalidateAuthUserCache(req.params.id);
     registrarActividad({
       req,
       modulo: 'usuario',
@@ -416,6 +426,8 @@ exports.approveUser = async (req, res) => {
 
     const usuario = await Usuario.findByIdAndUpdate(req.params.id, updates, { new: true });
     if (!usuario) return res.status(404).json({ message: 'Usuario no encontrado' });
+    const { invalidateAuthUserCache } = require('../middlewares/auth');
+    invalidateAuthUserCache(req.params.id);
     res.json({ message: 'Usuario aprobado', usuario });
   } catch (err) {
     res.status(500).json({ message: 'Error al aprobar usuario', error: err.message });

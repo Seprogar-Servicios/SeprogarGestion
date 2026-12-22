@@ -135,8 +135,6 @@ const TaskList: React.FC = () => {
 
   const handleFiltersChange = (newFilters: TaskFilters) => {
     dispatch(setFilters(newFilters));
-    // Forzar la recarga de tareas con los nuevos filtros
-    dispatch(fetchTasks(newFilters));
   };
 
   const [formData, setFormData] = useState({
@@ -191,12 +189,16 @@ const TaskList: React.FC = () => {
     }
   }, [dispatch, user?._id, user?.rol, initialFiltersLoaded]);
 
-  // Cargar catálogos admin solo si aún no están en Redux (evita requests duplicados al montar)
+  // Cargar catálogos admin solo si aún no están en Redux (diferido brevemente para priorizar /tareas)
   useEffect(() => {
     if (!isAdminRole(user)) return;
-    if (users.length === 0) dispatch(fetchUsers());
-    if (especialidades.length === 0) dispatch(fetchEspecialidades());
-    if (proveedores.length === 0) dispatch(fetchProveedores());
+    if (users.length > 0 && especialidades.length > 0 && proveedores.length > 0) return;
+    const timer = window.setTimeout(() => {
+      if (users.length === 0) dispatch(fetchUsers());
+      if (especialidades.length === 0) dispatch(fetchEspecialidades());
+      if (proveedores.length === 0) dispatch(fetchProveedores());
+    }, 150);
+    return () => window.clearTimeout(timer);
   }, [dispatch, user?.rol, users.length, especialidades.length, proveedores.length]);
 
   const filtersRef = React.useRef(filters);
@@ -251,18 +253,20 @@ const TaskList: React.FC = () => {
     navigate(location.pathname, { replace: true, state: {} });
   }, [location.state, location.pathname, navigate, user]);
   
-  // Handle filter changes (único fetch de tareas)
+  // Handle filter changes (único fetch de tareas, cancelable si cambian rápido los filtros)
   useEffect(() => {
-    if (initialFiltersLoaded) {
-      const taskFilters = { ...filters };
-      
-      // Ensure non-admin users can only see their tasks
-      if (user && !isAdminRole(user)) {
-        taskFilters.tecnico = user._id;
-      }
-      
-      dispatch(fetchTasks(taskFilters));
+    if (!initialFiltersLoaded) return;
+    const taskFilters = { ...filters };
+
+    // Ensure non-admin users can only see their tasks
+    if (user && !isAdminRole(user)) {
+      taskFilters.tecnico = user._id;
     }
+
+    const promise = dispatch(fetchTasks(taskFilters));
+    return () => {
+      promise.abort();
+    };
   }, [dispatch, filters, user?._id, user?.rol, initialFiltersLoaded]);
 
   const handleCreateTask = async (e: React.FormEvent) => {

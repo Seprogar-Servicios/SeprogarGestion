@@ -378,7 +378,7 @@ const TaskDetails: React.FC = () => {
 
   if (error) {
     return (
-      <div className="space-y-6 h-full flex flex-col animate-fadeIn" style={{ minHeight: '85vh' }}>
+      <div className="space-y-6 flex flex-col animate-fadeIn" style={{ minHeight: '85vh' }}>
         {/* Header */}
         <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg border-t-4 border-red-500 p-4 mb-4 animate-fadeIn">
           <div className="flex items-center">
@@ -419,7 +419,7 @@ const TaskDetails: React.FC = () => {
 
   if (loading || !currentTask || isDifferentTask) {
     return (
-      <div className="space-y-6 h-full flex flex-col animate-fadeIn" style={{ minHeight: '85vh' }}>
+      <div className="space-y-6 flex flex-col animate-fadeIn" style={{ minHeight: '85vh' }}>
         {/* Header Skeleton */}
         <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg border-t-4 border-blue-500 p-4 mb-4 animate-fadeIn">
           <div className="animate-pulse">
@@ -467,9 +467,9 @@ const TaskDetails: React.FC = () => {
   );
 
   return (
-    <div className="space-y-6 h-full flex flex-col animate-fadeIn" style={{ minHeight: '85vh' }}>
+    <div className="space-y-6 flex flex-col animate-fadeIn" style={{ minHeight: '85vh' }}>
       {/* Hero Banner moderno alineado al sistema */}
-      <div className="relative overflow-hidden rounded-2xl p-5 sm:p-6 bg-gradient-to-r from-blue-600 via-sky-600 to-indigo-600 text-white shadow-md animate-fadeIn">
+      <div className="relative shrink-0 overflow-hidden rounded-2xl p-5 sm:p-6 bg-gradient-to-r from-blue-600 via-sky-600 to-indigo-600 text-white shadow-md animate-fadeIn">
         <div className="absolute -right-12 -top-12 h-44 w-44 rounded-full bg-white/10 blur-2xl pointer-events-none" />
         <div className="relative flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div className="flex items-start gap-3.5 min-w-0">

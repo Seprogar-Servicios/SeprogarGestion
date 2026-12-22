@@ -124,6 +124,8 @@ exports.logout = async (req, res) => {
     }
     if (userId) {
       await Usuario.findByIdAndUpdate(userId, { $inc: { tokenVersion: 1 } });
+      const { invalidateAuthUserCache } = require('../middlewares/auth');
+      invalidateAuthUserCache(userId);
     }
     res.json({ message: 'Logout exitoso' });
   } catch {
