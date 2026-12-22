@@ -369,3 +369,26 @@ main textarea:focus {
   border-color: var(--seprogar-blue);
   box-shadow: 0 0 0 3px rgba(0, 164, 235, 0.16);
 }
+
+/* Consistencia global de cursor y feedback en botones/controles interactivos */
+button:not(:disabled),
+[role="button"]:not([aria-disabled="true"]),
+a[href],
+select:not(:disabled),
+summary {
+  cursor: pointer;
+}
+
+button:disabled,
+[role="button"][aria-disabled="true"],
+select:disabled {
+  cursor: not-allowed;
+}
+
+main button:not(:disabled) {
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease, filter 0.15s ease;
+}
+
+main button:not(:disabled):active {
+  transform: scale(0.985);
+}

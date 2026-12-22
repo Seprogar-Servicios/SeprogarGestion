@@ -199,7 +199,7 @@ const ReclamosManagement: React.FC = () => {
   return (
     <div className="space-y-6 animate-fadeIn">
       {/* Hero Banner moderno */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-blue-600 via-sky-600 to-indigo-600 p-5 sm:p-6 text-white shadow-md">
+      <div className="relative shrink-0 overflow-hidden rounded-2xl bg-gradient-to-r from-amber-600 via-orange-600 to-rose-600 p-5 sm:p-6 text-white shadow-md">
         <div className="absolute -right-12 -top-12 h-44 w-44 rounded-full bg-white/10 blur-2xl pointer-events-none" />
         <div className="relative flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="flex items-start gap-3.5">
@@ -207,11 +207,11 @@ const ReclamosManagement: React.FC = () => {
               <ShieldAlert className="h-6 w-6 text-white" />
             </div>
             <div>
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-sky-100/90">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-amber-100/95">
                 Control de Calidad
               </span>
               <h1 className="text-xl sm:text-2xl font-bold tracking-tight">Reclamos y Calidad</h1>
-              <p className="text-xs sm:text-sm text-sky-100/90 mt-0.5 max-w-xl">
+              <p className="text-xs sm:text-sm text-white/85 mt-0.5 max-w-xl">
                 Seguimiento de reclamos por motivo, cuenta y técnico. Alimenta el panel de Cierre / Calidad en Análisis.
               </p>
             </div>
@@ -220,7 +220,7 @@ const ReclamosManagement: React.FC = () => {
             <button
               type="button"
               onClick={load}
-              className="inline-flex items-center px-3.5 py-2 text-sm font-medium rounded-xl bg-white/15 hover:bg-white/25 text-white border border-white/20 transition-colors"
+              className="inline-flex items-center px-3.5 py-2 text-sm font-medium rounded-xl bg-white/15 hover:bg-white/30 text-white border border-white/25 transition-all cursor-pointer active:scale-[0.98]"
             >
               <RefreshCw className={`h-4 w-4 mr-1.5 ${loading ? 'animate-spin' : ''}`} />
               Actualizar
@@ -228,7 +228,7 @@ const ReclamosManagement: React.FC = () => {
             <button
               type="button"
               onClick={openCreate}
-              className="inline-flex items-center px-4 py-2 text-sm font-semibold rounded-xl bg-white text-[#0056a2] hover:bg-sky-50 shadow-sm transition-colors"
+              className="inline-flex items-center px-4 py-2 text-sm font-semibold rounded-xl bg-white text-orange-700 hover:bg-amber-50 hover:shadow-md shadow-sm transition-all cursor-pointer active:scale-[0.98]"
             >
               <Plus className="h-4 w-4 mr-1.5" />
               Nuevo reclamo
