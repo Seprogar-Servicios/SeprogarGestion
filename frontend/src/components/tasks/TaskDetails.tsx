@@ -236,7 +236,6 @@ const TaskDetails: React.FC = () => {
               ubicacionDireccion: {
                 lat: formData.ubicacionMapa.lat,
                 lng: formData.ubicacionMapa.lng,
-                  : {}),
               },
             }
           : { ubicacionDireccion: null }),
