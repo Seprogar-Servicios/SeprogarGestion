@@ -106,6 +106,8 @@ const tareaConsorcioSchema = new mongoose.Schema({
     mimetype: { type: String },
     size: { type: Number },
     uploadDate: { type: Date },
+    importe: { type: Number, default: 0 },
+    observaciones: { type: String, default: '' },
     estadoValidacion: {
       type: String,
       enum: ['pendiente', 'aprobado', 'rechazado'],
@@ -114,6 +116,22 @@ const tareaConsorcioSchema = new mongoose.Schema({
     fechaValidacion: { type: Date },
     validadoPor: { type: mongoose.Schema.Types.ObjectId, ref: 'Usuario' }
   },
+  /** Comprobantes de adelanto / pagos parciales cargados por AdminConsorcio (no cierran la tarea). */
+  comprobantesAdelanto: [{
+    filename: { type: String, required: true },
+    originalName: { type: String, default: '' },
+    path: { type: String, required: true },
+    mimetype: { type: String, default: '' },
+    size: { type: Number, default: 0 },
+    uploadDate: { type: Date, default: Date.now },
+    importe: { type: Number, default: 0 },
+    observaciones: { type: String, default: '' },
+    estadoValidacion: {
+      type: String,
+      enum: ['pendiente', 'aprobado', 'rechazado'],
+      default: 'pendiente'
+    },
+  }],
   administradorConsorcio: { 
     type: mongoose.Schema.Types.ObjectId, 
     ref: 'Usuario', 

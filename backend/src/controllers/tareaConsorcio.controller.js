@@ -221,6 +221,7 @@ const CONSORCIO_LIST_SELECT = [
   'tecnicos',
   'fotos.filename',
   'comprobantePago.filename',
+  'comprobantesAdelanto',
   'fechaCreacion',
 ].join(' ');
 
@@ -229,8 +230,6 @@ function buildConsorcioRoleFilter(user, query = {}) {
   const filtro = {};
   if (user.rol === 'adminConsorcio') {
     filtro.administradorConsorcio = user._id;
-    // Sin presupuesto no entra al proceso visible para el admin de consorcio
-    filtro.precio = { $gt: 0 };
   } else if (user.rol === 'usuario') {
     filtro.tecnicos = user._id;
   }
@@ -793,6 +792,11 @@ const uploadComprobantePago = async (req, res) => {
       });
     }
 
+    const tipoPago = req.body?.tipoPago === 'adelanto' ? 'adelanto' : 'total';
+    const importeRaw = req.body?.importe !== undefined && req.body?.importe !== '' ? Number(req.body.importe) : 0;
+    const importe = Number.isFinite(importeRaw) && importeRaw >= 0 ? importeRaw : 0;
+    const observaciones = typeof req.body?.observaciones === 'string' ? req.body.observaciones.trim() : '';
+
     const comprobanteData = {
       filename: req.file.filename,
       originalName: req.file.originalname,
@@ -801,11 +805,24 @@ const uploadComprobantePago = async (req, res) => {
       mimetype: req.file.mimetype,
       size: req.file.size,
       uploadDate: new Date(),
+      importe,
+      observaciones,
       estadoValidacion: 'pendiente'
     };
 
-    tarea.comprobantePago = comprobanteData;
-    tarea.estado = 'FACTURADO';
+    if (tipoPago === 'adelanto') {
+      if (!Array.isArray(tarea.comprobantesAdelanto)) {
+        tarea.comprobantesAdelanto = [];
+      }
+      tarea.comprobantesAdelanto.push(comprobanteData);
+      // Un comprobante de adelanto / pago parcial NO cierra ni cambia el estado de la tarea
+    } else {
+      tarea.comprobantePago = comprobanteData;
+      // Solo pasa a FACTURADO si ya estaba en PENDIENTE_PAGO; en otros estados no cierra la tarea automáticamente
+      if (tarea.estado === 'PENDIENTE_PAGO') {
+        tarea.estado = 'FACTURADO';
+      }
+    }
     await tarea.save();
 
     // Notificar al admin para validar
@@ -814,16 +831,25 @@ const uploadComprobantePago = async (req, res) => {
       if (admin.notificationToken) {
         await sendNotification(
           admin.notificationToken,
-          'Comprobante de Pago Subido',
-          `Se ha subido un comprobante para la tarea ${tarea.numero}`,
+          tipoPago === 'adelanto' ? 'Comprobante de Adelanto Subido' : 'Comprobante de Pago Subido',
+          tipoPago === 'adelanto'
+            ? `Se ha subido un comprobante de adelanto para la tarea ${tarea.numero}`
+            : `Se ha subido un comprobante de pago para la tarea ${tarea.numero}`,
           { taskId: tarea._id, type: 'comprobante_pago' }
         );
       }
     }
 
     res.json({
-      message: 'Comprobante de pago subido exitosamente',
-      comprobante: comprobanteData
+      message:
+        tipoPago === 'adelanto'
+          ? 'Comprobante de adelanto subido exitosamente'
+          : 'Comprobante de pago subido exitosamente',
+      tipoPago,
+      estado: tarea.estado,
+      comprobante: comprobanteData,
+      comprobantePago: tarea.comprobantePago,
+      comprobantesAdelanto: tarea.comprobantesAdelanto || [],
     });
   } catch (error) {
     console.error('Error al subir comprobante de pago:', error);
@@ -955,7 +981,6 @@ const getTareasConsorcioCalendario = async (req, res) => {
     // Filtrar según el rol
     if (req.user.rol === 'adminConsorcio') {
       filtro.administradorConsorcio = req.user._id;
-      filtro.precio = { $gt: 0 };
     } else if (req.user.rol === 'usuario') {
       filtro.tecnicos = req.user._id;
     }
@@ -1188,26 +1213,37 @@ const getComprobantePago = async (req, res) => {
     if (!canViewTareaConsorcioFiles(tarea, req.user)) {
       return res.status(403).json({ message: 'No autorizado para ver el comprobante de esta tarea' });
     }
-    if (!tarea.comprobantePago || (!tarea.comprobantePago.path && !tarea.comprobantePago.filename)) {
+    const requestedFilename = typeof req.query?.filename === 'string' ? req.query.filename : '';
+    let targetComp = null;
+    if (requestedFilename) {
+      targetComp = (tarea.comprobantesAdelanto || []).find((c) => c.filename === requestedFilename);
+      if (!targetComp && tarea.comprobantePago?.filename === requestedFilename) {
+        targetComp = tarea.comprobantePago;
+      }
+    } else {
+      targetComp = tarea.comprobantePago;
+    }
+
+    if (!targetComp || (!targetComp.path && !targetComp.filename)) {
       return res.status(404).json({ message: 'Comprobante no encontrado' });
     }
 
     const path = require('path');
     const fs = require('fs');
     const uploadsRoot = path.resolve(process.cwd(), 'uploads');
-    const safeFilename = tarea.comprobantePago.filename
-      ? path.basename(tarea.comprobantePago.filename)
+    const safeFilename = targetComp.filename
+      ? path.basename(targetComp.filename)
       : null;
-    const candidate = tarea.comprobantePago.path
-      ? path.resolve(process.cwd(), tarea.comprobantePago.path)
+    const candidate = targetComp.path
+      ? path.resolve(process.cwd(), targetComp.path)
       : path.resolve(uploadsRoot, 'consorcio', 'comprobantes', safeFilename);
 
     if (!candidate.startsWith(uploadsRoot + path.sep) || !fs.existsSync(candidate)) {
       return res.status(404).json({ message: 'Archivo de comprobante no encontrado' });
     }
 
-    if (tarea.comprobantePago.mimetype) {
-      res.setHeader('Content-Type', tarea.comprobantePago.mimetype);
+    if (targetComp.mimetype) {
+      res.setHeader('Content-Type', targetComp.mimetype);
     }
     res.sendFile(candidate);
   } catch (error) {

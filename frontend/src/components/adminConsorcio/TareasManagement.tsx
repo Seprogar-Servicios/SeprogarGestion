@@ -60,6 +60,9 @@ const AdminConsorcioTareasManagement: React.FC = () => {
   const [showComprobanteModal, setShowComprobanteModal] = useState(false);
   const [taskForComprobante, setTaskForComprobante] = useState<any>(null);
   const [comprobanteFile, setComprobanteFile] = useState<File | null>(null);
+  const [comprobanteTipo, setComprobanteTipo] = useState<'adelanto' | 'total'>('adelanto');
+  const [comprobanteImporte, setComprobanteImporte] = useState('');
+  const [comprobanteObservaciones, setComprobanteObservaciones] = useState('');
   const [uploadingComprobante, setUploadingComprobante] = useState(false);
 
   // Estados para formulario
@@ -286,6 +289,9 @@ const AdminConsorcioTareasManagement: React.FC = () => {
   // Funciones para manejo de comprobantes
   const openComprobanteModal = (task: any) => {
     setTaskForComprobante(task);
+    setComprobanteTipo(task.estado === 'PENDIENTE_PAGO' ? 'total' : 'adelanto');
+    setComprobanteImporte('');
+    setComprobanteObservaciones('');
     setShowComprobanteModal(true);
     setComprobanteFile(null);
   };
@@ -301,6 +307,13 @@ const AdminConsorcioTareasManagement: React.FC = () => {
       // Crear FormData para subir el archivo
       const formData = new FormData();
       formData.append('comprobante', comprobanteFile);
+      formData.append('tipoPago', comprobanteTipo);
+      if (comprobanteImporte.trim() !== '') {
+        formData.append('importe', comprobanteImporte.trim());
+      }
+      if (comprobanteObservaciones.trim() !== '') {
+        formData.append('observaciones', comprobanteObservaciones.trim());
+      }
       
       const response = await fetch(API_BASE_URL + `/tareas-consorcio/${taskForComprobante._id}/comprobante`, {
         method: 'POST',
@@ -316,17 +329,27 @@ const AdminConsorcioTareasManagement: React.FC = () => {
 
       const result = await response.json();
       
-      // Actualizar la tarea en la lista
+      // Actualizar la tarea en la lista respetando el estado que devolvió el servidor (adelanto no cierra la tarea)
       setTareas(tareas.map((task: any) => 
         task._id === taskForComprobante._id 
-          ? { ...task, comprobantePago: result.comprobantePago, estado: 'FACTURADO' }
+          ? {
+              ...task,
+              comprobantePago: result.comprobantePago ?? task.comprobantePago,
+              comprobantesAdelanto: result.comprobantesAdelanto ?? task.comprobantesAdelanto,
+              estado: result.estado || task.estado,
+            }
           : task
       ));
 
       setShowComprobanteModal(false);
       setComprobanteFile(null);
       setTaskForComprobante(null);
-      showToast('Comprobante subido exitosamente', 'success');
+      showToast(
+        comprobanteTipo === 'adelanto'
+          ? 'Comprobante de adelanto subido exitosamente'
+          : 'Comprobante de pago subido exitosamente',
+        'success'
+      );
       
     } catch (error: any) {
       console.error('Error:', error);
@@ -495,13 +518,14 @@ const AdminConsorcioTareasManagement: React.FC = () => {
                             </button>
                           </>
                         )}
-                        {task.estado === 'PENDIENTE_PAGO' && (
+                        {['pendiente', 'confirmado', 'en_progreso', 'completada', 'PENDIENTE_PAGO'].includes(task.estado) && (
                           <button
                             onClick={() => openComprobanteModal(task)}
                             className="inline-flex items-center px-3 py-1 text-xs font-medium text-indigo-700 bg-indigo-100 border border-indigo-300 rounded-md hover:bg-indigo-200 dark:bg-indigo-900/30 dark:text-indigo-300 dark:border-indigo-600 dark:hover:bg-indigo-900/50"
+                            title="Cargar comprobante de adelanto o pago final"
                           >
                             <CreditCard className="h-3 w-3 mr-1" />
-                            Cargar Comprobante
+                            {task.estado === 'PENDIENTE_PAGO' ? 'Cargar Comprobante' : 'Adelanto / Pago'}
                           </button>
                         )}
                       </div>
@@ -949,7 +973,72 @@ const AdminConsorcioTareasManagement: React.FC = () => {
               <form onSubmit={handleComprobanteUpload} onKeyDown={preventEnterSubmit} className="space-y-4">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                    Comprobante de Pago
+                    Tipo de comprobante
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setComprobanteTipo('adelanto')}
+                      className={`px-3 py-2 rounded-lg text-xs font-semibold border text-left transition-all ${
+                        comprobanteTipo === 'adelanto'
+                          ? 'bg-amber-50 border-amber-400 text-amber-900 dark:bg-amber-900/30 dark:border-amber-500 dark:text-amber-200'
+                          : 'bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200'
+                      }`}
+                    >
+                      Adelanto / Pago parcial
+                      <span className="block text-[11px] font-normal opacity-80 mt-0.5">
+                        No cierra la tarea
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setComprobanteTipo('total')}
+                      className={`px-3 py-2 rounded-lg text-xs font-semibold border text-left transition-all ${
+                        comprobanteTipo === 'total'
+                          ? 'bg-indigo-50 border-indigo-400 text-indigo-900 dark:bg-indigo-900/30 dark:border-indigo-500 dark:text-indigo-200'
+                          : 'bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200'
+                      }`}
+                    >
+                      Pago total / Saldo final
+                      <span className="block text-[11px] font-normal opacity-80 mt-0.5">
+                        Comprobante definitivo
+                      </span>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                      Importe ($) <span className="text-xs text-gray-400">(opcional)</span>
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="any"
+                      value={comprobanteImporte}
+                      onChange={(e) => setComprobanteImporte(e.target.value)}
+                      placeholder="Ej: 150000"
+                      className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                      Observación <span className="text-xs text-gray-400">(opcional)</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={comprobanteObservaciones}
+                      onChange={(e) => setComprobanteObservaciones(e.target.value)}
+                      placeholder="Ej: Adelanto 50% materiales"
+                      className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white text-sm"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    Archivo del comprobante
                   </label>
                   <input
                     type="file"
