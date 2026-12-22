@@ -266,13 +266,14 @@ html.dark .fixed.inset-0.z-50 > div > div[class*="bg-slate-800"] {
    (Potencia visualmente todas las pantallas de todos los perfiles)
    ============================================================================ */
 
-/* Cards principales con profundidad premium, iluminación superior sutil y números tabulares */
+/* Cards principales con profundidad premium, iluminación superior sutil, radio unificado y números tabulares */
 html:not(.dark) main div[class*="rounded-2xl"][class*="bg-white"]:not([class*="bg-white/"]),
 html:not(.dark) main div[class*="rounded-xl"][class*="bg-white"][class*="border"]:not([class*="bg-white/"]),
 html:not(.dark) main div[class*="rounded-xl"][class*="bg-white"][class*="shadow"]:not([class*="bg-white/"]),
 html:not(.dark) main div[class*="rounded-lg"][class*="bg-white"][class*="shadow"]:not([class*="bg-white/"]),
 html:not(.dark) main a[class*="rounded-2xl"][class*="bg-white"]:not([class*="bg-white/"]),
 html:not(.dark) main button[class*="rounded-2xl"][class*="bg-white"]:not([class*="bg-white/"]) {
+  border-radius: 1rem;
   background-image: linear-gradient(180deg, rgba(255, 255, 255, 1) 0%, rgba(248, 250, 252, 0.72) 100%);
   box-shadow:
     0 1px 2px rgba(15, 23, 42, 0.05),
@@ -289,10 +290,14 @@ html.dark main div[class*="rounded-2xl"][class*="bg-slate-800"],
 html.dark main div[class*="rounded-xl"][class*="bg-gray-800"][class*="border"],
 html.dark main div[class*="rounded-xl"][class*="bg-slate-800"][class*="border"],
 html.dark main div[class*="rounded-xl"][class*="bg-gray-800"][class*="shadow"],
+html.dark main div[class*="rounded-xl"][class*="bg-slate-800"][class*="shadow"],
+html.dark main div[class*="rounded-lg"][class*="bg-gray-800"][class*="shadow"],
+html.dark main div[class*="rounded-lg"][class*="bg-slate-800"][class*="shadow"],
 html.dark main a[class*="rounded-2xl"][class*="bg-slate-800"],
 html.dark main a[class*="rounded-2xl"][class*="bg-gray-800"],
 html.dark main button[class*="rounded-2xl"][class*="bg-slate-800"],
 html.dark main button[class*="rounded-2xl"][class*="bg-gray-800"] {
+  border-radius: 1rem;
   background-image: linear-gradient(180deg, rgba(30, 41, 59, 0.96) 0%, rgba(15, 23, 42, 0.88) 100%);
   border-color: rgba(148, 163, 184, 0.16);
   box-shadow:
@@ -307,6 +312,8 @@ html.dark main button[class*="rounded-2xl"][class*="bg-gray-800"] {
 
 /* Hover táctil con glow azul sutil en todas las cards de grillas e ítems interactivos */
 html:not(.dark) main .grid > div[class*="rounded-2xl"]:hover,
+html:not(.dark) main .grid > div[class*="rounded-xl"][class*="bg-white"]:hover,
+html:not(.dark) main .grid > div[class*="rounded-lg"][class*="bg-white"][class*="shadow"]:hover,
 html:not(.dark) main .grid > a[class*="rounded-2xl"]:hover,
 html:not(.dark) main .grid > button[class*="rounded-2xl"]:hover,
 html:not(.dark) main a[class*="rounded-2xl"][class*="bg-white"]:hover,
@@ -320,6 +327,10 @@ html:not(.dark) main button[class*="rounded-2xl"][class*="bg-white"]:hover {
 }
 
 html.dark main .grid > div[class*="rounded-2xl"]:hover,
+html.dark main .grid > div[class*="rounded-xl"][class*="bg-gray-800"]:hover,
+html.dark main .grid > div[class*="rounded-xl"][class*="bg-slate-800"]:hover,
+html.dark main .grid > div[class*="rounded-lg"][class*="bg-gray-800"][class*="shadow"]:hover,
+html.dark main .grid > div[class*="rounded-lg"][class*="bg-slate-800"][class*="shadow"]:hover,
 html.dark main .grid > a[class*="rounded-2xl"]:hover,
 html.dark main .grid > button[class*="rounded-2xl"]:hover,
 html.dark main a[class*="rounded-2xl"][class*="bg-slate-800"]:hover,
