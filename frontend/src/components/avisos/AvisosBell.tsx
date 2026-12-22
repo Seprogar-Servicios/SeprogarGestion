@@ -74,11 +74,28 @@ const AvisosBell: React.FC = () => {
 
   useEffect(() => {
     fetchAvisos();
+    const onRead = () => {
+      setAvisos((prev) => prev.map((a) => ({ ...a, leido: true })));
+      setUnreadCount(0);
+    };
+    window.addEventListener('avisos:read', onRead);
     const id = window.setInterval(() => {
       if (document.visibilityState === 'visible') fetchAvisos();
     }, 30000);
-    return () => window.clearInterval(id);
+    return () => {
+      window.removeEventListener('avisos:read', onRead);
+      window.clearInterval(id);
+    };
   }, [fetchAvisos]);
+
+  useEffect(() => {
+    if (open && unreadCount > 0) {
+      // Al abrir el desplegable de la campanita, marcar automáticamente como leídos
+      api.put('/avisos/leer-todos').catch(() => undefined);
+      setAvisos((prev) => prev.map((a) => ({ ...a, leido: true })));
+      setUnreadCount(0);
+    }
+  }, [open, unreadCount]);
 
   useEffect(() => {
     const onClickOutside = (e: MouseEvent) => {

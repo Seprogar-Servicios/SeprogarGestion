@@ -103,8 +103,18 @@ const AvisosPanel: React.FC = () => {
     if (!silent) setLoading(true);
     try {
       const { data } = await api.get('/avisos/mis-avisos', { params: { limit: 60 } });
-      setAvisos(data?.data || []);
-      setUnreadCount(Number(data?.unreadCount || 0));
+      const list: AvisoRecord[] = data?.data || [];
+      const unread = Number(data?.unreadCount || 0);
+      if (unread > 0) {
+        // Al entrar a la solapa de Avisos, marcar automáticamente como leídos y sincronizar la campana
+        api.put('/avisos/leer-todos').catch(() => undefined);
+        setAvisos(list.map((a) => ({ ...a, leido: true })));
+        setUnreadCount(0);
+        window.dispatchEvent(new CustomEvent('avisos:read'));
+      } else {
+        setAvisos(list);
+        setUnreadCount(0);
+      }
     } catch (err) {
       if (!silent) showError(getErrorMessage(err, 'No se pudieron cargar los avisos'));
     } finally {
@@ -351,7 +361,7 @@ const AvisosPanel: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => handleMarkRead(a._id)}
-                        className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-200 cursor-pointer"
+                        className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors cursor-pointer"
                       >
                         Marcar leído
                       </button>
