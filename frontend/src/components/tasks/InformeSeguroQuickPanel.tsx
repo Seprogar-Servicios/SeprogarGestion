@@ -54,23 +54,61 @@ const InformeSeguroQuickPanel: React.FC<InformeSeguroQuickPanelProps> = ({
   const pctEmpresa = Math.max(0, 1 - pctTecnico);
 
   const defaultSeguroText = useMemo(() => {
-    const lines = [
-      `Orden / Expediente: #${task.numero || '—'}`,
-      task.cliente ? `Cliente: ${task.cliente}` : '',
-      task.direccion
-        ? `Dirección: ${[task.direccion, task.direccionExtra].filter(Boolean).join(' - ')}`
-        : '',
+    const provNombre =
+      typeof task.proveedor === 'object' && task.proveedor?.nombre
+        ? task.proveedor.nombre.trim()
+        : '';
+    const cuentaRaw = (provNombre || task.cuentaCliente || '').trim();
+    const asistenciaNombre = cuentaRaw
+      ? cuentaRaw.toUpperCase() === 'VAITTY'
+        ? 'Vaitty'
+        : cuentaRaw.toUpperCase() === 'IKE'
+        ? 'IKE'
+        : cuentaRaw
+      : 'Seprogar';
+
+    const direccionCompleta = [task.direccion, task.direccionExtra].filter(Boolean).join(' - ');
+    const tareaARealizar = inf.descripcionTrabajo?.trim() || task.titulo?.trim() || '—';
+    const observaciones = inf.observaciones?.trim() || 'Sin observaciones';
+
+    return [
+      `🛠️ Presupuesto Asistencia ${asistenciaNombre}`,
       '',
-      'Descripción del trabajo:',
-      inf.descripcionTrabajo?.trim() || '(Sin descripción cargada)',
+      `🔹 Servicio ID: ${task.numero || '—'}`,
+      `👤 Cliente: ${task.cliente || '—'}`,
+      `🏡 Dirección: ${direccionCompleta || '—'}`,
+      `🛠️ Prestador: Seprogar`,
+      '--------------------------------------------------------------------------------',
+      '🔵Detalle de trabajo',
       '',
-      `Mano de obra: ${formatARS(mo)}`,
-      `Materiales: ${formatARS(mat)}`,
-      `Presupuesto total: ${formatARS(presupuesto)}`,
-      fotos.length > 0 ? `Fotos de evidencia adjuntas: ${fotos.length}` : '',
-    ];
-    return lines.filter((l, idx) => l !== '' || (idx > 0 && lines[idx - 1] !== '')).join('\n');
-  }, [task.numero, task.cliente, task.direccion, task.direccionExtra, inf.descripcionTrabajo, mo, mat, presupuesto, fotos.length]);
+      `🔹Tarea a realizar: ${tareaARealizar}`,
+      '',
+      `🔹Observaciones: ${observaciones}`,
+      '',
+      '-------------------------------------------------------------------------------------------',
+      '',
+      `🧱 Materiales: ${formatARS(mat)}`,
+      `🔨 Mano de obra: ${formatARS(mo)}`,
+      '',
+      '-------------------------------------------------------------------------------------------------',
+      '',
+      `💰 TOTAL: ${formatARS(presupuesto)}`,
+      '✅Garantía: 30 días',
+    ].join('\n');
+  }, [
+    task.numero,
+    task.cliente,
+    task.direccion,
+    task.direccionExtra,
+    task.titulo,
+    task.proveedor,
+    task.cuentaCliente,
+    inf.descripcionTrabajo,
+    inf.observaciones,
+    mo,
+    mat,
+    presupuesto,
+  ]);
 
   const [seguroText, setSeguroText] = useState(defaultSeguroText);
   const [copied, setCopied] = useState(false);
