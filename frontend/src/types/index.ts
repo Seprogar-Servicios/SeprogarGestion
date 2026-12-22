@@ -73,7 +73,17 @@ export interface Task {
     manoObra?: number;
     materiales?: number;
     presupuesto?: number;
+    cobertura?: number;
+    excedente?: number;
     materialReal?: number;
+    comprobanteMaterialReal?: {
+      filename?: string;
+      originalName?: string;
+      path?: string;
+      mimetype?: string;
+      size?: number;
+      uploadedAt?: string | null;
+    } | null;
     montoVisita?: number;
     estadoAprobacion?: '' | 'en_espera' | 'aceptado_seguro' | 'visita';
     observacionesSeguro?: string;

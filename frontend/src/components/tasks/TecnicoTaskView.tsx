@@ -17,6 +17,10 @@ import {
   CheckCircle2,
   PlayCircle,
   X,
+  Upload,
+  Trash2,
+  ExternalLink,
+  AlertTriangle,
 } from 'lucide-react';
 import type { Task } from '../../types';
 import api from '../../config/api';
@@ -69,6 +73,8 @@ const TecnicoTaskView: React.FC<TecnicoTaskViewProps> = ({
   );
   const [savingInforme, setSavingInforme] = useState(false);
   const [savingMaterialReal, setSavingMaterialReal] = useState(false);
+  const [uploadingComprobante, setUploadingComprobante] = useState(false);
+  const [deletingComprobante, setDeletingComprobante] = useState(false);
   const [uploadingFotos, setUploadingFotos] = useState(false);
   const [updatingEstado, setUpdatingEstado] = useState(false);
   const [extraTab, setExtraTab] = useState<'none' | 'observaciones' | 'materiales'>('none');
@@ -89,6 +95,13 @@ const TecnicoTaskView: React.FC<TecnicoTaskViewProps> = ({
 
   const fotos = task.informeSeguro?.fotos || [];
   const estadoAprobacion = task.informeSeguro?.estadoAprobacion || '';
+  const isCompletedLocked =
+    task.estado === 'completada' && userRole !== 'admin' && userRole !== 'super_admin';
+  const coberturaSeguro = Number(task.informeSeguro?.cobertura || 0);
+  const excedenteSeguro = Number(task.informeSeguro?.excedente || 0);
+  const comprobanteMat = task.informeSeguro?.comprobanteMaterialReal?.filename
+    ? task.informeSeguro.comprobanteMaterialReal
+    : null;
   const moNum = manoObra.trim() === '' ? 0 : parseFloat(manoObra) || 0;
   const matNum = materiales.trim() === '' ? 0 : parseFloat(materiales) || 0;
   const totalPresupuesto = moNum + matNum;
@@ -128,6 +141,10 @@ const TecnicoTaskView: React.FC<TecnicoTaskViewProps> = ({
       showError('Ingresá un monto válido para material real');
       return;
     }
+    if (val > 0 && !comprobanteMat) {
+      showError('Cargá primero la factura o PDF del material real; sin comprobante se desestima.');
+      return;
+    }
     try {
       setSavingMaterialReal(true);
       await api.put(`/tareas/${task._id}/informe-seguro`, {
@@ -139,6 +156,53 @@ const TecnicoTaskView: React.FC<TecnicoTaskViewProps> = ({
       showError(getErrorMessage(error, 'Error al guardar el material real'));
     } finally {
       setSavingMaterialReal(false);
+    }
+  };
+
+  const handleUploadComprobante = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      setUploadingComprobante(true);
+      const fd = new FormData();
+      fd.append('comprobante', file);
+      await api.post(`/tareas/${task._id}/informe-seguro/comprobante-material-real`, fd, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      showSuccess('Factura/PDF cargada correctamente');
+      onTaskUpdated();
+    } catch (error) {
+      showError(getErrorMessage(error, 'Error al subir la factura o PDF'));
+    } finally {
+      setUploadingComprobante(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleOpenComprobante = async () => {
+    try {
+      const res = await api.get(`/tareas/${task._id}/informe-seguro/comprobante-material-real`, {
+        responseType: 'blob',
+      });
+      const url = URL.createObjectURL(res.data);
+      window.open(url, '_blank', 'noopener,noreferrer');
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch (error) {
+      showError(getErrorMessage(error, 'No se pudo abrir el comprobante'));
+    }
+  };
+
+  const handleDeleteComprobante = async () => {
+    try {
+      setDeletingComprobante(true);
+      await api.delete(`/tareas/${task._id}/informe-seguro/comprobante-material-real`);
+      setMaterialReal('');
+      showSuccess('Comprobante eliminado y material real desestimado ($0)');
+      onTaskUpdated();
+    } catch (error) {
+      showError(getErrorMessage(error, 'Error al eliminar el comprobante'));
+    } finally {
+      setDeletingComprobante(false);
     }
   };
 
@@ -366,13 +430,42 @@ const TecnicoTaskView: React.FC<TecnicoTaskViewProps> = ({
         </div>
       )}
       {estadoAprobacion === 'aceptado_seguro' && (
-        <div className="rounded-2xl bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-300 dark:border-emerald-700 p-4 text-sm text-emerald-900 dark:text-emerald-200 flex items-center gap-3">
-          <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
-          <div>
-            <p className="font-semibold">Aceptado por el seguro</p>
-            <p className="text-xs opacity-90">
-              Podés realizar el trabajo y cargar abajo el Material real gastado.
-            </p>
+        <div className="rounded-2xl bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-300 dark:border-emerald-700 p-4 text-sm text-emerald-900 dark:text-emerald-200 space-y-3">
+          <div className="flex items-center gap-3">
+            <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
+            <div>
+              <p className="font-semibold">Aceptado por el seguro</p>
+              <p className="text-xs opacity-90">
+                Podés realizar el trabajo y cargar abajo el Material real gastado con su factura o PDF.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-1">
+            <div className="rounded-xl bg-white/80 dark:bg-gray-800/70 border border-emerald-200 dark:border-emerald-800 px-3 py-2.5">
+              <p className="text-[11px] font-medium uppercase tracking-wide text-emerald-700 dark:text-emerald-400">
+                Cobertura
+              </p>
+              <p className="text-base sm:text-lg font-bold text-gray-900 dark:text-white mt-0.5">
+                {formatARS(coberturaSeguro)}
+              </p>
+            </div>
+            <div className="rounded-xl bg-white/80 dark:bg-gray-800/70 border border-amber-200 dark:border-amber-800 px-3 py-2.5">
+              <p className="text-[11px] font-medium uppercase tracking-wide text-amber-700 dark:text-amber-400">
+                Excedente
+              </p>
+              <p className="text-base sm:text-lg font-bold text-gray-900 dark:text-white mt-0.5">
+                {formatARS(excedenteSeguro)}
+              </p>
+            </div>
+            <div className="col-span-2 sm:col-span-1 rounded-xl bg-white/80 dark:bg-gray-800/70 border border-blue-200 dark:border-blue-800 px-3 py-2.5">
+              <p className="text-[11px] font-medium uppercase tracking-wide text-blue-700 dark:text-blue-400">
+                Total aprobado
+              </p>
+              <p className="text-base sm:text-lg font-bold text-gray-900 dark:text-white mt-0.5">
+                {formatARS(coberturaSeguro + excedenteSeguro)}
+              </p>
+            </div>
           </div>
         </div>
       )}
@@ -392,7 +485,7 @@ const TecnicoTaskView: React.FC<TecnicoTaskViewProps> = ({
       {estadoAprobacion === 'aceptado_seguro' && (
         <form
           onSubmit={handleSaveMaterialReal}
-          className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border-2 border-emerald-300 dark:border-emerald-700 p-4 sm:p-5 space-y-3"
+          className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border-2 border-emerald-300 dark:border-emerald-700 p-4 sm:p-5 space-y-4"
         >
           <div>
             <h2 className="text-base font-bold text-emerald-900 dark:text-emerald-200 flex items-center gap-2">
@@ -400,9 +493,74 @@ const TecnicoTaskView: React.FC<TecnicoTaskViewProps> = ({
               Cargar Material Real gastado
             </h2>
             <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-              Ingresá el monto real que gastaste en materiales al terminar el trabajo.
+              Ingresá el monto real que gastaste en materiales y adjuntá la factura (foto o PDF).
             </p>
           </div>
+
+          {/* Comprobante obligatorio (factura o PDF) */}
+          <div className="rounded-xl border border-dashed border-emerald-300 dark:border-emerald-700 bg-emerald-50/50 dark:bg-emerald-900/10 p-3.5 space-y-2.5">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+              <div>
+                <p className="text-sm font-semibold text-gray-900 dark:text-white">
+                  Factura o comprobante (Foto / PDF) <span className="text-red-500">*</span>
+                </p>
+                <p className="text-xs text-gray-500 dark:text-gray-400">
+                  Obligatorio: si no se carga la factura o PDF, el material real se desestima ($0).
+                </p>
+              </div>
+              <label className="inline-flex items-center justify-center gap-2 min-h-[40px] px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs sm:text-sm font-semibold hover:bg-emerald-700 active:scale-[0.99] cursor-pointer shrink-0">
+                <Upload className="h-4 w-4" />
+                {uploadingComprobante
+                  ? 'Subiendo...'
+                  : comprobanteMat
+                  ? 'Reemplazar factura/PDF'
+                  : 'Subir factura o PDF'}
+                <input
+                  type="file"
+                  accept="image/*,application/pdf"
+                  disabled={uploadingComprobante}
+                  onChange={handleUploadComprobante}
+                  className="hidden"
+                />
+              </label>
+            </div>
+
+            {comprobanteMat ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white dark:bg-gray-800 border border-emerald-200 dark:border-emerald-800 px-3 py-2 text-xs">
+                <div className="flex items-center gap-2 min-w-0">
+                  <FileText className="h-4 w-4 text-emerald-600 shrink-0" />
+                  <span className="font-medium text-gray-800 dark:text-gray-200 truncate">
+                    {comprobanteMat.originalName || comprobanteMat.filename}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={handleOpenComprobante}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 font-semibold hover:bg-blue-100 dark:hover:bg-blue-900/50"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    Ver
+                  </button>
+                  <button
+                    type="button"
+                    disabled={deletingComprobante}
+                    onClick={handleDeleteComprobante}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-300 font-semibold hover:bg-red-100 dark:hover:bg-red-900/50 disabled:opacity-50"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    {deletingComprobante ? 'Quitando...' : 'Quitar'}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2 text-xs text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg px-3 py-2">
+                <AlertTriangle className="h-4 w-4 shrink-0" />
+                <span>Todavía no cargaste factura/PDF. Sin comprobante el material real queda desestimado.</span>
+              </div>
+            )}
+          </div>
+
           <div className="flex flex-col sm:flex-row gap-2">
             <div className="relative flex-1">
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -421,7 +579,7 @@ const TecnicoTaskView: React.FC<TecnicoTaskViewProps> = ({
             </div>
             <button
               type="submit"
-              disabled={savingMaterialReal}
+              disabled={savingMaterialReal || (parseFloat(materialReal) > 0 && !comprobanteMat)}
               className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl bg-emerald-600 text-white font-semibold text-sm hover:bg-emerald-700 active:scale-[0.99] disabled:opacity-50"
             >
               <Save className="h-4 w-4" />
@@ -439,7 +597,9 @@ const TecnicoTaskView: React.FC<TecnicoTaskViewProps> = ({
             Informe de Trabajo y Presupuesto
           </h2>
           <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-            Cargá las fotos, la descripción del trabajo, mano de obra y materiales para enviar a aprobación.
+            {isCompletedLocked
+              ? 'La tarea está completada (solo lectura). Únicamente podés cargar o modificar el Material Real arriba.'
+              : 'Cargá las fotos, la descripción del trabajo, mano de obra y materiales para enviar a aprobación.'}
           </p>
         </div>
 
@@ -449,32 +609,34 @@ const TecnicoTaskView: React.FC<TecnicoTaskViewProps> = ({
             <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
               Fotos de evidencia ({fotos.length})
             </label>
-            <div className="grid grid-cols-2 sm:flex gap-2">
-              <label className="inline-flex items-center justify-center gap-2 min-h-[44px] sm:min-h-[38px] px-3 py-2 rounded-xl bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 active:scale-[0.99] cursor-pointer">
-                <Camera className="h-4 w-4" />
-                {uploadingFotos ? 'Subiendo...' : 'Sacar foto'}
-                <input
-                  type="file"
-                  accept="image/*"
-                  capture="environment"
-                  disabled={uploadingFotos}
-                  onChange={handleUploadFotos}
-                  className="hidden"
-                />
-              </label>
-              <label className="inline-flex items-center justify-center gap-2 min-h-[44px] sm:min-h-[38px] px-3 py-2 rounded-xl border border-blue-300 dark:border-blue-700 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300 text-sm font-semibold hover:bg-blue-100 dark:hover:bg-blue-900/30 active:scale-[0.99] cursor-pointer">
-                <ImagePlus className="h-4 w-4" />
-                Galería
-                <input
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  disabled={uploadingFotos}
-                  onChange={handleUploadFotos}
-                  className="hidden"
-                />
-              </label>
-            </div>
+            {!isCompletedLocked && (
+              <div className="grid grid-cols-2 sm:flex gap-2">
+                <label className="inline-flex items-center justify-center gap-2 min-h-[44px] sm:min-h-[38px] px-3 py-2 rounded-xl bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 active:scale-[0.99] cursor-pointer">
+                  <Camera className="h-4 w-4" />
+                  {uploadingFotos ? 'Subiendo...' : 'Sacar foto'}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    disabled={uploadingFotos}
+                    onChange={handleUploadFotos}
+                    className="hidden"
+                  />
+                </label>
+                <label className="inline-flex items-center justify-center gap-2 min-h-[44px] sm:min-h-[38px] px-3 py-2 rounded-xl border border-blue-300 dark:border-blue-700 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300 text-sm font-semibold hover:bg-blue-100 dark:hover:bg-blue-900/30 active:scale-[0.99] cursor-pointer">
+                  <ImagePlus className="h-4 w-4" />
+                  Galería
+                  <input
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    disabled={uploadingFotos}
+                    onChange={handleUploadFotos}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+            )}
           </div>
 
           {fotos.length === 0 ? (
@@ -489,7 +651,7 @@ const TecnicoTaskView: React.FC<TecnicoTaskViewProps> = ({
                   taskId={task._id}
                   filename={f.filename}
                   originalName={f.originalName}
-                  canDelete
+                  canDelete={!isCompletedLocked}
                   onDelete={handleDeleteFoto}
                   onPreview={(url, title) => setPreviewPhoto({ url, title })}
                 />
@@ -508,8 +670,9 @@ const TecnicoTaskView: React.FC<TecnicoTaskViewProps> = ({
               rows={4}
               value={descripcionTrabajo}
               onChange={(e) => setDescripcionTrabajo(e.target.value)}
+              disabled={isCompletedLocked}
               placeholder="Detallá el diagnóstico y el trabajo a realizar..."
-              className="w-full rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white px-3.5 py-2.5 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white px-3.5 py-2.5 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-60 disabled:cursor-not-allowed"
             />
           </div>
 
@@ -529,8 +692,9 @@ const TecnicoTaskView: React.FC<TecnicoTaskViewProps> = ({
                   step="any"
                   value={manoObra}
                   onChange={(e) => setManoObra(e.target.value)}
+                  disabled={isCompletedLocked}
                   placeholder="Ej: 90000"
-                  className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-60 disabled:cursor-not-allowed"
                 />
               </div>
             </div>
@@ -550,8 +714,9 @@ const TecnicoTaskView: React.FC<TecnicoTaskViewProps> = ({
                   step="any"
                   value={materiales}
                   onChange={(e) => setMateriales(e.target.value)}
+                  disabled={isCompletedLocked}
                   placeholder="Ej: 60000"
-                  className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-60 disabled:cursor-not-allowed"
                 />
               </div>
             </div>
@@ -566,18 +731,20 @@ const TecnicoTaskView: React.FC<TecnicoTaskViewProps> = ({
             </span>
           </div>
 
-          <button
-            type="submit"
-            disabled={savingInforme}
-            className="w-full inline-flex items-center justify-center gap-2 min-h-[48px] px-4 py-3 rounded-xl bg-emerald-600 text-white font-semibold text-sm hover:bg-emerald-700 active:scale-[0.99] disabled:opacity-50 transition-colors"
-          >
-            <Save className="h-4 w-4" />
-            {savingInforme
-              ? 'Guardando...'
-              : estadoAprobacion === 'en_espera'
-              ? 'Actualizar presupuesto enviado'
-              : 'Guardar y enviar a aprobación'}
-          </button>
+          {!isCompletedLocked && (
+            <button
+              type="submit"
+              disabled={savingInforme}
+              className="w-full inline-flex items-center justify-center gap-2 min-h-[48px] px-4 py-3 rounded-xl bg-emerald-600 text-white font-semibold text-sm hover:bg-emerald-700 active:scale-[0.99] disabled:opacity-50 transition-colors"
+            >
+              <Save className="h-4 w-4" />
+              {savingInforme
+                ? 'Guardando...'
+                : estadoAprobacion === 'en_espera'
+                ? 'Actualizar presupuesto enviado'
+                : 'Guardar y enviar a aprobación'}
+            </button>
+          )}
         </form>
       </div>
 

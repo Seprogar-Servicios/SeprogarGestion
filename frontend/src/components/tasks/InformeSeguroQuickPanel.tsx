@@ -42,6 +42,19 @@ const InformeSeguroQuickPanel: React.FC<InformeSeguroQuickPanelProps> = ({
   const mat = Number(inf.materiales || 0);
   const presupuesto = Number(inf.presupuesto || mo + mat || 0);
   const matReal = Number(inf.materialReal || 0);
+  const comprobanteMat = inf.comprobanteMaterialReal?.filename ? inf.comprobanteMaterialReal : null;
+  const handleOpenComprobanteMat = async () => {
+    try {
+      const res = await api.get(`/tareas/${task._id}/informe-seguro/comprobante-material-real`, {
+        responseType: 'blob',
+      });
+      const url = URL.createObjectURL(res.data);
+      window.open(url, '_blank', 'noopener,noreferrer');
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch (error) {
+      showError(getErrorMessage(error, 'No se pudo abrir la factura del material real'));
+    }
+  };
 
   // Porcentaje del técnico asignado (ej. 0.65 => 65% técnico / 35% empresa)
   const rawPct = task.tecnicos?.[0]?.porcentajeTecnico;
@@ -334,6 +347,19 @@ const InformeSeguroQuickPanel: React.FC<InformeSeguroQuickPanelProps> = ({
           <p className="text-sm font-bold text-emerald-900 dark:text-white mt-0.5">
             {formatARS(matReal)}
           </p>
+          {comprobanteMat ? (
+            <button
+              type="button"
+              onClick={handleOpenComprobanteMat}
+              className="mt-1 text-[11px] font-semibold text-blue-700 dark:text-blue-300 underline hover:opacity-80"
+            >
+              Ver factura / PDF
+            </button>
+          ) : (
+            <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-300">
+              Sin factura cargada
+            </p>
+          )}
         </div>
       </div>
 

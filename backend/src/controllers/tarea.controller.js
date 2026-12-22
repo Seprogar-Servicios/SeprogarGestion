@@ -572,7 +572,21 @@ exports.getTareaById = async (req, res) => {
       return res.status(403).json({ message: 'No autorizado' });
     }
 
-    res.json({ success: true, data: sanitizeTareasProveedor(tarea, req.user) });
+    const sanitized = sanitizeTareasProveedor(tarea, req.user);
+    // Sincronizar cobertura/excedente desde TareaLiquidacion si aún no están en informeSeguro (tareas históricas)
+    const inf = sanitized.informeSeguro || {};
+    if (!inf.cobertura && !inf.excedente) {
+      const liq = await TareaLiquidacion.findOne({ tarea: tarea._id }).select('cobertura excedente').lean();
+      if (liq && (liq.cobertura || liq.excedente)) {
+        sanitized.informeSeguro = {
+          ...inf,
+          cobertura: Number(liq.cobertura || 0),
+          excedente: Number(liq.excedente || 0),
+        };
+      }
+    }
+
+    res.json({ success: true, data: sanitized });
   } catch (err) {
     res.status(500).json({ message: 'Error al obtener tarea', error: err.message });
   }
@@ -598,6 +612,12 @@ exports.updateTarea = async (req, res) => {
 
     if (!isAdmin && !isCreator && !isAssigned) {
       return res.status(403).json({ message: 'No autorizado' });
+    }
+
+    if (!isAdmin && tarea.estado === 'completada') {
+      return res.status(403).json({
+        message: 'La tarea está completada; solo podés cargar o modificar el material real.',
+      });
     }
 
     let datosActualizados = { ...value };
@@ -1464,6 +1484,23 @@ exports.updateInformeSeguro = async (req, res) => {
       estadoAprobacion,
     } = req.body || {};
 
+    if (!isAdmin && tarea.estado === 'completada') {
+      const intentaOtrosCampos =
+        descripcionTrabajo !== undefined ||
+        manoObra !== undefined ||
+        materiales !== undefined ||
+        presupuesto !== undefined ||
+        observacionesSeguro !== undefined ||
+        tipoResolucion !== undefined ||
+        estadoAprobacion !== undefined ||
+        enviarAAprobacion !== undefined;
+      if (intentaOtrosCampos) {
+        return res.status(403).json({
+          message: 'La tarea está completada; solo podés cargar o modificar el material real.',
+        });
+      }
+    }
+
     if (!tarea.informeSeguro) {
       tarea.informeSeguro = {
         descripcionTrabajo: '',
@@ -1516,6 +1553,12 @@ exports.updateInformeSeguro = async (req, res) => {
 
     if (materialReal !== undefined) {
       const val = parseNonNeg(materialReal, 'El material real');
+      const tieneComprobante = Boolean(tarea.informeSeguro?.comprobanteMaterialReal?.filename);
+      if (val > 0 && !tieneComprobante && !isAdmin) {
+        return res.status(400).json({
+          message: 'Debés adjuntar la factura o PDF del material real; sin comprobante el monto se desestima.',
+        });
+      }
       tarea.informeSeguro.materialReal = val;
       liqSync.materialReal = val;
     }
@@ -1668,6 +1711,8 @@ exports.resolverSeguro = async (req, res) => {
       tarea.informeSeguro.manoObra = mo;
       tarea.informeSeguro.materiales = mat;
       tarea.informeSeguro.presupuesto = mo + mat;
+      tarea.informeSeguro.cobertura = cob;
+      tarea.informeSeguro.excedente = exc;
 
       liq.manoObra = mo;
       liq.materiales = mat;
@@ -1682,6 +1727,8 @@ exports.resolverSeguro = async (req, res) => {
       tarea.tipoResolucion = 'visita';
       tarea.informeSeguro.estadoAprobacion = 'visita';
       tarea.informeSeguro.montoVisita = visita;
+      tarea.informeSeguro.cobertura = visita;
+      tarea.informeSeguro.excedente = 0;
 
       // Visita: se liquida como MO = visita, Mat = 0, Cob = visita, Exc = 0 (aplica % técnico y resto Futurgas, ej. 65% / 35%)
       liq.manoObra = visita;
@@ -1796,6 +1843,12 @@ exports.uploadInformeSeguroFotos = async (req, res) => {
       return res.status(403).json({ message: 'No autorizado' });
     }
 
+    if (!isPrivilegedAdmin(req.user) && tarea.estado === 'completada') {
+      return res.status(403).json({
+        message: 'La tarea está completada; solo podés cargar o modificar el material real.',
+      });
+    }
+
     if (!req.files || req.files.length === 0) {
       return res.status(400).json({ message: 'No se recibieron fotos para subir' });
     }
@@ -1885,6 +1938,12 @@ exports.deleteInformeSeguroFoto = async (req, res) => {
       return res.status(403).json({ message: 'No autorizado' });
     }
 
+    if (!isPrivilegedAdmin(req.user) && tarea.estado === 'completada') {
+      return res.status(403).json({
+        message: 'La tarea está completada; solo podés cargar o modificar el material real.',
+      });
+    }
+
     const { filename } = req.params;
     const fotos = tarea.informeSeguro?.fotos || [];
     const idx = fotos.findIndex((f) => f.filename === filename);
@@ -1950,5 +2009,176 @@ exports.exportInformeSeguroPdf = async (req, res) => {
     if (!res.headersSent) {
       res.status(500).json({ message: 'Error al generar PDF para seguro', error: err.message });
     }
+  }
+};
+
+// Subir factura o PDF del material real (técnico asignado o admin/super_admin)
+exports.uploadComprobanteMaterialReal = async (req, res) => {
+  try {
+    const tarea = await Tarea.findById(req.params.id);
+    if (!tarea) return res.status(404).json({ message: 'Tarea no encontrada' });
+
+    if (!canAccessTareaInforme(tarea, req.user)) {
+      return res.status(403).json({ message: 'No autorizado' });
+    }
+
+    if (!req.file) {
+      return res.status(400).json({ message: 'No se recibió ningún archivo (factura o PDF)' });
+    }
+
+    if (!tarea.informeSeguro) {
+      tarea.informeSeguro = {
+        descripcionTrabajo: '',
+        manoObra: 0,
+        materiales: 0,
+        presupuesto: 0,
+        cobertura: 0,
+        excedente: 0,
+        materialReal: 0,
+        montoVisita: 0,
+        estadoAprobacion: '',
+        observacionesSeguro: '',
+        fotos: [],
+      };
+    }
+
+    // Eliminar comprobante anterior si existía
+    const prevPath = tarea.informeSeguro.comprobanteMaterialReal?.path;
+    if (prevPath) {
+      const absPrev = path.isAbsolute(prevPath) ? prevPath : path.resolve(prevPath);
+      if (fs.existsSync(absPrev)) {
+        fs.unlink(absPrev, (err) => {
+          if (err) console.error('Error eliminando comprobante anterior:', err);
+        });
+      }
+    }
+
+    tarea.informeSeguro.comprobanteMaterialReal = {
+      filename: req.file.filename,
+      originalName: req.file.originalname || req.file.filename,
+      path: req.file.path,
+      mimetype: req.file.mimetype || 'application/octet-stream',
+      size: req.file.size || 0,
+      uploadedAt: new Date(),
+      uploadedBy: req.user._id,
+    };
+    tarea.informeSeguro.actualizadoAt = new Date();
+    tarea.informeSeguro.actualizadoPor = req.user._id;
+    tarea.fechaModificacion = new Date();
+    await tarea.save();
+
+    const populated = await Tarea.findById(tarea._id)
+      .populate({
+        path: 'tecnicos',
+        select: 'nombre email telefono color especialidad porcentajeTecnico localidad',
+        populate: { path: 'especialidad', select: 'nombre' },
+      })
+      .populate('especialidad', 'nombre')
+      .populate('proveedor', 'nombre')
+      .populate('creadoPor', 'nombre email');
+
+    res.json({
+      success: true,
+      message: 'Comprobante de material real subido correctamente',
+      data: sanitizeTareasProveedor(populated, req.user),
+    });
+  } catch (err) {
+    console.error('Error al subir comprobante de material real:', err);
+    res.status(500).json({ message: 'Error al subir comprobante', error: err.message });
+  }
+};
+
+// Servir factura o PDF del material real autenticado
+exports.getComprobanteMaterialReal = async (req, res) => {
+  try {
+    const tarea = await Tarea.findById(req.params.id).select('tecnicos informeSeguro');
+    if (!tarea) return res.status(404).json({ message: 'Tarea no encontrada' });
+
+    if (!canAccessTareaInforme(tarea, req.user)) {
+      return res.status(403).json({ message: 'No autorizado' });
+    }
+
+    const comp = tarea.informeSeguro?.comprobanteMaterialReal;
+    if (!comp || !comp.path) {
+      return res.status(404).json({ message: 'Comprobante no encontrado' });
+    }
+
+    const abs = path.isAbsolute(comp.path) ? comp.path : path.resolve(comp.path);
+    if (!fs.existsSync(abs)) {
+      return res.status(404).json({ message: 'Archivo de comprobante no encontrado en el servidor' });
+    }
+
+    if (comp.mimetype) {
+      res.setHeader('Content-Type', comp.mimetype);
+    }
+    res.sendFile(abs);
+  } catch (err) {
+    console.error('Error al obtener comprobante de material real:', err);
+    res.status(500).json({ message: 'Error al obtener comprobante', error: err.message });
+  }
+};
+
+// Eliminar factura/PDF del material real — desestima el monto de materialReal poniéndolo en 0
+exports.deleteComprobanteMaterialReal = async (req, res) => {
+  try {
+    const tarea = await Tarea.findById(req.params.id);
+    if (!tarea) return res.status(404).json({ message: 'Tarea no encontrada' });
+
+    if (!canAccessTareaInforme(tarea, req.user)) {
+      return res.status(403).json({ message: 'No autorizado' });
+    }
+
+    const comp = tarea.informeSeguro?.comprobanteMaterialReal;
+    if (comp?.path) {
+      const abs = path.isAbsolute(comp.path) ? comp.path : path.resolve(comp.path);
+      if (fs.existsSync(abs)) {
+        fs.unlink(abs, (err) => {
+          if (err) console.error('Error eliminando archivo de comprobante:', err);
+        });
+      }
+    }
+
+    if (tarea.informeSeguro) {
+      tarea.informeSeguro.comprobanteMaterialReal = {
+        filename: '',
+        originalName: '',
+        path: '',
+        mimetype: '',
+        size: 0,
+        uploadedAt: null,
+        uploadedBy: null,
+      };
+      // Sin comprobante, el material real se desestima ($0)
+      tarea.informeSeguro.materialReal = 0;
+      tarea.informeSeguro.actualizadoAt = new Date();
+      tarea.informeSeguro.actualizadoPor = req.user._id;
+    }
+    tarea.fechaModificacion = new Date();
+    await tarea.save();
+
+    const liq = await TareaLiquidacion.findOne({ tarea: tarea._id });
+    if (liq) {
+      liq.materialReal = 0;
+      await liq.save();
+    }
+
+    const populated = await Tarea.findById(tarea._id)
+      .populate({
+        path: 'tecnicos',
+        select: 'nombre email telefono color especialidad porcentajeTecnico localidad',
+        populate: { path: 'especialidad', select: 'nombre' },
+      })
+      .populate('especialidad', 'nombre')
+      .populate('proveedor', 'nombre')
+      .populate('creadoPor', 'nombre email');
+
+    res.json({
+      success: true,
+      message: 'Comprobante eliminado y material real desestimado ($0)',
+      data: sanitizeTareasProveedor(populated, req.user),
+    });
+  } catch (err) {
+    console.error('Error al eliminar comprobante de material real:', err);
+    res.status(500).json({ message: 'Error al eliminar comprobante', error: err.message });
   }
 };

@@ -4,6 +4,7 @@ const tareaCtrl = require('../controllers/tarea.controller');
 const { authenticateToken, authorizeRoles } = require('../middlewares/auth');
 const {
   uploadFotosEvidencia,
+  uploadComprobanteMaterialReal,
   handleUploadError,
 } = require('../middlewares/uploadTareaEvidencia');
 
@@ -26,6 +27,9 @@ router.put('/:id/resolucion-seguro', authorizeRoles('admin'), tareaCtrl.resolver
 router.post('/:id/informe-seguro/fotos', uploadFotosEvidencia, handleUploadError, tareaCtrl.uploadInformeSeguroFotos);
 router.get('/:id/informe-seguro/fotos/:filename', tareaCtrl.getInformeSeguroFoto);
 router.delete('/:id/informe-seguro/fotos/:filename', tareaCtrl.deleteInformeSeguroFoto);
+router.post('/:id/informe-seguro/comprobante-material-real', uploadComprobanteMaterialReal, handleUploadError, tareaCtrl.uploadComprobanteMaterialReal);
+router.get('/:id/informe-seguro/comprobante-material-real', tareaCtrl.getComprobanteMaterialReal);
+router.delete('/:id/informe-seguro/comprobante-material-real', tareaCtrl.deleteComprobanteMaterialReal);
 router.get('/:id/informe-seguro/pdf', authorizeRoles('admin'), tareaCtrl.exportInformeSeguroPdf);
 
 router.get('/:id', tareaCtrl.getTareaById);

@@ -107,7 +107,18 @@ const tareaSchema = new mongoose.Schema({
     manoObra: { type: Number, default: 0 },
     materiales: { type: Number, default: 0 },
     presupuesto: { type: Number, default: 0 },
+    cobertura: { type: Number, default: 0 },
+    excedente: { type: Number, default: 0 },
     materialReal: { type: Number, default: 0 },
+    comprobanteMaterialReal: {
+      filename: { type: String, default: '' },
+      originalName: { type: String, default: '' },
+      path: { type: String, default: '' },
+      mimetype: { type: String, default: '' },
+      size: { type: Number, default: 0 },
+      uploadedAt: { type: Date, default: null },
+      uploadedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'Usuario', default: null },
+    },
     montoVisita: { type: Number, default: 0 },
     estadoAprobacion: {
       type: String,
