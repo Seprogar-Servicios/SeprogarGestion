@@ -1,9 +1,10 @@
-import { API_BASE_URL } from '../../config/api';
+import api from '../../config/api';
 import { getErrorMessage } from '../../utils/errorMessage';
 import { showError } from '../../utils/toastUtils';
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useAppSelector } from '../../store';
+import AvisosPanel from '../avisos/AvisosPanel';
 import {
   Calendar,
   CheckCircle,
@@ -15,10 +16,16 @@ import {
   TrendingUp,
   CheckSquare,
   RefreshCw,
+  Bell,
 } from 'lucide-react';
 
 const AdminConsorcioDashboard: React.FC = () => {
   const { user } = useAppSelector((state) => state.auth);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeTab = searchParams.get('tab') === 'avisos' ? 'avisos' : 'resumen';
+  const setActiveTab = (tab: 'resumen' | 'avisos') => {
+    setSearchParams(tab === 'avisos' ? { tab: 'avisos' } : {});
+  };
 
   const [tareas, setTareas] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -44,27 +51,33 @@ const AdminConsorcioDashboard: React.FC = () => {
   const fetchTareasConsorcio = async () => {
     try {
       setLoading(true);
-      const token = localStorage.getItem('accessToken');
+      const [resumenRes, listRes] = await Promise.all([
+        api.get('/tareas-consorcio/resumen').catch(() => null),
+        api.get('/tareas-consorcio', { params: { limit: 60 } }),
+      ]);
 
-      const response = await fetch(API_BASE_URL + '/tareas-consorcio', {
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-      });
+      const tareasData = listRes.data?.tareas || [];
+      setTareas(tareasData);
 
-      if (response.ok) {
-        const data = await response.json();
-        const tareasData = data.tareas || [];
-        setTareas(tareasData);
+      const byEstado = resumenRes?.data?.data?.byEstado;
+      if (byEstado) {
+        setStats({
+          total: resumenRes.data.data.total || tareasData.length,
+          presupuesto: byEstado.presupuesto || 0,
+          pendientesConfirmacion: byEstado.pendiente_confirmacion || byEstado.presupuesto || 0,
+          confirmadas: byEstado.confirmada || byEstado.confirmado || 0,
+          enProgreso: byEstado.en_progreso || 0,
+          finalizadas: byEstado.finalizada || byEstado.completada || 0,
+          canceladas: byEstado.cancelada || 0,
+          pendientesPago: byEstado.pendiente_pago || byEstado.PENDIENTE_PAGO || 0,
+          facturadas: byEstado.facturada || byEstado.FACTURADO || 0,
+          pagadas: byEstado.pagada || byEstado.PAGADO || 0,
+        });
+      } else {
         calculateStats(tareasData);
-      } else if (response.status === 401) {
-        localStorage.removeItem('accessToken');
-        window.location.href = '/login';
       }
     } catch (error) {
       console.error('Error al cargar tareas:', error);
-      showError(getErrorMessage(error, 'Error al cargar las tareas'));
       showError(getErrorMessage(error, 'Error al cargar las tareas'));
     } finally {
       setLoading(false);
@@ -167,38 +180,111 @@ const AdminConsorcioDashboard: React.FC = () => {
   }
 
   return (
-    <div className="space-y-8">
-      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
+    <div className="space-y-6 animate-fadeIn">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
         <div>
-          <p className="text-sm font-medium text-orange-600 dark:text-orange-400 mb-1">
+          <p className="text-xs font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400">
             {today.toLocaleDateString('es-AR', {
               weekday: 'long',
               day: 'numeric',
               month: 'long',
             })}
           </p>
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
             Hola, {user?.nombre?.split(' ')[0] || 'administrador'}
           </h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Resumen operativo del consorcio
-          </p>
         </div>
-        <div className="flex items-center gap-2 self-start sm:self-auto">
-          <button
-            onClick={fetchTareasConsorcio}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
-          >
-            <RefreshCw className="h-4 w-4" />
-            Actualizar
-          </button>
-          <Link
-            to="/adminConsorcio/tareas"
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 shadow-sm shadow-blue-600/25 transition-colors"
-          >
-            <Building className="h-4 w-4" />
-            Ver tareas
-          </Link>
+      </div>
+
+      {/* Tabs: Resumen | Avisos */}
+      <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-700 pb-3">
+        <button
+          type="button"
+          onClick={() => setActiveTab('resumen')}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-colors cursor-pointer ${
+            activeTab === 'resumen'
+              ? 'bg-indigo-600 text-white shadow-sm'
+              : 'bg-white dark:bg-gray-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-gray-700'
+          }`}
+        >
+          <Building className="h-4 w-4" />
+          Resumen
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('avisos')}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-colors cursor-pointer ${
+            activeTab === 'avisos'
+              ? 'bg-orange-500 text-white shadow-sm'
+              : 'bg-white dark:bg-gray-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-gray-700'
+          }`}
+        >
+          <Bell className="h-4 w-4" />
+          Avisos
+        </button>
+      </div>
+
+      {activeTab === 'avisos' ? (
+        <AvisosPanel />
+      ) : (
+        <>
+      {/* Hero Banner alineado al Dashboard principal */}
+      <div className="relative overflow-hidden rounded-2xl p-5 sm:p-6 bg-gradient-to-r from-blue-600 via-sky-600 to-indigo-600 text-white shadow-md">
+        <div className="absolute -right-12 -top-12 h-44 w-44 rounded-full bg-white/10 blur-2xl pointer-events-none" />
+        <div className="relative flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div className="flex items-center gap-3.5">
+            <div className="p-3 rounded-xl bg-white/15 backdrop-blur-sm border border-white/20">
+              <Building className="h-6 w-6" />
+            </div>
+            <div>
+              <h2 className="text-xl sm:text-2xl font-bold tracking-tight">
+                Panel de Consorcio
+              </h2>
+              <p className="text-sm text-white/85">
+                Seguimiento en tiempo real de presupuestos, confirmaciones, trabajos y pagos.
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              onClick={fetchTareasConsorcio}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-white/15 hover:bg-white/25 text-white border border-white/20 transition-colors cursor-pointer"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              Actualizar
+            </button>
+            <Link
+              to="/adminConsorcio/tareas"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-white text-slate-900 hover:bg-white/90 shadow-sm"
+            >
+              Ver tareas <ChevronRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+        </div>
+
+        <div className="relative grid grid-cols-2 lg:grid-cols-5 gap-3 mt-5">
+          {[
+            { label: 'Total Consorcio', value: stats.total, to: '/adminConsorcio/tareas', highlight: true },
+            { label: 'Presupuesto', value: stats.presupuesto, to: '/adminConsorcio/tareas?estado=presupuesto' },
+            { label: 'Pend. Confirmar', value: stats.pendientesConfirmacion, to: '/adminConsorcio/tareas?estado=pendiente_confirmacion' },
+            { label: 'En Curso', value: stats.confirmadas + stats.enProgreso, to: '/adminConsorcio/tareas?estado=en_progreso' },
+            { label: 'Pend. Pago', value: stats.pendientesPago, to: '/adminConsorcio/tareas?estado=pendiente_pago' },
+          ].map((item) => (
+            <Link
+              key={item.label}
+              to={item.to}
+              className={`rounded-xl p-3.5 border transition-all hover:scale-[1.01] ${
+                item.highlight
+                  ? 'bg-white text-slate-900 border-white shadow-sm'
+                  : 'bg-white/12 hover:bg-white/20 text-white border-white/15'
+              }`}
+            >
+              <p className={`text-xs font-medium ${item.highlight ? 'text-slate-500' : 'text-sky-100'}`}>
+                {item.label}
+              </p>
+              <p className="text-2xl sm:text-3xl font-bold mt-1">{item.value}</p>
+            </Link>
+          ))}
         </div>
       </div>
 
@@ -209,18 +295,20 @@ const AdminConsorcioDashboard: React.FC = () => {
             <Link
               key={stat.name}
               to={stat.to}
-              className="relative overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-5 transition-colors hover:border-blue-300 dark:hover:border-blue-500 hover:bg-slate-50/80 dark:hover:bg-slate-800/80"
+              className="group relative overflow-hidden rounded-2xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-800 p-5 shadow-sm transition-all hover:shadow-md"
             >
-              <div className={`absolute left-0 top-0 bottom-0 w-1 ${stat.tone.bar}`} />
-              <div className="flex items-start justify-between gap-3 pl-2">
+              <div className={`absolute left-0 top-0 right-0 h-1 ${stat.tone.bar}`} />
+              <div className="flex items-start justify-between gap-3 pt-1">
                 <div>
-                  <p className="text-sm font-medium text-slate-500 dark:text-slate-400">{stat.name}</p>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">{stat.name}</p>
                   <p className="mt-2 text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
                     {stat.value}
                   </p>
-                  <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">{stat.change}</p>
+                  <p className="mt-1.5 text-xs font-medium text-blue-600 dark:text-blue-400 inline-flex items-center gap-1 group-hover:underline">
+                    {stat.change} <ChevronRight className="h-3.5 w-3.5" />
+                  </p>
                 </div>
-                <div className={`p-2.5 rounded-xl ${stat.tone.icon}`}>
+                <div className={`p-3 rounded-xl shadow-sm ${stat.tone.icon}`}>
                   <Icon className="h-5 w-5" />
                 </div>
               </div>
@@ -230,61 +318,72 @@ const AdminConsorcioDashboard: React.FC = () => {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700">
-          <div className="p-6 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Pendientes de confirmación</h2>
+        <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200/90 dark:border-slate-700 shadow-sm overflow-hidden">
+          <div className="p-5 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between bg-slate-50/70 dark:bg-slate-900/30">
+            <div className="flex items-center gap-2.5">
+              <div className="p-2 rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">
+                <Clock className="h-4 w-4" />
+              </div>
+              <h2 className="text-base font-bold text-slate-900 dark:text-white">Pendientes de confirmación</h2>
+            </div>
             <Link
               to="/adminConsorcio/tareas?estado=pendiente_confirmacion"
-              className="text-sm text-blue-600 dark:text-blue-400 hover:text-blue-700"
+              className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline inline-flex items-center gap-0.5"
             >
-              Ver todos
+              Ver todos <ChevronRight className="h-3.5 w-3.5" />
             </Link>
           </div>
-          <div className="p-6">
+          <div className="p-5">
             {tareasRecientes.length === 0 ? (
               <div className="text-center py-8">
-                <Clock className="h-10 w-10 text-slate-400 mx-auto mb-3" />
+                <Clock className="h-10 w-10 text-slate-300 dark:text-slate-600 mx-auto mb-3" />
                 <p className="text-sm text-slate-500 dark:text-slate-400">
                   No hay tareas pendientes de confirmación
                 </p>
               </div>
             ) : (
-              <div className="space-y-3">
+              <div className="space-y-2.5">
                 {tareasRecientes.map((tarea) => (
-                  <div
+                  <Link
                     key={tarea._id}
-                    className="flex items-center justify-between p-4 rounded-xl bg-slate-50 dark:bg-slate-700/40"
+                    to={`/consorcio/tareas/${tarea._id}`}
+                    className="flex items-center justify-between p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-700/30 hover:bg-sky-50/60 dark:hover:bg-slate-700/60 hover:border-blue-300 dark:hover:border-blue-600 transition-all"
                   >
                     <div className="flex-1 min-w-0">
-                      <h3 className="font-medium text-slate-900 dark:text-white truncate">{tarea.titulo}</h3>
-                      <p className="text-sm text-slate-500 dark:text-slate-400 truncate">
+                      <h3 className="font-semibold text-sm text-slate-900 dark:text-white truncate">{tarea.titulo}</h3>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
                         {tarea.cliente} • {tarea.direccion}
                       </p>
                     </div>
                     <div className="flex items-center gap-2 ml-3">
-                      <span className="px-2 py-1 text-xs font-medium bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300 rounded-full">
+                      <span className="px-2.5 py-0.5 text-xs font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 rounded-full">
                         Pendiente
                       </span>
                       <ChevronRight className="h-4 w-4 text-slate-400" />
                     </div>
-                  </div>
+                  </Link>
                 ))}
               </div>
             )}
           </div>
         </div>
 
-        <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700">
-          <div className="p-6 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Tareas para hoy</h2>
+        <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200/90 dark:border-slate-700 shadow-sm overflow-hidden">
+          <div className="p-5 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between bg-slate-50/70 dark:bg-slate-900/30">
+            <div className="flex items-center gap-2.5">
+              <div className="p-2 rounded-xl bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">
+                <Calendar className="h-4 w-4" />
+              </div>
+              <h2 className="text-base font-bold text-slate-900 dark:text-white">Tareas para hoy</h2>
+            </div>
             <Link
               to="/adminConsorcio/calendario"
-              className="text-sm text-blue-600 dark:text-blue-400 hover:text-blue-700"
+              className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline inline-flex items-center gap-0.5"
             >
-              Ver calendario
+              Ver calendario <ChevronRight className="h-3.5 w-3.5" />
             </Link>
           </div>
-          <div className="p-6">
+          <div className="p-5">
             {tareasHoy.length === 0 ? (
               <div className="text-center py-8">
                 <Calendar className="h-10 w-10 text-slate-400 mx-auto mb-3" />
@@ -357,6 +456,8 @@ const AdminConsorcioDashboard: React.FC = () => {
           </Link>
         </div>
       </div>
+        </>
+      )}
     </div>
   );
 };

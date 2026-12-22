@@ -523,24 +523,27 @@ const TecnicoRecommendPage: React.FC = () => {
           )}
 
           {top && (
-            <div className="rounded-2xl border-2 border-emerald-400/70 bg-emerald-50/80 dark:bg-emerald-950/20 dark:border-emerald-700 p-4">
-              <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+            <div className="relative overflow-hidden rounded-2xl border border-emerald-400/70 dark:border-emerald-700/80 bg-gradient-to-br from-emerald-50 via-white to-teal-50/70 dark:from-emerald-950/40 dark:via-slate-800 dark:to-slate-900 p-5 shadow-md">
+              <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-emerald-500 via-teal-400 to-sky-500" />
+              <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 pt-1">
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2 text-emerald-800 dark:text-emerald-200 text-sm font-semibold mb-2">
-                    <Sparkles className="h-4 w-4" />
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-100 dark:bg-emerald-900/50 text-emerald-800 dark:text-emerald-200 text-xs font-bold mb-2.5 border border-emerald-200 dark:border-emerald-800">
+                    <Sparkles className="h-3.5 w-3.5" />
                     Mejor opción sugerida
                   </div>
-                  <p className="text-lg font-bold text-slate-900 dark:text-white">
-                    {top.tecnico.nombre}
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    <p className="text-xl font-bold text-slate-900 dark:text-white">
+                      {top.tecnico.nombre}
+                    </p>
                     {top.distanciaKm != null ? (
-                      <span className="ml-2 text-base font-semibold text-emerald-700 dark:text-emerald-300">
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-600 text-white shadow-sm">
                         ~{top.distanciaKm} km
                       </span>
                     ) : null}
-                  </p>
-                  <p className="text-sm text-slate-600 dark:text-slate-300 mt-1">{top.motivo}</p>
+                  </div>
+                  <p className="text-sm text-slate-600 dark:text-slate-300 mt-1.5">{top.motivo}</p>
                   {top.conflictoFranja && (
-                    <p className="mt-2 text-xs text-amber-800 dark:text-amber-200 inline-flex items-center gap-1">
+                    <p className="mt-2.5 text-xs font-semibold text-amber-800 dark:text-amber-200 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-100/80 dark:bg-amber-900/40 border border-amber-200 dark:border-amber-800">
                       <AlertTriangle className="h-3.5 w-3.5" />
                       Tiene solapamiento de franja ese día
                     </p>
@@ -553,7 +556,7 @@ const TecnicoRecommendPage: React.FC = () => {
                     onClick={() =>
                       assignTecnicoToLoadedTask(top.tecnico._id, top.tecnico.nombre)
                     }
-                    className="inline-flex items-center justify-center gap-1.5 text-sm px-4 py-2 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-60 shrink-0"
+                    className="inline-flex items-center justify-center gap-1.5 text-sm font-semibold px-4 py-2.5 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm disabled:opacity-60 shrink-0 cursor-pointer transition-colors"
                   >
                     {assigningId === top.tecnico._id ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
@@ -566,7 +569,7 @@ const TecnicoRecommendPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => openCreateTaskWithTecnico(top.tecnico._id)}
-                    className="inline-flex items-center justify-center gap-1.5 text-sm px-4 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700 shrink-0"
+                    className="inline-flex items-center justify-center gap-1.5 text-sm font-semibold px-4 py-2.5 rounded-xl bg-blue-600 text-white hover:bg-blue-700 shadow-sm shrink-0 cursor-pointer transition-colors"
                   >
                     <Plus className="h-4 w-4" />
                     Crear tarea
@@ -576,34 +579,35 @@ const TecnicoRecommendPage: React.FC = () => {
             </div>
           )}
 
-          <ul className="space-y-2">
+          <ul className="space-y-3">
             {result.recomendaciones.map((r, idx) => {
               const esp = especialidadLabel(r.tecnico.especialidad);
               const isTop = idx === 0;
               return (
                 <li
                   key={r.tecnico._id}
-                  className={`rounded-xl border p-4 bg-white dark:bg-gray-800 ${
+                  className={`relative overflow-hidden rounded-2xl border p-4 sm:p-5 bg-white dark:bg-gray-800 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all ${
                     isTop
                       ? 'border-emerald-300 dark:border-emerald-700'
                       : 'border-slate-200 dark:border-slate-700'
                   }`}
                 >
-                  <div className="flex items-start justify-between gap-3">
+                  <div className={`absolute top-0 left-0 right-0 h-1 ${isTop ? 'bg-gradient-to-r from-emerald-500 to-teal-500' : 'bg-gradient-to-r from-blue-500 via-sky-500 to-indigo-500 opacity-70'}`} />
+                  <div className="flex items-start justify-between gap-3 pt-0.5">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-xs font-bold text-slate-400 tabular-nums">
+                        <span className={`inline-flex items-center justify-center px-2 py-0.5 rounded-md text-xs font-bold tabular-nums ${isTop ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200' : 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300'}`}>
                           #{idx + 1}
                         </span>
                         <span
-                          className="h-3 w-3 rounded-full shrink-0"
+                          className="h-3 w-3 rounded-full shrink-0 ring-2 ring-white dark:ring-slate-800"
                           style={{ background: r.tecnico.color || '#9aa0a6' }}
                         />
-                        <h3 className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                        <h3 className="text-base font-bold text-slate-900 dark:text-white truncate">
                           {r.tecnico.nombre}
                         </h3>
                         {r.distanciaKm != null ? (
-                          <span className="text-xs font-semibold text-blue-700 dark:text-blue-300">
+                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 border border-blue-200/70 dark:border-blue-800">
                             ~{r.distanciaKm} km
                           </span>
                         ) : (

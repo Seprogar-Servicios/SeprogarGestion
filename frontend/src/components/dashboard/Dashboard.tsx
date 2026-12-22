@@ -1,15 +1,16 @@
 import { API_BASE_URL } from '../../config/api';
 import React, { useEffect, useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { fetchTasks, fetchTasksResumen, setFilters } from '../../store/slices/tasksSlice';
 import { fetchUsers } from '../../store/slices/usersSlice';
 import { fetchEspecialidades } from '../../store/slices/especialidadesSlice';
 import UpcomingTasksFilter from '../filters/UpcomingTasksFilter';
-import AvisosDashboardCard from '../avisos/AvisosDashboardCard';
 import type { TaskFilters } from '../../types';
 import { isAdminRole, isSuperAdmin } from '../../utils/roles';
 import SuperAdminSupervision from './SuperAdminSupervision';
+import ConsorcioDashboard from '../admin/ConsorcioDashboard';
+import AvisosPanel from '../avisos/AvisosPanel';
 import { 
   Calendar, 
   CheckCircle, 
@@ -25,7 +26,9 @@ import {
   XCircle,
   Tag,
   Shield,
-  Wrench
+  Wrench,
+  Building,
+  Bell
 } from 'lucide-react';
 
 type TasksResumen = {
@@ -51,7 +54,24 @@ const Dashboard: React.FC = () => {
     pendiente_confirmacion: number;
   } | null>(null);
   const [resumen, setResumen] = useState<TasksResumen | null>(null);
-  const [activeTab, setActiveTab] = useState<'resumen' | 'supervision_admins' | 'supervision_tecnicos'>('resumen');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialTab = searchParams.get('tab');
+  const [activeTab, setActiveTabState] = useState<'resumen' | 'consorcios' | 'avisos' | 'supervision_admins' | 'supervision_tecnicos'>(
+    initialTab === 'avisos' || initialTab === 'consorcios' ? initialTab : 'resumen'
+  );
+  const setActiveTab = (tab: 'resumen' | 'consorcios' | 'avisos' | 'supervision_admins' | 'supervision_tecnicos') => {
+    setActiveTabState(tab);
+    if (tab === 'resumen') setSearchParams({});
+    else setSearchParams({ tab });
+  };
+  useEffect(() => {
+    const t = searchParams.get('tab');
+    if (t === 'avisos' || t === 'consorcios' || t === 'supervision_admins' || t === 'supervision_tecnicos') {
+      setActiveTabState(t);
+    } else if (!t) {
+      setActiveTabState('resumen');
+    }
+  }, [searchParams]);
   const viewerIsSuper = isSuperAdmin(user);
   
   const today = new Date();
@@ -296,36 +316,24 @@ const Dashboard: React.FC = () => {
 
   return (
     <div className="space-y-8">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
+      {/* Header compacto */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
         <div>
-          <p className="text-sm font-medium text-orange-600 dark:text-orange-400 mb-1">
+          <p className="text-xs font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400">
             {today.toLocaleDateString('es-AR', {
               weekday: 'long',
               day: 'numeric',
               month: 'long',
             })}
           </p>
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
             Hola, {user?.nombre?.split(' ')[0] || 'equipo'}
           </h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Resumen operativo de Seprogar
-          </p>
         </div>
-        {isAdminRole(user) && (
-          <Link
-            to="/tasks"
-            className="inline-flex items-center gap-2 self-start sm:self-auto px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 shadow-sm shadow-blue-600/25 transition-colors"
-          >
-            <Calendar className="h-4 w-4" />
-            Ver tareas
-          </Link>
-        )}
       </div>
 
-      {/* Tabs exclusivas de Supervisión para Super Admin */}
-      {viewerIsSuper && (
+      {/* Tabs de nivel superior del Dashboard (Admin y Super Admin) */}
+      {isAdminRole(user) && (
         <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 dark:border-slate-700 pb-3">
           <button
             type="button"
@@ -337,41 +345,148 @@ const Dashboard: React.FC = () => {
             }`}
           >
             <BarChart2 className="h-4 w-4" />
-            Resumen
+            Tareas Generales
           </button>
           <button
             type="button"
-            onClick={() => setActiveTab('supervision_admins')}
+            onClick={() => setActiveTab('consorcios')}
             className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-colors cursor-pointer ${
-              activeTab === 'supervision_admins'
-                ? 'bg-purple-600 text-white shadow-sm'
+              activeTab === 'consorcios'
+                ? 'bg-indigo-600 text-white shadow-sm'
                 : 'bg-white dark:bg-gray-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-gray-700'
             }`}
           >
-            <Shield className="h-4 w-4" />
-            Supervisión Admins
+            <Building className="h-4 w-4" />
+            Consorcios
           </button>
           <button
             type="button"
-            onClick={() => setActiveTab('supervision_tecnicos')}
+            onClick={() => setActiveTab('avisos')}
             className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-colors cursor-pointer ${
-              activeTab === 'supervision_tecnicos'
-                ? 'bg-emerald-600 text-white shadow-sm'
+              activeTab === 'avisos'
+                ? 'bg-orange-500 text-white shadow-sm'
                 : 'bg-white dark:bg-gray-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-gray-700'
             }`}
           >
-            <Wrench className="h-4 w-4" />
-            Supervisión Técnicos
+            <Bell className="h-4 w-4" />
+            Avisos
           </button>
+          {viewerIsSuper && (
+            <>
+              <button
+                type="button"
+                onClick={() => setActiveTab('supervision_admins')}
+                className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-colors cursor-pointer ${
+                  activeTab === 'supervision_admins'
+                    ? 'bg-purple-600 text-white shadow-sm'
+                    : 'bg-white dark:bg-gray-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-gray-700'
+                }`}
+              >
+                <Shield className="h-4 w-4" />
+                Supervisión Admins
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('supervision_tecnicos')}
+                className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-colors cursor-pointer ${
+                  activeTab === 'supervision_tecnicos'
+                    ? 'bg-emerald-600 text-white shadow-sm'
+                    : 'bg-white dark:bg-gray-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-gray-700'
+                }`}
+              >
+                <Wrench className="h-4 w-4" />
+                Supervisión Técnicos
+              </button>
+            </>
+          )}
         </div>
       )}
 
-      {viewerIsSuper && activeTab === 'supervision_admins' ? (
+      {isAdminRole(user) && activeTab === 'consorcios' ? (
+        <ConsorcioDashboard />
+      ) : isAdminRole(user) && activeTab === 'avisos' ? (
+        <AvisosPanel />
+      ) : viewerIsSuper && activeTab === 'supervision_admins' ? (
         <SuperAdminSupervision categoria="admin" />
       ) : viewerIsSuper && activeTab === 'supervision_tecnicos' ? (
         <SuperAdminSupervision categoria="tecnico" />
       ) : (
         <>
+      {/* Hero estilo moderno con KPIs principales integrados */}
+      <div className="rounded-2xl p-5 sm:p-6 bg-gradient-to-r from-blue-600 via-sky-600 to-indigo-600 text-white shadow-md">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div className="flex items-center gap-3.5">
+            <div className="p-3 rounded-xl bg-white/15 backdrop-blur-sm">
+              <BarChart2 className="h-6 w-6" />
+            </div>
+            <div>
+              <h2 className="text-xl sm:text-2xl font-bold tracking-tight">
+                Panel de Tareas Generales
+              </h2>
+              <p className="text-sm text-white/85">
+                Vista operativa en tiempo real de todas las tareas, estados y equipo.
+              </p>
+            </div>
+          </div>
+
+          {isAdminRole(user) && (
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                to="/admin/analytics"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-white/15 hover:bg-white/25 text-white transition-colors"
+              >
+                <Activity className="h-3.5 w-3.5" />
+                Análisis
+              </Link>
+              <Link
+                to="/tasks"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-white text-slate-900 hover:bg-white/90 shadow-sm"
+              >
+                Ver todas <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+          )}
+        </div>
+
+        {/* 5 KPIs principales integrados en el hero (clickeables) */}
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mt-5">
+          {['Tareas Totales', 'Tareas del Día', 'Pendientes', 'En Progreso', 'Completadas'].map((key) => {
+            const st = stats.find((s) => s.name === key);
+            if (!st) return null;
+            const isToday = key === 'Tareas del Día';
+            const isDone = key === 'Completadas';
+            const handleHeroClick = () => {
+              if (key === 'Tareas Totales') navigate('/tasks');
+              else if (key === 'Tareas del Día') navigate('/tasks?fecha=' + today.toISOString().split('T')[0]);
+              else if (isAdminRole(user)) navigate('/admin/analytics');
+            };
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={handleHeroClick}
+                className={`text-left rounded-xl px-4 py-3 transition-all cursor-pointer ${
+                  isToday
+                    ? 'bg-amber-400/95 text-slate-900 hover:bg-amber-300 shadow-sm'
+                    : isDone
+                    ? 'bg-emerald-400/95 text-slate-900 hover:bg-emerald-300 shadow-sm'
+                    : 'bg-white/15 hover:bg-white/25 backdrop-blur-sm text-white'
+                }`}
+              >
+                <p className={`text-xs ${isToday || isDone ? 'font-semibold text-slate-800' : 'text-white/80'}`}>
+                  {st.name}
+                </p>
+                <p className="text-2xl font-extrabold mt-0.5">{st.value}</p>
+                {!st.hideChange && st.change && (
+                  <p className={`text-[11px] mt-0.5 truncate ${isToday || isDone ? 'text-slate-800/90 font-medium' : 'text-white/80'}`}>
+                    {st.change}
+                  </p>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </div>
 
       {isAdminRole(user) && (
         <UpcomingTasksFilter
@@ -380,111 +495,87 @@ const Dashboard: React.FC = () => {
         />
       )}
 
-      {isAdminRole(user) && <AvisosDashboardCard />}
-
-      {/* Stats */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {stats.map((stat) => {
+      {/* KPIs secundarios en una sola fila simétrica */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+        {stats
+          .filter(
+            (s) =>
+              !['Tareas Totales', 'Tareas del Día', 'Pendientes', 'En Progreso', 'Completadas'].includes(
+                s.name
+              )
+          )
+          .map((stat) => {
           const Icon = stat.icon;
           const clickable =
             stat.name === 'Usuarios' ||
-            stat.name === 'Tareas Totales' ||
-            stat.name === 'Tareas del Día' ||
             stat.name === 'Especialidades' ||
             stat.name === 'Tareas de Consorcio' ||
             stat.name === 'Pendientes de Confirmación' ||
-            (isAdminRole(user) &&
-              (stat.name === 'Completadas' ||
-                stat.name === 'En Progreso' ||
-                stat.name === 'Pendientes' ||
-                stat.name === 'Canceladas'));
+            (isAdminRole(user) && stat.name === 'Canceladas');
 
           const tone =
-            stat.name === 'Completadas'
-              ? { bar: 'bg-emerald-500', icon: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400' }
-              : stat.name === 'En Progreso'
-                ? { bar: 'bg-amber-500', icon: 'bg-amber-50 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400' }
-                : stat.name === 'Pendientes' || stat.name === 'Pendientes de Confirmación'
-                  ? { bar: 'bg-orange-500', icon: 'bg-orange-50 text-orange-600 dark:bg-orange-900/30 dark:text-orange-400' }
-                  : stat.name === 'Canceladas'
-                    ? { bar: 'bg-red-500', icon: 'bg-red-50 text-red-600 dark:bg-red-900/30 dark:text-red-400' }
-                    : stat.name === 'Usuarios' || stat.name === 'Tareas de Consorcio'
-                      ? { bar: 'bg-orange-500', icon: 'bg-orange-50 text-orange-600 dark:bg-orange-900/30 dark:text-orange-400' }
-                      : { bar: 'bg-blue-500', icon: 'bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400' };
+            stat.name === 'Canceladas'
+              ? { icon: 'bg-red-500/15 text-red-500 dark:text-red-400', hover: 'hover:border-red-400/60' }
+              : stat.name === 'Pendientes de Confirmación'
+                ? { icon: 'bg-amber-500/15 text-amber-500 dark:text-amber-400', hover: 'hover:border-amber-400/60' }
+                : stat.name === 'Tareas de Consorcio'
+                  ? { icon: 'bg-indigo-500/15 text-indigo-500 dark:text-indigo-400', hover: 'hover:border-indigo-400/60' }
+                  : stat.name === 'Usuarios'
+                    ? { icon: 'bg-purple-500/15 text-purple-500 dark:text-purple-400', hover: 'hover:border-purple-400/60' }
+                    : { icon: 'bg-sky-500/15 text-sky-500 dark:text-sky-400', hover: 'hover:border-sky-400/60' };
 
           return (
-            <div
+            <button
               key={stat.name}
-              role={clickable ? 'button' : undefined}
-              tabIndex={clickable ? 0 : undefined}
+              type="button"
               onClick={() => {
                 if (stat.name === 'Usuarios') navigate('/admin/users');
-                else if (stat.name === 'Tareas Totales') navigate('/tasks');
-                else if (stat.name === 'Tareas del Día') {
-                  navigate('/tasks?fecha=' + today.toISOString().split('T')[0]);
-                } else if (stat.name === 'Especialidades') navigate('/admin/especialidades');
+                else if (stat.name === 'Especialidades') navigate('/admin/especialidades');
                 else if (
                   stat.name === 'Tareas de Consorcio' ||
                   stat.name === 'Pendientes de Confirmación'
                 ) {
-                  navigate('/admin/tareas-consorcio');
-                } else if (
-                  isAdminRole(user) &&
-                  (stat.name === 'Completadas' ||
-                    stat.name === 'En Progreso' ||
-                    stat.name === 'Pendientes' ||
-                    stat.name === 'Canceladas')
-                ) {
+                  setActiveTab('consorcios');
+                } else if (isAdminRole(user) && stat.name === 'Canceladas') {
                   navigate('/admin/analytics');
                 }
               }}
-              onKeyDown={(e) => {
-                if (clickable && (e.key === 'Enter' || e.key === ' ')) {
-                  e.preventDefault();
-                  (e.currentTarget as HTMLDivElement).click();
-                }
-              }}
-              className={`relative overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-5 transition-colors ${
-                clickable
-                  ? 'cursor-pointer hover:border-blue-300 dark:hover:border-blue-500 hover:bg-slate-50/80 dark:hover:bg-slate-800/80'
-                  : ''
+              className={`text-left rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800 p-4 shadow-sm transition-all ${
+                clickable ? `cursor-pointer ${tone.hover}` : ''
               }`}
             >
-              <div className={`absolute left-0 top-0 bottom-0 w-1 ${tone.bar}`} />
-              <div className="flex items-start justify-between gap-3 pl-2">
-                <div>
-                  <p className="text-sm font-medium text-slate-500 dark:text-slate-400">
-                    {stat.name}
-                  </p>
-                  <p className="mt-2 text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
-                    {stat.value}
-                  </p>
-                  {!stat.hideChange && (
-                    <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-                      {stat.change}
-                    </p>
-                  )}
-                </div>
-                <div className={`rounded-xl p-2.5 ${tone.icon}`}>
-                  <Icon className="h-5 w-5" />
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">
+                  {stat.name}
+                </p>
+                <div className={`rounded-lg p-1.5 shrink-0 ${tone.icon}`}>
+                  <Icon className="h-4 w-4" />
                 </div>
               </div>
-            </div>
+              <p className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+                {stat.value}
+              </p>
+              {!stat.hideChange && (
+                <p className="mt-0.5 text-[11px] text-slate-400 truncate">
+                  {stat.change}
+                </p>
+              )}
+            </button>
           );
         })}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         {/* Recent Tasks */}
-        <section className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 overflow-hidden">
-          <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
+        <section className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 overflow-hidden shadow-sm">
+          <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Clock className="h-5 w-5 text-blue-600 dark:text-blue-400" />
-              <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+              <Clock className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+              <h2 className="text-sm font-bold text-slate-900 dark:text-white">
                 Tareas recientes
               </h2>
             </div>
-            <span className="text-xs font-medium px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300">
+            <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">
               {recentTasks.length}
             </span>
           </div>
@@ -571,16 +662,16 @@ const Dashboard: React.FC = () => {
         </section>
 
         {/* Quick Actions / My Tasks */}
-        <section className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 overflow-hidden">
-          <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
+        <section className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 overflow-hidden shadow-sm">
+          <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <CheckCircle className="h-5 w-5 text-orange-500" />
-              <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+              <CheckCircle className="h-4 w-4 text-indigo-500" />
+              <h2 className="text-sm font-bold text-slate-900 dark:text-white">
                 {isAdminRole(user) ? 'Acciones rápidas' : 'Mis tareas'}
               </h2>
             </div>
             {!isAdminRole(user) && (
-              <span className="text-xs font-medium px-2.5 py-1 rounded-full bg-orange-50 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300">
+              <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300">
                 {myTasks.length}
               </span>
             )}

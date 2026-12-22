@@ -19,37 +19,38 @@ const AdminPageHeader: React.FC<AdminPageHeaderProps> = ({
   actions,
 }) => {
   return (
-    <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
-      <div className="min-w-0">
-        {eyebrow && (
-          <p className="text-xs font-semibold uppercase tracking-wider text-orange-600 dark:text-orange-400 mb-2">
-            {eyebrow}
-          </p>
-        )}
-
-        <div className="flex items-center gap-3 min-w-0">
+    <div className="relative overflow-hidden rounded-2xl p-5 sm:p-6 bg-gradient-to-r from-blue-600 via-sky-600 to-indigo-600 text-white shadow-md">
+      <div className="absolute -right-12 -top-12 h-44 w-44 rounded-full bg-white/10 blur-2xl pointer-events-none" />
+      <div className="relative flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div className="flex items-start gap-3.5 min-w-0">
           {icon && (
-            <div className="flex-shrink-0 h-10 w-10 rounded-lg bg-blue-50/80 dark:bg-blue-900/25 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+            <div className="flex-shrink-0 h-11 w-11 rounded-xl bg-white/15 backdrop-blur-sm border border-white/20 text-white flex items-center justify-center shadow-sm">
               {icon}
             </div>
           )}
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white truncate leading-tight">
-            {title}
-          </h1>
+          <div className="min-w-0">
+            {eyebrow && (
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold uppercase tracking-wider bg-white/15 text-sky-50 border border-white/20 mb-1.5">
+                {eyebrow}
+              </span>
+            )}
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white leading-tight truncate">
+              {title}
+            </h1>
+            {description && (
+              <p className="mt-1 text-xs sm:text-sm text-white/85 max-w-2xl">
+                {description}
+              </p>
+            )}
+          </div>
         </div>
 
-        {description && (
-          <p className={`mt-1.5 text-sm text-slate-500 dark:text-slate-400 ${icon ? 'sm:pl-[3.25rem]' : ''}`}>
-            {description}
-          </p>
+        {actions && (
+          <div className="flex flex-wrap items-center gap-2 self-start lg:self-center bg-white/95 dark:bg-slate-900/90 text-slate-900 dark:text-slate-100 p-1.5 rounded-xl shadow-sm border border-white/30">
+            {actions}
+          </div>
         )}
       </div>
-
-      {actions && (
-        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-          {actions}
-        </div>
-      )}
     </div>
   );
 };

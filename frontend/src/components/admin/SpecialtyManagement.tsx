@@ -250,53 +250,52 @@ const SpecialtyManagement: React.FC = () => {
           ))
         ) : sortedEspecialidades.length > 0 ? (
           sortedEspecialidades.map((especialidad) => (
-            <div key={especialidad._id} className="bg-white dark:bg-gray-800 rounded-xl shadow-md overflow-hidden border border-gray-200 dark:border-gray-700 hover:shadow-lg hover:scale-[1.02] transition-all duration-300 transform">
-              <div className="px-5 py-4 border-b border-gray-100 dark:border-gray-700 bg-blue-50 dark:bg-blue-900/20">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
-                    {especialidad.nombre}
-                  </h3>
-                  <div className="flex items-center space-x-2">
+            <div
+              key={especialidad._id}
+              className="relative overflow-hidden bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 hover:shadow-md hover:-translate-y-0.5 transition-all duration-200"
+            >
+              <div className="h-1 bg-gradient-to-r from-blue-500 via-sky-500 to-indigo-500" />
+              <div className="p-5">
+                <div className="flex items-start justify-between gap-3 mb-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="p-2.5 bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-xl flex-shrink-0">
+                      <Briefcase className="h-5 w-5" />
+                    </div>
+                    <h3 className="text-base font-bold text-slate-900 dark:text-white truncate">
+                      {especialidad.nombre}
+                    </h3>
+                  </div>
+                  <div className="flex items-center gap-1 flex-shrink-0">
                     <button
                       onClick={() => openEditModal(especialidad)}
-                      className="p-1.5 text-gray-500 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-md hover:text-blue-600 dark:hover:text-blue-400 transition-colors duration-200 cursor-pointer"
+                      className="p-1.5 text-slate-400 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-lg hover:text-blue-600 dark:hover:text-blue-400 transition-colors cursor-pointer"
                       title="Editar especialidad"
                     >
                       <Edit className="h-4 w-4" />
                     </button>
                     <button
                       onClick={() => handleDeleteEspecialidad(especialidad._id)}
-                      className="p-1.5 text-gray-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-md hover:text-red-600 dark:hover:text-red-400 transition-colors duration-200 cursor-pointer"
+                      className="p-1.5 text-slate-400 hover:bg-rose-50 dark:hover:bg-rose-900/30 rounded-lg hover:text-rose-600 dark:hover:text-rose-400 transition-colors cursor-pointer"
                       title="Eliminar especialidad"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
                   </div>
                 </div>
-              </div>
-              <div className="p-5">
-                <div className="flex items-center mb-4">
-                  <div className="p-2 bg-blue-100 dark:bg-blue-900/30 rounded-lg mr-3">
-                    <Briefcase className="h-5 w-5 text-blue-600 dark:text-blue-400" />
-                  </div>
-                  <span className="text-sm font-medium text-gray-600 dark:text-gray-300">
-                    {especialidad.nombre}
-                  </span>
-                </div>
-                
+
                 {especialidad.descripcion ? (
-                  <p className="text-gray-600 dark:text-gray-300 text-sm mb-4">
+                  <p className="text-slate-600 dark:text-slate-300 text-sm mb-4 line-clamp-2">
                     {especialidad.descripcion}
                   </p>
                 ) : (
-                  <p className="text-gray-400 dark:text-gray-500 text-sm italic mb-4">
+                  <p className="text-slate-400 dark:text-slate-500 text-sm italic mb-4">
                     Sin descripción
                   </p>
                 )}
-                
-                <div className="pt-3 mt-4 border-t border-gray-100 dark:border-gray-700">
-                  <p className="text-xs text-gray-500 dark:text-gray-400">
-                    <span className="font-medium">Creada:</span>{' '}
+
+                <div className="pt-3 border-t border-slate-100 dark:border-slate-700/70">
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    <span className="font-semibold">Creada:</span>{' '}
                     {new Date(especialidad.createdAt).toLocaleDateString('es-AR', {
                       year: 'numeric',
                       month: 'long',

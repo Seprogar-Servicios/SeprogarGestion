@@ -1023,17 +1023,19 @@ const getMisTareas = async (req, res) => {
       ];
     }
     
-    // Obtener tareas paginadas
-    const tareas = await TareaConsorcio.find(filtro)
-      .populate('administradorConsorcio', 'nombre')
-      .populate('tecnicos', 'nombre')
-      .populate('creadoPor', 'nombre')
-      .sort({ fechaCreacion: -1 })
-      .skip(skip)
-      .limit(limit);
-    
-    // Obtener total de tareas para paginación
-    const total = await TareaConsorcio.countDocuments(filtro);
+    // Obtener tareas paginadas y total en paralelo, livianas (.lean() sin historial/fotos pesados)
+    const [tareas, total] = await Promise.all([
+      TareaConsorcio.find(filtro)
+        .select('-historialEstados -fotos')
+        .populate('administradorConsorcio', 'nombre')
+        .populate('tecnicos', 'nombre')
+        .populate('creadoPor', 'nombre')
+        .sort({ fechaCreacion: -1 })
+        .skip(skip)
+        .limit(limit)
+        .lean(),
+      TareaConsorcio.countDocuments(filtro),
+    ]);
     
     res.json({
       tasks: sanitizeTareaConsorcioForViewer(tareas, req.user),

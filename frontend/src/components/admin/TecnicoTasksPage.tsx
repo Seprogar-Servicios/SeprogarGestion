@@ -762,49 +762,55 @@ const TecnicoTasksPage: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Tablero de seguimiento */}
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
-                  <div className="rounded-xl bg-white/80 dark:bg-gray-900/50 border border-slate-200/80 dark:border-slate-600 px-3 py-2">
-                    <p className="text-[10px] uppercase tracking-wide text-slate-500">Total</p>
-                    <p className="text-lg font-bold text-slate-900 dark:text-white">{followUp.total}</p>
+                {/* Tablero de seguimiento con barra superior de acento */}
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+                  <div className="relative overflow-hidden rounded-xl bg-white/90 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-700 px-3.5 py-2.5 shadow-sm">
+                    <div className="absolute top-0 left-0 right-0 h-1 bg-slate-400 dark:bg-slate-500" />
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 pt-0.5">Total</p>
+                    <p className="text-xl font-bold text-slate-900 dark:text-white mt-0.5">{followUp.total}</p>
                   </div>
-                  <div className="rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200/60 dark:border-amber-800 px-3 py-2">
-                    <p className="text-[10px] uppercase tracking-wide text-amber-700 dark:text-amber-300">
+                  <div className="relative overflow-hidden rounded-xl bg-amber-50/90 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-800/70 px-3.5 py-2.5 shadow-sm">
+                    <div className="absolute top-0 left-0 right-0 h-1 bg-amber-500" />
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-300 pt-0.5">
                       Pendientes
                     </p>
-                    <p className="text-lg font-bold text-amber-800 dark:text-amber-200">
+                    <p className="text-xl font-bold text-amber-800 dark:text-amber-200 mt-0.5">
                       {followUp.pendiente}
                     </p>
                   </div>
-                  <div className="rounded-xl bg-blue-50 dark:bg-blue-900/20 border border-blue-200/60 dark:border-blue-800 px-3 py-2">
-                    <p className="text-[10px] uppercase tracking-wide text-blue-700 dark:text-blue-300">
+                  <div className="relative overflow-hidden rounded-xl bg-blue-50/90 dark:bg-blue-950/30 border border-blue-200/70 dark:border-blue-800/70 px-3.5 py-2.5 shadow-sm">
+                    <div className="absolute top-0 left-0 right-0 h-1 bg-blue-500" />
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-blue-700 dark:text-blue-300 pt-0.5">
                       En progreso
                     </p>
-                    <p className="text-lg font-bold text-blue-800 dark:text-blue-200">
+                    <p className="text-xl font-bold text-blue-800 dark:text-blue-200 mt-0.5">
                       {followUp['en progreso']}
                     </p>
                   </div>
-                  <div className="rounded-xl bg-green-50 dark:bg-green-900/20 border border-green-200/60 dark:border-green-800 px-3 py-2">
-                    <p className="text-[10px] uppercase tracking-wide text-green-700 dark:text-green-300">
+                  <div className="relative overflow-hidden rounded-xl bg-emerald-50/90 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-800/70 px-3.5 py-2.5 shadow-sm">
+                    <div className="absolute top-0 left-0 right-0 h-1 bg-emerald-500" />
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300 pt-0.5">
                       Completadas
                     </p>
-                    <p className="text-lg font-bold text-green-800 dark:text-green-200">
+                    <p className="text-xl font-bold text-emerald-800 dark:text-emerald-200 mt-0.5">
                       {followUp.completada}
                     </p>
                   </div>
-                  <div className="rounded-xl bg-red-50 dark:bg-red-900/25 border border-red-200/60 dark:border-red-800 px-3 py-2">
-                    <p className="text-[10px] uppercase tracking-wide text-red-700 dark:text-red-300 flex items-center gap-1">
+                  <div className="relative overflow-hidden rounded-xl bg-rose-50/90 dark:bg-rose-950/30 border border-rose-200/70 dark:border-rose-800/70 px-3.5 py-2.5 shadow-sm">
+                    <div className="absolute top-0 left-0 right-0 h-1 bg-rose-500" />
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-rose-700 dark:text-rose-300 flex items-center gap-1 pt-0.5">
                       <AlertTriangle className="h-3 w-3" /> Atrasadas
                     </p>
-                    <p className="text-lg font-bold text-red-800 dark:text-red-200">
+                    <p className="text-xl font-bold text-rose-800 dark:text-rose-200 mt-0.5">
                       {followUp.atrasadas}
                     </p>
                   </div>
-                  <div className="rounded-xl bg-violet-50 dark:bg-violet-900/20 border border-violet-200/60 dark:border-violet-800 px-3 py-2">
-                    <p className="text-[10px] uppercase tracking-wide text-violet-700 dark:text-violet-300">
+                  <div className="relative overflow-hidden rounded-xl bg-violet-50/90 dark:bg-violet-950/30 border border-violet-200/70 dark:border-violet-800/70 px-3.5 py-2.5 shadow-sm">
+                    <div className="absolute top-0 left-0 right-0 h-1 bg-violet-500" />
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-violet-700 dark:text-violet-300 pt-0.5">
                       VIP abiertas
                     </p>
-                    <p className="text-lg font-bold text-violet-800 dark:text-violet-200">
+                    <p className="text-xl font-bold text-violet-800 dark:text-violet-200 mt-0.5">
                       {followUp.vipAbiertas}
                     </p>
                   </div>

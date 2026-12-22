@@ -515,74 +515,81 @@ const MaterialManagement: React.FC<Props> = ({ embedded = false }) => {
           ))
         ) : sortedMaterials.length > 0 ? (
           sortedMaterials.map((material) => (
-            <div key={material._id} className="bg-white dark:bg-gray-800 rounded-xl shadow-md overflow-hidden border border-gray-200 dark:border-gray-700 hover:shadow-lg hover:scale-[1.02] transition-all duration-300 transform">
-              <div className="px-5 py-4 border-b border-gray-100 dark:border-gray-700 bg-blue-50 dark:bg-blue-900/20">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center space-x-3">
-                    {material.codigo && (
-                      <span className="text-sm text-gray-600 dark:text-gray-300 font-mono bg-gray-100 dark:bg-gray-700 px-2 py-1 rounded">
-                        {material.codigo}
-                      </span>
-                    )}
+            <div
+              key={material._id}
+              className="relative overflow-hidden bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 hover:shadow-md hover:-translate-y-0.5 transition-all duration-200"
+            >
+              <div className="h-1 bg-gradient-to-r from-blue-500 via-sky-500 to-indigo-500" />
+              <div className="p-5">
+                <div className="flex items-start justify-between gap-3 mb-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="p-2.5 bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-xl flex-shrink-0">
+                      <Package className="h-5 w-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <h3 className="text-base font-bold text-slate-900 dark:text-white truncate">
+                        {material.nombre}
+                      </h3>
+                      {material.codigo && (
+                        <span className="inline-block mt-0.5 text-[11px] font-mono font-semibold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-900/30 px-2 py-0.5 rounded-md">
+                          {material.codigo}
+                        </span>
+                      )}
+                    </div>
                   </div>
-                  <div className="flex items-center space-x-2">
+                  <div className="flex items-center gap-1 flex-shrink-0">
                     <button
                       onClick={() => openEditModal(material)}
-                      className="p-1.5 text-gray-500 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-md hover:text-blue-600 dark:hover:text-blue-400 transition-colors duration-200 cursor-pointer"
+                      className="p-1.5 text-slate-400 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-lg hover:text-blue-600 dark:hover:text-blue-400 transition-colors cursor-pointer"
                       title="Editar material"
                     >
                       <Edit className="h-4 w-4" />
                     </button>
                     <button
                       onClick={() => handleDeleteMaterial(material._id)}
-                      className="p-1.5 text-gray-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-md hover:text-red-600 dark:hover:text-red-400 transition-colors duration-200 cursor-pointer"
+                      className="p-1.5 text-slate-400 hover:bg-rose-50 dark:hover:bg-rose-900/30 rounded-lg hover:text-rose-600 dark:hover:text-rose-400 transition-colors cursor-pointer"
                       title="Eliminar material"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
                   </div>
                 </div>
-              </div>
-              <div className="p-5">
-                <div className="flex items-center mb-4">
-                  <div className="p-2 bg-blue-100 dark:bg-blue-900/30 rounded-lg mr-3">
-                    <Package className="h-5 w-5 text-blue-600 dark:text-blue-400" />
-                  </div>
-                  <span className="text-sm font-medium text-gray-600 dark:text-gray-300">
-                    {material.nombre}
-                  </span>
-                </div>
 
                 {material.descripcion ? (
-                  <p className="text-gray-600 dark:text-gray-300 text-sm mb-4">
+                  <p className="text-slate-600 dark:text-slate-300 text-sm mb-4 line-clamp-2">
                     {material.descripcion}
                   </p>
                 ) : (
-                  <p className="text-gray-400 dark:text-gray-500 text-sm italic mb-4">
+                  <p className="text-slate-400 dark:text-slate-500 text-sm italic mb-4">
                     Sin descripción
                   </p>
                 )}
-                
-                <div className="space-y-2 text-sm text-gray-600 dark:text-gray-400 mb-4">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center">
-                      <Hash className="h-4 w-4 mr-2" />
-                      Cantidad:
-                    </div>
-                    <span className="font-medium text-gray-900 dark:text-white">
+
+                <div className="grid grid-cols-2 gap-2 text-xs mb-4">
+                  <div className="rounded-xl bg-slate-50 dark:bg-slate-900/40 px-3 py-2">
+                    <span className="flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400">
+                      <Hash className="h-3.5 w-3.5" /> Cantidad
+                    </span>
+                    <span className="font-bold text-slate-900 dark:text-white mt-0.5 block">
                       {material.cantidad} {material.unidad}
                     </span>
                   </div>
 
-                  {material.precio && material.precio > 0 && (
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center">
-                        <DollarSign className="h-4 w-4 mr-2" />
-                        Precio:
-                      </div>
-                      <span className="font-medium text-gray-900 dark:text-white">
+                  {material.precio && material.precio > 0 ? (
+                    <div className="rounded-xl bg-emerald-50/70 dark:bg-emerald-900/20 px-3 py-2">
+                      <span className="flex items-center gap-1 text-[11px] text-emerald-700/80 dark:text-emerald-300/80">
+                        <DollarSign className="h-3.5 w-3.5" /> Precio
+                      </span>
+                      <span className="font-bold text-emerald-700 dark:text-emerald-400 mt-0.5 block">
                         ${material.precio.toFixed(2)}
                       </span>
+                    </div>
+                  ) : (
+                    <div className="rounded-xl bg-slate-50 dark:bg-slate-900/40 px-3 py-2">
+                      <span className="flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400">
+                        <DollarSign className="h-3.5 w-3.5" /> Precio
+                      </span>
+                      <span className="font-medium text-slate-400 mt-0.5 block">—</span>
                     </div>
                   )}
                 </div>

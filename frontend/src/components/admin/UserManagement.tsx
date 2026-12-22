@@ -548,6 +548,70 @@ const UserManagement: React.FC = () => {
           </div>
         )}
       </div>
+
+      {/* KPI Cards por rol (clickeables para filtrar) */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        {[
+          {
+            key: 'all' as const,
+            label: 'Total aprobados',
+            value: users?.length || 0,
+            bar: 'bg-blue-500',
+            badge: 'bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400',
+          },
+          {
+            key: 'usuario' as const,
+            label: 'Técnicos',
+            value: (users || []).filter((u) => u.rol === 'usuario' || u.rol === 'tecnico').length,
+            bar: 'bg-emerald-500',
+            badge: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400',
+          },
+          {
+            key: 'admin' as const,
+            label: 'Administradores',
+            value: (users || []).filter((u) => u.rol === 'admin' || u.rol === 'super_admin').length,
+            bar: 'bg-indigo-500',
+            badge: 'bg-indigo-50 text-indigo-600 dark:bg-indigo-900/30 dark:text-indigo-400',
+          },
+          {
+            key: 'adminConsorcio' as const,
+            label: 'Admin Consorcio',
+            value: (users || []).filter((u) => u.rol === 'adminConsorcio').length,
+            bar: 'bg-amber-500',
+            badge: 'bg-amber-50 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400',
+          },
+        ].map((card) => {
+          const isSelected = activeTab === 'approved' && filterRole === card.key;
+          return (
+            <button
+              key={card.key}
+              type="button"
+              onClick={() => {
+                setActiveTab('approved');
+                setFilterRole(card.key);
+              }}
+              className={`relative overflow-hidden text-left rounded-2xl border p-4 transition-all cursor-pointer ${
+                isSelected
+                  ? 'border-blue-500 ring-2 ring-blue-500/20 bg-blue-50/50 dark:bg-blue-900/20'
+                  : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800'
+              }`}
+            >
+              <div className={`absolute top-0 left-0 right-0 h-1 ${card.bar}`} />
+              <div className="flex items-center justify-between pt-0.5">
+                <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  {card.label}
+                </span>
+                <span className={`p-2 rounded-xl ${card.badge}`}>
+                  <Users className="h-4 w-4" />
+                </span>
+              </div>
+              <p className="mt-2 text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">
+                {card.value}
+              </p>
+            </button>
+          );
+        })}
+      </div>
       
       {/* Tabs */}
       <div className="bg-white dark:bg-gray-800 rounded-2xl border border-slate-200 dark:border-slate-700 overflow-hidden">

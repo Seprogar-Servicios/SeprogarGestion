@@ -1,7 +1,7 @@
 import { API_BASE_URL } from '../../config/api';
 import { getResponseErrorMessage, getErrorMessage } from '../../utils/errorMessage';
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   Calendar,
   CheckSquare,
@@ -13,13 +13,20 @@ import {
   RefreshCw,
   Wrench,
   Play,
+  Bell,
 } from 'lucide-react';
 import { showError, showSuccess } from '../../utils/toastUtils';
 import api from '../../config/api';
 import { useAppSelector } from '../../store';
+import AvisosPanel from '../avisos/AvisosPanel';
 
 const TecnicoDashboard: React.FC = () => {
   const { user } = useAppSelector((state) => state.auth);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeTab = searchParams.get('tab') === 'avisos' ? 'avisos' : 'resumen';
+  const setActiveTab = (tab: 'resumen' | 'avisos') => {
+    setSearchParams(tab === 'avisos' ? { tab: 'avisos' } : {});
+  };
 
   const [tareas, setTareas] = useState<any[]>([]);
   const [tareasNormales, setTareasNormales] = useState<any[]>([]);
@@ -65,26 +72,14 @@ const TecnicoDashboard: React.FC = () => {
   const today = new Date();
 
   useEffect(() => {
-    fetchMisTareas();
-    fetchTareasNormales();
-  }, []);
+    if (!user?._id) return;
+    setLoading(true);
+    Promise.all([fetchMisTareas(), fetchTareasNormales()]).finally(() => setLoading(false));
+  }, [user?._id]);
 
   const fetchMisTareas = async () => {
     try {
-      const token = localStorage.getItem('accessToken');
-
-      const response = await fetch(API_BASE_URL + '/tareas-consorcio/mis-tareas', {
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-      });
-
-      if (!response.ok) {
-        throw new Error(await getResponseErrorMessage(response, 'Error al cargar las tareas de consorcio'));
-      }
-
-      const data = await response.json();
+      const { data } = await api.get('/tareas-consorcio/mis-tareas', { params: { limit: 60 } });
       const tareasData = data.tasks || data || [];
       setTareas(tareasData);
       calcularEstadisticas(tareasData);
@@ -95,31 +90,11 @@ const TecnicoDashboard: React.FC = () => {
   };
 
   const fetchTareasNormales = async () => {
+    if (!user?._id) return;
     try {
-      setLoading(true);
-      const token = localStorage.getItem('accessToken');
-
-      const response = await fetch(API_BASE_URL + `/tareas?usuario=${user?._id}`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
+      const { data } = await api.get('/tareas', {
+        params: { usuario: user._id, limit: 120 },
       });
-
-      if (!response.ok) {
-        setTareasNormales([]);
-        setStatsNormales({
-          total: 0,
-          completadas: 0,
-          enProgreso: 0,
-          pendientes: 0,
-          canceladas: 0,
-          hoy: 0,
-        });
-        return;
-      }
-
-      const data = await response.json();
       const tareasData = data.data || [];
       setTareasNormales(tareasData);
       calcularEstadisticasNormales(tareasData);
@@ -134,8 +109,6 @@ const TecnicoDashboard: React.FC = () => {
         canceladas: 0,
         hoy: 0,
       });
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -263,15 +236,15 @@ const TecnicoDashboard: React.FC = () => {
     tone: { bar: string; icon: string };
     hint?: string;
   }) => (
-    <div className="relative overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-5">
-      <div className={`absolute left-0 top-0 bottom-0 w-1 ${tone.bar}`} />
-      <div className="flex items-start justify-between gap-3 pl-2">
+    <div className="relative overflow-hidden rounded-2xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-800 p-5 shadow-sm hover:shadow-md transition-all">
+      <div className={`absolute left-0 top-0 right-0 h-1 ${tone.bar}`} />
+      <div className="flex items-start justify-between gap-3 pt-1">
         <div>
-          <p className="text-sm font-medium text-slate-500 dark:text-slate-400">{name}</p>
+          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">{name}</p>
           <p className="mt-2 text-3xl font-bold tracking-tight text-slate-900 dark:text-white">{value}</p>
-          {hint && <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">{hint}</p>}
+          {hint && <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">{hint}</p>}
         </div>
-        <div className={`p-2.5 rounded-xl ${tone.icon}`}>
+        <div className={`p-3 rounded-xl shadow-sm ${tone.icon}`}>
           <Icon className="h-5 w-5" />
         </div>
       </div>
@@ -287,33 +260,115 @@ const TecnicoDashboard: React.FC = () => {
   }
 
   return (
-    <div className="space-y-8">
-      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
+    <div className="space-y-6 animate-fadeIn">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
         <div>
-          <p className="text-sm font-medium text-orange-600 dark:text-orange-400 mb-1">
+          <p className="text-xs font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400">
             {today.toLocaleDateString('es-AR', {
               weekday: 'long',
               day: 'numeric',
               month: 'long',
             })}
           </p>
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
             Hola, {user?.nombre?.split(' ')[0] || 'técnico'}
           </h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Resumen de tus tareas normales y de consorcio
-          </p>
         </div>
+      </div>
+
+      {/* Tabs: Mis Tareas | Avisos */}
+      <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-700 pb-3">
         <button
-          onClick={() => {
-            fetchMisTareas();
-            fetchTareasNormales();
-          }}
-          className="inline-flex items-center gap-2 self-start sm:self-auto px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 shadow-sm shadow-blue-600/25 transition-colors"
+          type="button"
+          onClick={() => setActiveTab('resumen')}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-colors cursor-pointer ${
+            activeTab === 'resumen'
+              ? 'bg-blue-600 text-white shadow-sm'
+              : 'bg-white dark:bg-gray-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-gray-700'
+          }`}
         >
-          <RefreshCw className="h-4 w-4" />
-          Actualizar
+          <Wrench className="h-4 w-4" />
+          Mis Tareas
         </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('avisos')}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-colors cursor-pointer ${
+            activeTab === 'avisos'
+              ? 'bg-orange-500 text-white shadow-sm'
+              : 'bg-white dark:bg-gray-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-gray-700'
+          }`}
+        >
+          <Bell className="h-4 w-4" />
+          Avisos
+        </button>
+      </div>
+
+      {activeTab === 'avisos' ? (
+        <AvisosPanel />
+      ) : (
+        <>
+      {/* Hero Banner alineado al Dashboard principal con 5 KPIs integrados */}
+      <div className="relative overflow-hidden rounded-2xl p-5 sm:p-6 bg-gradient-to-r from-blue-600 via-sky-600 to-indigo-600 text-white shadow-md">
+        <div className="absolute -right-12 -top-12 h-44 w-44 rounded-full bg-white/10 blur-2xl pointer-events-none" />
+        <div className="relative flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div className="flex items-center gap-3.5">
+            <div className="p-3 rounded-xl bg-white/15 backdrop-blur-sm border border-white/20">
+              <Wrench className="h-6 w-6" />
+            </div>
+            <div>
+              <h2 className="text-xl sm:text-2xl font-bold tracking-tight">
+                Panel del Técnico
+              </h2>
+              <p className="text-sm text-white/85">
+                Resumen en tiempo real de tus tareas generales y de consorcio.
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              onClick={() => {
+                fetchMisTareas();
+                fetchTareasNormales();
+              }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-white/15 hover:bg-white/25 text-white border border-white/20 transition-colors cursor-pointer"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              Actualizar
+            </button>
+            <Link
+              to="/tasks"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-white text-slate-900 hover:bg-white/90 shadow-sm"
+            >
+              Mis tareas <ChevronRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+        </div>
+
+        <div className="relative grid grid-cols-2 lg:grid-cols-5 gap-3 mt-5">
+          {[
+            { label: 'Para Hoy', value: statsNormales.hoy + stats.hoy, to: '/tasks', highlight: true },
+            { label: 'En Progreso', value: statsNormales.enProgreso + stats.enProgreso, to: '/tasks' },
+            { label: 'Pendientes', value: statsNormales.pendientes + stats.pendientes, to: '/tasks' },
+            { label: 'Completadas', value: statsNormales.completadas + stats.completadas, to: '/tasks' },
+            { label: 'Consorcio', value: stats.total, to: '/tecnico/tareas-consorcio' },
+          ].map((item) => (
+            <Link
+              key={item.label}
+              to={item.to}
+              className={`rounded-xl p-3.5 border transition-all hover:scale-[1.01] ${
+                item.highlight
+                  ? 'bg-white text-slate-900 border-white shadow-sm'
+                  : 'bg-white/12 hover:bg-white/20 text-white border-white/15'
+              }`}
+            >
+              <p className={`text-xs font-medium ${item.highlight ? 'text-slate-500' : 'text-sky-100'}`}>
+                {item.label}
+              </p>
+              <p className="text-2xl sm:text-3xl font-bold mt-1">{item.value}</p>
+            </Link>
+          ))}
+        </div>
       </div>
 
       {/* Acceso directo a las tareas de hoy (optimizado para abrir con 1 toque en celular) */}
@@ -581,6 +636,8 @@ const TecnicoDashboard: React.FC = () => {
             ))}
           </div>
         </div>
+      )}
+        </>
       )}
     </div>
   );

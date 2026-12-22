@@ -236,6 +236,7 @@ const TaskDetails: React.FC = () => {
               ubicacionDireccion: {
                 lat: formData.ubicacionMapa.lat,
                 lng: formData.ubicacionMapa.lng,
+                  : {}),
               },
             }
           : { ubicacionDireccion: null }),
@@ -468,27 +469,40 @@ const TaskDetails: React.FC = () => {
 
   return (
     <div className="space-y-6 h-full flex flex-col animate-fadeIn" style={{ minHeight: '85vh' }}>
-      {/* Header */}
-      <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg border-t-4 border-blue-500 p-4 mb-4 animate-fadeIn">
-        <div className="flex flex-col md:flex-row justify-between items-center gap-4">
-          <div className="flex items-center">
-            <div className="bg-blue-100 dark:bg-blue-900/30 p-3 rounded-full mr-4">
-              <Eye className="h-8 w-8 text-blue-600 dark:text-blue-400" />
+      {/* Hero Banner moderno alineado al sistema */}
+      <div className="relative overflow-hidden rounded-2xl p-5 sm:p-6 bg-gradient-to-r from-blue-600 via-sky-600 to-indigo-600 text-white shadow-md animate-fadeIn">
+        <div className="absolute -right-12 -top-12 h-44 w-44 rounded-full bg-white/10 blur-2xl pointer-events-none" />
+        <div className="relative flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div className="flex items-start gap-3.5 min-w-0">
+            <div className="flex-shrink-0 h-11 w-11 rounded-xl bg-white/15 backdrop-blur-sm border border-white/20 text-white flex items-center justify-center shadow-sm">
+              <Eye className="h-6 w-6" />
             </div>
-            <div>
-              <h1 className="text-3xl font-bold bg-gradient-to-r from-blue-600 to-blue-800 bg-clip-text text-transparent">
-                Detalles de la Tarea
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap mb-1">
+                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold uppercase tracking-wider bg-white/15 text-sky-50 border border-white/20">
+                  Tarea #{currentTask.numero || 'N/A'}
+                </span>
+                {currentTask.vip ? (
+                  <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-900">
+                    VIP
+                  </span>
+                ) : null}
+                {isAdminRole(user) && proveedorNombreOf(currentTask.proveedor) ? (
+                  <span className="text-xs font-medium text-sky-100">
+                    · {proveedorNombreOf(currentTask.proveedor)}
+                  </span>
+                ) : null}
+              </div>
+              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white truncate">
+                {currentTask.titulo || 'Detalles de la Tarea'}
               </h1>
-              <p className="text-sm text-gray-500 dark:text-gray-400 mt-1 flex items-center">
-                Información completa de la tarea #{currentTask.numero || 'N/A'}
-              </p>
             </div>
           </div>
-          
-          <div className="flex items-center gap-2">
+
+          <div className="flex flex-wrap items-center gap-2 self-start lg:self-center bg-white/95 dark:bg-slate-900/90 text-slate-900 dark:text-slate-100 p-1.5 rounded-xl shadow-sm border border-white/30">
             <button
               onClick={() => navigate(-1)}
-              className="px-4 py-2 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-md hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors duration-200 text-sm font-medium flex items-center gap-2 cursor-pointer"
+              className="px-3.5 py-2 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors text-sm font-medium flex items-center gap-1.5 cursor-pointer"
             >
               <ArrowLeft className="h-4 w-4" />
               Volver
@@ -498,27 +512,27 @@ const TaskDetails: React.FC = () => {
               <>
                 <button
                   onClick={() => setShowInformeSeguroModal(true)}
-                  className="px-4 py-2 bg-emerald-100 dark:bg-emerald-900/30 text-emerald-800 dark:text-emerald-200 rounded-md hover:bg-emerald-200 dark:hover:bg-emerald-800/50 transition-colors duration-200 text-sm font-medium flex items-center gap-2 cursor-pointer"
+                  className="px-3.5 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition-colors text-sm font-medium flex items-center gap-1.5 cursor-pointer"
                   title="Ver/editar informe del técnico y generar PDF para el seguro"
                 >
                   <ShieldCheck className="h-4 w-4" />
-                  Informe para Seguro
+                  Informe Seguro
                   {tieneInformeTecnico && (
-                    <span className="ml-0.5 inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-600 text-white">
-                      {currentTask.informeSeguro?.fotos?.length || 0} fotos
+                    <span className="ml-0.5 inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] font-semibold bg-white/20 text-white">
+                      {currentTask.informeSeguro?.fotos?.length || 0}
                     </span>
                   )}
                 </button>
                 <button
                   onClick={() => setShowEditModal(true)}
-                  className="px-4 py-2 bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 rounded-md hover:bg-blue-200 dark:hover:bg-blue-800/50 transition-colors duration-200 text-sm font-medium flex items-center gap-2 cursor-pointer"
+                  className="px-3.5 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm font-medium flex items-center gap-1.5 cursor-pointer"
                 >
                   <Edit className="h-4 w-4" />
                   Editar
                 </button>
                 <button
                   onClick={handleDelete}
-                  className="px-4 py-2 bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300 rounded-md hover:bg-red-200 dark:hover:bg-red-800/50 transition-colors duration-200 text-sm font-medium flex items-center gap-2 cursor-pointer"
+                  className="px-3.5 py-2 bg-rose-100 dark:bg-rose-900/40 text-rose-700 dark:text-rose-300 rounded-lg hover:bg-rose-200 dark:hover:bg-rose-800/50 transition-colors text-sm font-medium flex items-center gap-1.5 cursor-pointer"
                 >
                   <Trash2 className="h-4 w-4" />
                   Eliminar
@@ -530,40 +544,22 @@ const TaskDetails: React.FC = () => {
       </div>
 
       {/* Main Content */}
-      <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg border-t-4 border-blue-500 p-6 animate-fadeIn" style={{ animationDelay: '100ms' }}>
+      <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-5 sm:p-6 animate-fadeIn" style={{ animationDelay: '60ms' }}>
         {/* Task Header */}
-        <div className="flex justify-between items-start mb-6">
-          <div>
-            <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">
-              {currentTask.titulo || 'Tarea sin título'}
-            </h2>
-            <div className="flex items-center gap-3 flex-wrap">
-              {renderStatusBadge(currentTask.estado)}
-              <span className="inline-flex items-center gap-1.5 text-sm text-gray-500 dark:text-gray-400">
-                {currentTask.vip ? (
-                  <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200 border border-amber-300 dark:border-amber-700">
-                    VIP
-                  </span>
-                ) : null}
-                <span>#{currentTask.numero || 'N/A'}</span>
+        <div className="flex justify-between items-start mb-5">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            {renderStatusBadge(currentTask.estado)}
+            {isAdminRole(user) && currentTask.tipoResolucion ? (
+              <span
+                className={`text-xs font-semibold px-2.5 py-0.5 rounded-full border ${
+                  currentTask.tipoResolucion === 'por_seguro'
+                    ? 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-900/30 dark:text-emerald-200 dark:border-emerald-700'
+                    : 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-900/30 dark:text-amber-200 dark:border-amber-700'
+                }`}
+              >
+                {currentTask.tipoResolucion === 'por_seguro' ? 'Por seguro' : 'Visita'}
               </span>
-              {isAdminRole(user) && proveedorNombreOf(currentTask.proveedor) ? (
-                <span className="text-sm text-slate-500 dark:text-slate-400">
-                  · {proveedorNombreOf(currentTask.proveedor)}
-                </span>
-              ) : null}
-              {isAdminRole(user) && currentTask.tipoResolucion ? (
-                <span
-                  className={`text-xs font-semibold px-2.5 py-0.5 rounded-full border ${
-                    currentTask.tipoResolucion === 'por_seguro'
-                      ? 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-900/30 dark:text-emerald-200 dark:border-emerald-700'
-                      : 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-900/30 dark:text-amber-200 dark:border-amber-700'
-                  }`}
-                >
-                  {currentTask.tipoResolucion === 'por_seguro' ? 'Por seguro' : 'Visita'}
-                </span>
-              ) : null}
-            </div>
+            ) : null}
           </div>
         </div>
 

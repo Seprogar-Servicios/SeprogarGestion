@@ -175,3 +175,197 @@ html.dark body {
   -moz-appearance: textfield;
   appearance: textfield;
 }
+
+/* ─── Potenciación visual global de modales (sin alterar funcionalidad) ─── */
+@keyframes modalBackdropFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes modalPanelPop {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Backdrop + fade-in suave en todos los overlays de modales (blur solo en desktop para fluidez en móviles) */
+.fixed.inset-0.z-50 {
+  animation: modalBackdropFade 0.16s ease-out;
+}
+
+@media (min-width: 768px) {
+  .fixed.inset-0.z-50 {
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+  }
+}
+
+/* Contenedor principal del modal: sombra profunda, borde definido, acento de marca y animación */
+.fixed.inset-0.z-50 > div[class*="bg-white"],
+.fixed.inset-0.z-50 > div > div[class*="bg-white"] {
+  border-radius: 1.125rem;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-top: 3px solid var(--seprogar-blue);
+  box-shadow:
+    0 25px 50px -12px rgba(15, 23, 42, 0.35),
+    0 0 0 1px rgba(15, 23, 42, 0.05);
+  animation: modalPanelPop 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
+}
+
+html.dark .fixed.inset-0.z-50 > div[class*="bg-white"],
+html.dark .fixed.inset-0.z-50 > div > div[class*="bg-white"],
+html.dark .fixed.inset-0.z-50 > div[class*="bg-gray-800"],
+html.dark .fixed.inset-0.z-50 > div > div[class*="bg-gray-800"],
+html.dark .fixed.inset-0.z-50 > div[class*="bg-slate-800"],
+html.dark .fixed.inset-0.z-50 > div > div[class*="bg-slate-800"] {
+  border-color: rgba(148, 163, 184, 0.2);
+  border-top: 3px solid var(--seprogar-blue);
+  box-shadow:
+    0 25px 60px -12px rgba(0, 0, 0, 0.65),
+    0 0 0 1px rgba(148, 163, 184, 0.14);
+}
+
+/* Focus ring limpio y suave en inputs/selects/textareas dentro de modales */
+.fixed.inset-0.z-50 input:not([type="checkbox"]):not([type="radio"]):focus,
+.fixed.inset-0.z-50 select:focus,
+.fixed.inset-0.z-50 textarea:focus {
+  outline: none;
+  border-color: var(--seprogar-blue);
+  box-shadow: 0 0 0 3px rgba(0, 164, 235, 0.18);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+/* Scrollbar delgado y prolijo dentro de modales largos */
+.fixed.inset-0.z-50 ::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.fixed.inset-0.z-50 ::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.45);
+  border-radius: 9999px;
+}
+
+.fixed.inset-0.z-50 ::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* ============================================================================
+   Sistema Visual Unificado para Cards, Tablas y Paneles en toda la App
+   (Potencia visualmente todas las pantallas de todos los perfiles)
+   ============================================================================ */
+
+/* Cards principales con profundidad premium, iluminación superior sutil y números tabulares */
+html:not(.dark) main div[class*="rounded-2xl"][class*="bg-white"]:not([class*="bg-white/"]),
+html:not(.dark) main div[class*="rounded-xl"][class*="bg-white"][class*="border"]:not([class*="bg-white/"]),
+html:not(.dark) main div[class*="rounded-xl"][class*="bg-white"][class*="shadow"]:not([class*="bg-white/"]),
+html:not(.dark) main div[class*="rounded-lg"][class*="bg-white"][class*="shadow"]:not([class*="bg-white/"]),
+html:not(.dark) main a[class*="rounded-2xl"][class*="bg-white"]:not([class*="bg-white/"]),
+html:not(.dark) main button[class*="rounded-2xl"][class*="bg-white"]:not([class*="bg-white/"]) {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 1) 0%, rgba(248, 250, 252, 0.72) 100%);
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.05),
+    0 10px 28px -18px rgba(15, 23, 42, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  font-variant-numeric: tabular-nums;
+  transition: box-shadow 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+              border-color 0.22s ease,
+              transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+html.dark main div[class*="rounded-2xl"][class*="bg-gray-800"],
+html.dark main div[class*="rounded-2xl"][class*="bg-slate-800"],
+html.dark main div[class*="rounded-xl"][class*="bg-gray-800"][class*="border"],
+html.dark main div[class*="rounded-xl"][class*="bg-slate-800"][class*="border"],
+html.dark main div[class*="rounded-xl"][class*="bg-gray-800"][class*="shadow"],
+html.dark main a[class*="rounded-2xl"][class*="bg-slate-800"],
+html.dark main a[class*="rounded-2xl"][class*="bg-gray-800"],
+html.dark main button[class*="rounded-2xl"][class*="bg-slate-800"],
+html.dark main button[class*="rounded-2xl"][class*="bg-gray-800"] {
+  background-image: linear-gradient(180deg, rgba(30, 41, 59, 0.96) 0%, rgba(15, 23, 42, 0.88) 100%);
+  border-color: rgba(148, 163, 184, 0.16);
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.35),
+    0 14px 32px -18px rgba(0, 0, 0, 0.72),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  font-variant-numeric: tabular-nums;
+  transition: box-shadow 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+              border-color 0.22s ease,
+              transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Hover táctil con glow azul sutil en todas las cards de grillas e ítems interactivos */
+html:not(.dark) main .grid > div[class*="rounded-2xl"]:hover,
+html:not(.dark) main .grid > a[class*="rounded-2xl"]:hover,
+html:not(.dark) main .grid > button[class*="rounded-2xl"]:hover,
+html:not(.dark) main a[class*="rounded-2xl"][class*="bg-white"]:hover,
+html:not(.dark) main button[class*="rounded-2xl"][class*="bg-white"]:hover {
+  transform: translateY(-3px);
+  border-color: rgba(0, 164, 235, 0.48);
+  box-shadow:
+    0 16px 34px -14px rgba(0, 86, 162, 0.22),
+    0 0 0 1px rgba(0, 164, 235, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+html.dark main .grid > div[class*="rounded-2xl"]:hover,
+html.dark main .grid > a[class*="rounded-2xl"]:hover,
+html.dark main .grid > button[class*="rounded-2xl"]:hover,
+html.dark main a[class*="rounded-2xl"][class*="bg-slate-800"]:hover,
+html.dark main button[class*="rounded-2xl"][class*="bg-slate-800"]:hover,
+html.dark main a[class*="rounded-2xl"][class*="bg-gray-800"]:hover,
+html.dark main button[class*="rounded-2xl"][class*="bg-gray-800"]:hover {
+  transform: translateY(-3px);
+  border-color: rgba(56, 189, 248, 0.45);
+  box-shadow:
+    0 18px 36px -14px rgba(2, 132, 199, 0.28),
+    0 0 0 1px rgba(56, 189, 248, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+/* Tablas modernas: encabezados limpios y hover azul sutil en filas */
+main table thead th {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #475569;
+  background-color: #f8fafc;
+}
+
+html.dark main table thead th {
+  color: #94a3b8;
+  background-color: rgba(15, 23, 42, 0.65);
+}
+
+main table tbody tr {
+  transition: background-color 0.14s ease;
+}
+
+main table tbody tr:hover {
+  background-color: rgba(0, 164, 235, 0.05);
+}
+
+html.dark main table tbody tr:hover {
+  background-color: rgba(56, 189, 248, 0.07);
+}
+
+/* Inputs y selects limpios en barras de filtros y formularios */
+main input:not([type="checkbox"]):not([type="radio"]):focus,
+main select:focus,
+main textarea:focus {
+  outline: none;
+  border-color: var(--seprogar-blue);
+  box-shadow: 0 0 0 3px rgba(0, 164, 235, 0.16);
+}

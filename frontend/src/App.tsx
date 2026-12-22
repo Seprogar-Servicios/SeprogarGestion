@@ -1,3 +1,4 @@
+import React, { Suspense, lazy } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { Provider } from 'react-redux';
 import { ToastContainer } from 'react-toastify';
@@ -5,45 +6,54 @@ import 'react-toastify/dist/ReactToastify.css';
 import { store } from './store';
 import Login from './components/auth/Login';
 import Register from './components/auth/Register';
-import Dashboard from './components/dashboard/Dashboard';
-import TaskList from './components/tasks/TaskList';
-import TaskCalendar from './components/tasks/TaskCalendar';
-import TaskDetails from './components/tasks/TaskDetails';
-import UserManagement from './components/admin/UserManagement';
-import SpecialtyManagement from './components/admin/SpecialtyManagement';
-import ProveedorManagement from './components/admin/ProveedorManagement';
-import TareaConsorcioManagement from './components/admin/TareaConsorcioManagement';
-import TareaConsorcioDetails from './components/consorcio/TareaConsorcioDetails';
-import DataImportExport from './components/admin/DataImportExport';
-import Liquidaciones from './components/admin/Liquidaciones';
-import LiveMap from './components/admin/LiveMap';
-import DayMap from './components/admin/DayMap';
-import TecnicoRecommendPage from './components/admin/TecnicoRecommendPage';
-import TecnicoTasksPage from './components/admin/TecnicoTasksPage';
-import AvisosManagement from './components/admin/AvisosManagement';
-import ReclamosManagement from './components/admin/ReclamosManagement';
-import CatalogoHub from './components/admin/CatalogoHub';
-import PagosHub from './components/admin/PagosHub';
-import ProfilePage from './components/user/ProfilePage';
 import Layout from './components/layout/Layout';
 import ProtectedRoute from './components/common/ProtectedRoute';
-import Analytics from './components/analytics/Analytics';
-import RecibosAdmin from './components/recibos/admin/RecibosAdmin';
-import TecnicoTareasConsorcio from './components/tecnico/TareasConsorcio';
-import TecnicoDashboard from './components/tecnico/Dashboard';
-import MisFinanzasHub from './components/tecnico/MisFinanzasHub';
-// Importar componentes de AdminConsorcio
-import AdminConsorcioDashboard from './components/adminConsorcio/Dashboard';
-import AdminConsorcioTareasManagement from './components/adminConsorcio/TareasManagement';
-import AdminConsorcioCalendar from './components/adminConsorcio/Calendar';
-import AdminConsorcioAnalytics from './components/adminConsorcio/Analytics';
-import Legales from './components/Legales';
 import './App.css';
+
+// Code-splitting por ruta: reduce drásticamente el JS inicial en celulares (técnicos) y PC
+const Dashboard = lazy(() => import('./components/dashboard/Dashboard'));
+const TaskList = lazy(() => import('./components/tasks/TaskList'));
+const TaskCalendar = lazy(() => import('./components/tasks/TaskCalendar'));
+const TaskDetails = lazy(() => import('./components/tasks/TaskDetails'));
+const UserManagement = lazy(() => import('./components/admin/UserManagement'));
+const SpecialtyManagement = lazy(() => import('./components/admin/SpecialtyManagement'));
+const ProveedorManagement = lazy(() => import('./components/admin/ProveedorManagement'));
+const TareaConsorcioManagement = lazy(() => import('./components/admin/TareaConsorcioManagement'));
+const ConsorcioDashboard = lazy(() => import('./components/admin/ConsorcioDashboard'));
+const TareaConsorcioDetails = lazy(() => import('./components/consorcio/TareaConsorcioDetails'));
+const DataImportExport = lazy(() => import('./components/admin/DataImportExport'));
+const Liquidaciones = lazy(() => import('./components/admin/Liquidaciones'));
+const LiveMap = lazy(() => import('./components/admin/LiveMap'));
+const DayMap = lazy(() => import('./components/admin/DayMap'));
+const TecnicoRecommendPage = lazy(() => import('./components/admin/TecnicoRecommendPage'));
+const TecnicoTasksPage = lazy(() => import('./components/admin/TecnicoTasksPage'));
+const AvisosManagement = lazy(() => import('./components/admin/AvisosManagement'));
+const ReclamosManagement = lazy(() => import('./components/admin/ReclamosManagement'));
+const CatalogoHub = lazy(() => import('./components/admin/CatalogoHub'));
+const PagosHub = lazy(() => import('./components/admin/PagosHub'));
+const ProfilePage = lazy(() => import('./components/user/ProfilePage'));
+const Analytics = lazy(() => import('./components/analytics/Analytics'));
+const RecibosAdmin = lazy(() => import('./components/recibos/admin/RecibosAdmin'));
+const TecnicoTareasConsorcio = lazy(() => import('./components/tecnico/TareasConsorcio'));
+const TecnicoDashboard = lazy(() => import('./components/tecnico/Dashboard'));
+const MisFinanzasHub = lazy(() => import('./components/tecnico/MisFinanzasHub'));
+const AdminConsorcioDashboard = lazy(() => import('./components/adminConsorcio/Dashboard'));
+const AdminConsorcioTareasManagement = lazy(() => import('./components/adminConsorcio/TareasManagement'));
+const AdminConsorcioCalendar = lazy(() => import('./components/adminConsorcio/Calendar'));
+const AdminConsorcioAnalytics = lazy(() => import('./components/adminConsorcio/Analytics'));
+const Legales = lazy(() => import('./components/Legales'));
+
+const PageLoader = () => (
+  <div className="flex items-center justify-center min-h-[40vh]">
+    <div className="animate-spin rounded-full h-9 w-9 border-2 border-blue-500 border-t-transparent" />
+  </div>
+);
 
 // Componente que envuelve las rutas para manejar la URL oculta
 const AppRoutes = () => {
   
   return (
+    <Suspense fallback={<PageLoader />}>
     <Routes>
       {/* Public routes */}
       <Route path="/login" element={<Login />} />
@@ -99,6 +109,11 @@ const AppRoutes = () => {
         <Route path="/admin/proveedores" element={
           <ProtectedRoute requiredRole="admin">
             <ProveedorManagement />
+          </ProtectedRoute>
+        } />
+        <Route path="/admin/consorcio-dashboard" element={
+          <ProtectedRoute requiredRole="admin">
+            <ConsorcioDashboard />
           </ProtectedRoute>
         } />
         <Route path="/admin/tareas-consorcio" element={
@@ -208,6 +223,7 @@ const AppRoutes = () => {
       {/* Catch all route */}
       <Route path="*" element={<Navigate to="/dashboard" replace />} />
     </Routes>
+    </Suspense>
   );
 };
 

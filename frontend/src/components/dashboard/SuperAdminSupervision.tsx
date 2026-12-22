@@ -163,6 +163,8 @@ const SuperAdminSupervision: React.FC<Props> = ({ categoria }) => {
   const [page, setPage] = useState<number>(1);
 
   const [loading, setLoading] = useState<boolean>(true);
+  const [autoRefresh, setAutoRefresh] = useState<boolean>(true);
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [exporting, setExporting] = useState<boolean>(false);
   const [items, setItems] = useState<ActividadItem[]>([]);
   const [totalPages, setTotalPages] = useState<number>(1);
@@ -207,8 +209,8 @@ const SuperAdminSupervision: React.FC<Props> = ({ categoria }) => {
     return params;
   }, [categoria, page, actorId, modulo, soloSensibles, search, rango]);
 
-  const fetchData = useCallback(async () => {
-    setLoading(true);
+  const fetchData = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const { data } = await api.get('/actividad', { params: buildParams() });
       setItems(data.items || []);
@@ -216,16 +218,30 @@ const SuperAdminSupervision: React.FC<Props> = ({ categoria }) => {
       setTotales(data.totales || { total: 0, sensibles: 0, actoresActivos: 0 });
       setResumenPorActor(data.resumenPorActor || []);
       setActores(data.actores || []);
+      setLastUpdated(new Date());
     } catch (err: any) {
-      showError(err?.response?.data?.message || 'No se pudo cargar la supervisión');
+      if (!silent) {
+        showError(err?.response?.data?.message || 'No se pudo cargar la supervisión');
+      }
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [buildParams]);
 
   useEffect(() => {
-    fetchData();
+    fetchData(false);
   }, [fetchData]);
+
+  // Auto-refresh silencioso cada 20s mientras la pestaña esté visible
+  useEffect(() => {
+    if (!autoRefresh) return;
+    const id = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        fetchData(true);
+      }
+    }, 20000);
+    return () => window.clearInterval(id);
+  }, [autoRefresh, fetchData]);
 
   const handleExport = async () => {
     setExporting(true);
@@ -300,8 +316,30 @@ const SuperAdminSupervision: React.FC<Props> = ({ categoria }) => {
 
             <button
               type="button"
-              onClick={fetchData}
-              title="Actualizar"
+              onClick={() => setAutoRefresh((v) => !v)}
+              title={
+                lastUpdated
+                  ? `Última actualización: ${lastUpdated.toLocaleTimeString('es-AR')}`
+                  : 'Auto-actualización cada 20 segundos'
+              }
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
+                autoRefresh
+                  ? 'bg-emerald-400/25 text-white border border-emerald-300/40'
+                  : 'bg-black/20 text-white/70 border border-white/15'
+              }`}
+            >
+              <span
+                className={`h-2 w-2 rounded-full ${
+                  autoRefresh ? 'bg-emerald-300 animate-pulse' : 'bg-white/40'
+                }`}
+              />
+              {autoRefresh ? 'En vivo' : 'Pausado'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => fetchData(false)}
+              title="Actualizar ahora"
               className="p-2 rounded-xl bg-white/15 hover:bg-white/25 transition-colors cursor-pointer"
             >
               <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />

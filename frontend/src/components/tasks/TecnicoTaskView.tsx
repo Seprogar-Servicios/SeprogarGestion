@@ -212,30 +212,33 @@ const TecnicoTaskView: React.FC<TecnicoTaskViewProps> = ({
     : '';
 
   return (
-    <div className="max-w-3xl mx-auto space-y-4 sm:space-y-5 pb-6">
-      {/* Barra superior */}
-      <div className="flex items-center justify-between gap-3">
-        <button
-          type="button"
-          onClick={onBack}
-          className="inline-flex items-center gap-1.5 min-h-[40px] px-2 -ml-2 rounded-lg text-sm font-medium text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white active:bg-gray-100 dark:active:bg-gray-800"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Volver
-        </button>
-        <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300">
-          Orden #{task.numero || '—'}
-        </span>
+    <div className="max-w-3xl mx-auto space-y-4 sm:space-y-5 pb-6 animate-fadeIn">
+      {/* Hero compacto mobile-first alineado al sistema */}
+      <div className="relative overflow-hidden rounded-2xl p-4 sm:p-5 bg-gradient-to-r from-blue-600 via-sky-600 to-indigo-600 text-white shadow-md">
+        <div className="absolute -right-10 -top-10 h-36 w-36 rounded-full bg-white/10 blur-2xl pointer-events-none" />
+        <div className="relative flex items-center justify-between gap-3 mb-3">
+          <button
+            type="button"
+            onClick={onBack}
+            className="inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-xl text-xs font-semibold bg-white/15 hover:bg-white/25 text-white border border-white/20 transition-colors cursor-pointer"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Volver
+          </button>
+          <span className="text-xs font-semibold px-3 py-1 rounded-full bg-white/15 border border-white/20 text-sky-50">
+            Orden #{task.numero || '—'}
+          </span>
+        </div>
+        <h1 className="relative text-lg sm:text-xl font-bold text-white leading-snug">
+          {task.titulo || 'Tarea'}
+        </h1>
       </div>
 
       {/* Tarjeta resumen de la tarea (sin proveedor ni datos comerciales/financieros) */}
-      <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 p-4 sm:p-5 space-y-4">
+      <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-4 sm:p-5 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="text-lg sm:text-xl font-bold text-gray-900 dark:text-white leading-snug">
-              {task.titulo || 'Tarea'}
-            </h1>
-            <div className="mt-2 flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span
                 className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${
                   ESTADO_BADGE[task.estado] || 'bg-gray-100 text-gray-800'

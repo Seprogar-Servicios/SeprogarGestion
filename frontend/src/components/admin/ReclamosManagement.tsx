@@ -1,6 +1,6 @@
 import { getErrorMessage } from '../../utils/errorMessage';
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Plus, RefreshCw, Search, Trash2, X } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Clock, Plus, RefreshCw, Search, ShieldAlert, Trash2, X } from 'lucide-react';
 import { format, subMonths } from 'date-fns';
 import api from '../../config/api';
 import AdminPageHeader from '../common/AdminPageHeader';
@@ -35,9 +35,11 @@ const ReclamosManagement: React.FC = () => {
   const [reclamos, setReclamos] = useState<Reclamo[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [estadoFilter, setEstadoFilter] = useState<'todos' | ReclamoEstado>('todos');
   const [showModal, setShowModal] = useState(false);
   const [editing, setEditing] = useState<Reclamo | null>(null);
   const [form, setForm] = useState(emptyForm);
+  const [modalCatalogLoaded, setModalCatalogLoaded] = useState(false);
 
   const tecnicos = useMemo(
     () =>
@@ -61,8 +63,13 @@ const ReclamosManagement: React.FC = () => {
 
   useEffect(() => {
     load();
-    dispatch(fetchUsers());
-    // Ventana acotada para el selector (no dump histórico completo)
+    if (users.length === 0) dispatch(fetchUsers());
+  }, [dispatch, users.length]);
+
+  // Cargar tareas solo cuando el usuario abre el modal (evita bajar 500 tareas al solo ver la lista)
+  const ensureModalTasks = () => {
+    if (modalCatalogLoaded) return;
+    setModalCatalogLoaded(true);
     dispatch(
       fetchTasks({
         fechaDesde: format(subMonths(new Date(), 12), 'yyyy-MM-dd'),
@@ -70,15 +77,17 @@ const ReclamosManagement: React.FC = () => {
         limit: 500,
       })
     );
-  }, [dispatch]);
+  };
 
   const openCreate = () => {
+    ensureModalTasks();
     setEditing(null);
     setForm(emptyForm);
     setShowModal(true);
   };
 
   const openEdit = (r: Reclamo) => {
+    ensureModalTasks();
     setEditing(r);
     const tareaId =
       typeof r.tarea === 'object' && r.tarea ? r.tarea._id : (r.tarea as string) || '';
@@ -148,34 +157,70 @@ const ReclamosManagement: React.FC = () => {
     }
   };
 
-  const filtered = reclamos.filter((r) => {
-    const term = search.toLowerCase();
-    if (!term) return true;
-    const tareaLabel =
-      typeof r.tarea === 'object' && r.tarea
-        ? `${r.tarea.numero || ''} ${r.tarea.titulo || ''}`
-        : '';
-    return (
-      (r.cliente || '').toLowerCase().includes(term) ||
-      (r.descripcion || '').toLowerCase().includes(term) ||
-      tareaLabel.toLowerCase().includes(term) ||
-      (RECLAMO_MOTIVO_LABELS[r.motivo] || '').toLowerCase().includes(term)
-    );
-  });
+  const kpis = useMemo(() => {
+    const total = reclamos.length;
+    const abiertos = reclamos.filter((r) => r.estado === 'abierto').length;
+    const enAnalisis = reclamos.filter((r) => r.estado === 'en_analisis').length;
+    const resueltos = reclamos.filter((r) => r.estado === 'resuelto' || r.estado === 'cerrado').length;
+    return { total, abiertos, enAnalisis, resueltos };
+  }, [reclamos]);
+
+  const filtered = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return reclamos.filter((r) => {
+      if (estadoFilter !== 'todos' && r.estado !== estadoFilter) return false;
+      if (!term) return true;
+      const tareaLabel =
+        typeof r.tarea === 'object' && r.tarea
+          ? `${r.tarea.numero || ''} ${r.tarea.titulo || ''}`
+          : '';
+      return (
+        (r.cliente || '').toLowerCase().includes(term) ||
+        (r.descripcion || '').toLowerCase().includes(term) ||
+        tareaLabel.toLowerCase().includes(term) ||
+        (RECLAMO_MOTIVO_LABELS[r.motivo] || '').toLowerCase().includes(term)
+      );
+    });
+  }, [reclamos, search, estadoFilter]);
+
+  const estadoBadgeClass = (estado: ReclamoEstado) => {
+    switch (estado) {
+      case 'abierto':
+        return 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300 border border-rose-200 dark:border-rose-800';
+      case 'en_analisis':
+        return 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300 border border-amber-200 dark:border-amber-800';
+      case 'resuelto':
+        return 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800';
+      default:
+        return 'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-600';
+    }
+  };
 
   return (
-    <div className="space-y-6">
-      <AdminPageHeader
-        title="Reclamos y calidad"
-        description="Registro opcional de reclamos por motivo, cuenta y técnico. Alimenta el tab Cierre/Calidad en Análisis."
-        eyebrow="Calidad"
-        icon={<AlertTriangle className="h-5 w-5" />}
-        actions={
-          <div className="flex gap-2">
+    <div className="space-y-6 animate-fadeIn">
+      {/* Hero Banner moderno */}
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-blue-600 via-sky-600 to-indigo-600 p-5 sm:p-6 text-white shadow-md">
+        <div className="absolute -right-12 -top-12 h-44 w-44 rounded-full bg-white/10 blur-2xl pointer-events-none" />
+        <div className="relative flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div className="flex items-start gap-3.5">
+            <div className="p-2.5 rounded-xl bg-white/15 backdrop-blur-sm border border-white/20">
+              <ShieldAlert className="h-6 w-6 text-white" />
+            </div>
+            <div>
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-sky-100/90">
+                Control de Calidad
+              </span>
+              <h1 className="text-xl sm:text-2xl font-bold tracking-tight">Reclamos y Calidad</h1>
+              <p className="text-xs sm:text-sm text-sky-100/90 mt-0.5 max-w-xl">
+                Seguimiento de reclamos por motivo, cuenta y técnico. Alimenta el panel de Cierre / Calidad en Análisis.
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 self-start sm:self-center">
             <button
               type="button"
               onClick={load}
-              className="inline-flex items-center px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-600"
+              className="inline-flex items-center px-3.5 py-2 text-sm font-medium rounded-xl bg-white/15 hover:bg-white/25 text-white border border-white/20 transition-colors"
             >
               <RefreshCw className={`h-4 w-4 mr-1.5 ${loading ? 'animate-spin' : ''}`} />
               Actualizar
@@ -183,69 +228,128 @@ const ReclamosManagement: React.FC = () => {
             <button
               type="button"
               onClick={openCreate}
-              className="inline-flex items-center px-4 py-2 text-sm font-medium rounded-lg text-white bg-blue-600 hover:bg-blue-700"
+              className="inline-flex items-center px-4 py-2 text-sm font-semibold rounded-xl bg-white text-[#0056a2] hover:bg-sky-50 shadow-sm transition-colors"
             >
               <Plus className="h-4 w-4 mr-1.5" />
               Nuevo reclamo
             </button>
           </div>
-        }
-      />
+        </div>
 
-      <div className="relative max-w-md">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-        <input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Buscar por cliente, motivo, tarea…"
-          className="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 dark:bg-gray-800 text-sm"
-        />
+        {/* KPIs clickeables */}
+        <div className="relative grid grid-cols-2 lg:grid-cols-4 gap-3 mt-5">
+          {[
+            { key: 'todos' as const, label: 'Total reclamos', value: kpis.total, icon: AlertTriangle, accent: 'bg-white/15' },
+            { key: 'abierto' as const, label: 'Abiertos', value: kpis.abiertos, icon: ShieldAlert, accent: 'bg-rose-400/25' },
+            { key: 'en_analisis' as const, label: 'En análisis', value: kpis.enAnalisis, icon: Clock, accent: 'bg-amber-400/25' },
+            { key: 'resuelto' as const, label: 'Resueltos', value: kpis.resueltos, icon: CheckCircle2, accent: 'bg-emerald-400/25' },
+          ].map((k) => {
+            const Icon = k.icon;
+            const active = estadoFilter === k.key;
+            return (
+              <button
+                key={k.key}
+                type="button"
+                onClick={() => setEstadoFilter(k.key)}
+                className={`text-left rounded-xl p-3.5 border transition-all ${
+                  active
+                    ? 'bg-white text-slate-900 border-white shadow-md scale-[1.01]'
+                    : 'bg-white/10 hover:bg-white/20 text-white border-white/15'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className={`text-xs font-medium ${active ? 'text-slate-600' : 'text-sky-100'}`}>
+                    {k.label}
+                  </span>
+                  <span className={`p-1.5 rounded-lg ${active ? 'bg-sky-100 text-[#0056a2]' : k.accent}`}>
+                    <Icon className="h-4 w-4" />
+                  </span>
+                </div>
+                <div className="text-2xl font-bold mt-1.5">{k.value}</div>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      <div className="bg-white dark:bg-gray-800 rounded-2xl border border-slate-200 dark:border-slate-700 overflow-hidden">
+      {/* Barra de búsqueda y filtro rápido */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="relative flex-1 max-w-md">
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Buscar por cliente, motivo, tarea o descripción…"
+            className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800 text-sm shadow-sm focus:ring-2 focus:ring-[#00a4eb]/30 focus:border-[#00a4eb] outline-none"
+          />
+        </div>
+        <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+          Mostrando <span className="text-slate-900 dark:text-white font-semibold">{filtered.length}</span> de {reclamos.length} reclamos
+        </div>
+      </div>
+
+      <div className="bg-white dark:bg-gray-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
         {loading ? (
-          <p className="p-6 text-sm text-slate-500">Cargando…</p>
+          <div className="p-10 flex items-center justify-center gap-2 text-sm text-slate-500">
+            <RefreshCw className="h-4 w-4 animate-spin text-[#00a4eb]" />
+            Cargando reclamos…
+          </div>
         ) : filtered.length === 0 ? (
-          <p className="p-6 text-sm text-slate-500">
-            No hay reclamos cargados. El alta es opcional y no afecta tareas existentes.
-          </p>
+          <div className="p-10 text-center">
+            <div className="mx-auto h-12 w-12 rounded-2xl bg-slate-100 dark:bg-slate-700/60 flex items-center justify-center text-slate-400 mb-3">
+              <AlertTriangle className="h-6 w-6" />
+            </div>
+            <p className="text-sm font-medium text-slate-700 dark:text-slate-200">
+              {reclamos.length === 0 ? 'Todavía no hay reclamos cargados' : 'Sin resultados con los filtros actuales'}
+            </p>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+              El alta es opcional y no afecta tareas existentes.
+            </p>
+          </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="min-w-full text-sm">
-              <thead className="bg-slate-50 dark:bg-slate-900/40 text-left text-xs text-slate-500">
+              <thead className="bg-slate-50/90 dark:bg-slate-900/50 text-left text-[11px] uppercase tracking-wider font-semibold text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700">
                 <tr>
-                  <th className="px-4 py-3">Fecha</th>
-                  <th className="px-4 py-3">Cliente / cuenta</th>
-                  <th className="px-4 py-3">Motivo</th>
-                  <th className="px-4 py-3">Estado</th>
-                  <th className="px-4 py-3">Tarea</th>
-                  <th className="px-4 py-3" />
+                  <th className="px-4 py-3.5">Fecha</th>
+                  <th className="px-4 py-3.5">Cliente / Cuenta</th>
+                  <th className="px-4 py-3.5">Motivo</th>
+                  <th className="px-4 py-3.5">Estado</th>
+                  <th className="px-4 py-3.5">Tarea asociada</th>
+                  <th className="px-4 py-3.5 text-right">Acciones</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-700/70">
                 {filtered.map((r) => (
-                  <tr key={r._id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/60">
-                    <td className="px-4 py-3 whitespace-nowrap">
+                  <tr key={r._id} className="hover:bg-sky-50/40 dark:hover:bg-slate-700/40 transition-colors">
+                    <td className="px-4 py-3.5 whitespace-nowrap text-slate-600 dark:text-slate-300 font-medium">
                       {new Date(r.fechaReclamo).toLocaleDateString()}
                     </td>
-                    <td className="px-4 py-3">
-                      <div className="font-medium text-slate-900 dark:text-white">
+                    <td className="px-4 py-3.5">
+                      <div className="font-semibold text-slate-900 dark:text-white">
                         {r.cliente || '—'}
                       </div>
-                      <div className="text-xs text-slate-400">{r.cuentaCliente || 'Sin cuenta'}</div>
+                      <div className="text-xs text-slate-500 dark:text-slate-400">{r.cuentaCliente || 'Sin cuenta'}</div>
                     </td>
-                    <td className="px-4 py-3">{RECLAMO_MOTIVO_LABELS[r.motivo] || r.motivo}</td>
-                    <td className="px-4 py-3">
-                      <span className="inline-flex px-2 py-0.5 rounded-full text-xs bg-slate-100 dark:bg-slate-700">
+                    <td className="px-4 py-3.5">
+                      <span className="font-medium text-slate-700 dark:text-slate-200">
+                        {RECLAMO_MOTIVO_LABELS[r.motivo] || r.motivo}
+                      </span>
+                      {r.descripcion && (
+                        <p className="text-xs text-slate-400 truncate max-w-xs mt-0.5">{r.descripcion}</p>
+                      )}
+                    </td>
+                    <td className="px-4 py-3.5 whitespace-nowrap">
+                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${estadoBadgeClass(r.estado)}`}>
                         {RECLAMO_ESTADO_LABELS[r.estado] || r.estado}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-slate-500">
+                    <td className="px-4 py-3.5 text-slate-600 dark:text-slate-300">
                       {typeof r.tarea === 'object' && r.tarea
-                        ? `#${r.tarea.numero || ''} ${r.tarea.titulo || ''}`
+                        ? <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-700 text-xs font-medium">#{r.tarea.numero || ''} {r.tarea.titulo || ''}</span>
                         : '—'}
                     </td>
-                    <td className="px-4 py-3 text-right whitespace-nowrap">
+                    <td className="px-4 py-3.5 text-right whitespace-nowrap">
                       <button
                         type="button"
                         onClick={() => openEdit(r)}

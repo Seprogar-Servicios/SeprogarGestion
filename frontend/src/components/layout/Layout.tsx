@@ -1,9 +1,10 @@
-import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback, lazy, Suspense } from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { logoutUser } from '../../store/slices/authSlice';
-import ChatBot from '../../components/ChatBot';
-import SepiTour from '../../components/chatbot/SepiTour';
+import AvisosBell from '../avisos/AvisosBell';
+const ChatBot = lazy(() => import('../../components/ChatBot'));
+const SepiTour = lazy(() => import('../../components/chatbot/SepiTour'));
 import {
   Menu,
   X,
@@ -205,7 +206,6 @@ const Layout: React.FC = () => {
           { name: 'Técnicos', href: '/admin/tecnicos', icon: Users },
           { name: 'Tareas', href: '/tasks', icon: Calendar },
           { name: 'Tareas de Consorcio', href: '/admin/tareas-consorcio', icon: Building },
-          { name: 'Avisos', href: '/admin/avisos', icon: Bell },
         ],
       },
       {
@@ -466,6 +466,7 @@ const Layout: React.FC = () => {
               {pinToggleButton}
             </div>
             <div className="flex items-center gap-2">
+              <AvisosBell />
               <button
                 type="button"
                 onClick={toggleTheme}
@@ -544,8 +545,10 @@ const Layout: React.FC = () => {
         />
       )}
 
-      <ChatBot />
-      <SepiTour />
+      <Suspense fallback={null}>
+        <ChatBot />
+        <SepiTour />
+      </Suspense>
     </div>
   );
 };

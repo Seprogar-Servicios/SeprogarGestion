@@ -158,7 +158,10 @@ const TaskList: React.FC = () => {
     tecnicos: [] as string[],
     estado: 'pendiente' as 'pendiente' | 'en progreso' | 'completada' | 'cancelada'
   });
-  const [ubicacionCoords, setUbicacionCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [ubicacionCoords, setUbicacionCoords] = useState<{
+    lat: number;
+    lng: number;
+  } | null>(null);
   
   // Función para actualizar la franja horaria cuando cambian las horas
   const actualizarFranjaHoraria = (inicio: string, fin: string) => {
@@ -1363,16 +1366,15 @@ const TaskList: React.FC = () => {
           <p>Intenta ajustar los filtros o crear una nueva tarea.</p>
         </div>
       ) : (
-        // List View
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg overflow-hidden">
+        // List View — Cards individuales elevadas alineadas al nuevo sistema visual
+        <div className="space-y-3">
           {currentTasks.map((task) => (
             <div 
               key={task._id} 
-              className="group border-b border-gray-200 dark:border-gray-700 p-4 hover:bg-blue-50/50 dark:hover:bg-blue-900/10 transition-all duration-200 relative animate-fadeIn"
+              className="group bg-white dark:bg-gray-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-4 sm:p-5 hover:-translate-y-0.5 hover:border-sky-400/50 transition-all duration-200 relative animate-fadeIn overflow-hidden"
               id={`task-${task._id}`}
               style={{
-                animationDelay: `${currentTasks.indexOf(task) * 50}ms`,
-                boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
+                animationDelay: `${Math.min(currentTasks.indexOf(task) * 30, 240)}ms`,
                 borderLeft: (() => {
                   const status = String(task.estado || '').toLowerCase().trim();
                   
@@ -1386,22 +1388,22 @@ const TaskList: React.FC = () => {
                     return '4px solid #f59e0b'; 
                   }
                 })(),
-                opacity: String(task.estado || '').toLowerCase().includes('cancelad') ? 0.8 : 1
+                opacity: String(task.estado || '').toLowerCase().includes('cancelad') ? 0.78 : 1
               }}
             >
               {/* Checkbox para seleccionar tarea */}
-              <div className="absolute top-2 right-2 z-10">
+              <div className="absolute top-3.5 right-3.5 z-10">
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
                     handleSelectTask(task._id);
                   }}
-                  className="text-gray-500 hover:text-blue-600 dark:text-gray-400 dark:hover:text-blue-400 bg-white dark:bg-gray-800 p-1 rounded"
+                  className="text-slate-400 hover:text-blue-600 dark:text-slate-400 dark:hover:text-blue-400 bg-slate-100/80 dark:bg-slate-700/70 p-1.5 rounded-lg transition-colors cursor-pointer"
                 >
                   {selectedTasks.includes(task._id) ? (
-                    <CheckSquare className="h-5 w-5" />
+                    <CheckSquare className="h-4 w-4 text-blue-600 dark:text-blue-400" />
                   ) : (
-                    <Square className="h-5 w-5" />
+                    <Square className="h-4 w-4" />
                   )}
                 </button>
               </div>
@@ -1412,21 +1414,21 @@ const TaskList: React.FC = () => {
                 <div className="flex flex-col w-full">
                   <div className="flex items-start w-full">
                     {/* Left side - Task info */}
-                    <div className="flex-1 min-w-0 py-2">
-                      <div className="flex flex-wrap items-center gap-2 mb-1">
-                        <h3 className="text-lg font-medium text-gray-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors truncate">
-                          {task.titulo}
-                        </h3>
+                    <div className="flex-1 min-w-0 pr-8">
+                      <div className="flex flex-wrap items-center gap-2 mb-2.5">
                         <span className="inline-flex items-center gap-1.5">
+                          <span className="text-xs font-mono font-semibold px-2.5 py-0.5 rounded-md bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 border border-blue-200/70 dark:border-blue-800 whitespace-nowrap">
+                            #{task.numero}
+                          </span>
                           {task.vip ? (
-                            <span className="text-xs font-bold px-2 py-1 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200 shadow-sm whitespace-nowrap border border-amber-300 dark:border-amber-700">
+                            <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200 whitespace-nowrap border border-amber-300 dark:border-amber-700">
                               VIP
                             </span>
                           ) : null}
-                          <span className="text-xs font-medium px-2 py-1 rounded-full bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-300 shadow-sm whitespace-nowrap">
-                            #{task.numero}
-                          </span>
                         </span>
+                        <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors truncate">
+                          {task.titulo}
+                        </h3>
                         <span
                           className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium shadow-sm whitespace-nowrap ${
                             task.estado === 'pendiente'
@@ -1789,7 +1791,10 @@ const TaskList: React.FC = () => {
                     }}
                     onSelect={(s) => {
                       setFormData((prev) => ({ ...prev, direccion: s.label }));
-                      setUbicacionCoords({ lat: s.lat, lng: s.lng });
+                      setUbicacionCoords({
+                        lat: s.lat,
+                        lng: s.lng,
+                      });
                     }}
                     inputClassName="!py-3 !bg-gray-50 dark:!bg-gray-700 !border-0"
                   />

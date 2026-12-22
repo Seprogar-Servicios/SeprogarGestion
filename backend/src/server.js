@@ -1,5 +1,6 @@
 require('dotenv').config();
 const express = require('express');
+const compression = require('compression');
 const cors = require('cors');
 const morgan = require('morgan');
 const rateLimit = require('express-rate-limit');
@@ -16,6 +17,9 @@ app.set('trust proxy', 1);
 
 // Jobs programados (Agenda.js)
 const agenda = require('./jobs/agenda');
+
+// Compresión HTTP gzip/deflate (reduce 70-85% el tamaño de JSON en móviles 4G)
+app.use(compression({ threshold: 1024 }));
 
 // Seguridad HTTP headers, sanitización NoSQL y protección contra HPP
 app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));

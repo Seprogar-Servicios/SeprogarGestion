@@ -70,8 +70,8 @@ const ChartCard: React.FC<{
   icon: React.ReactNode;
   children: React.ReactNode;
 }> = ({ title, icon, children }) => (
-  <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800 p-4">
-    <h2 className="text-sm font-semibold text-slate-800 dark:text-slate-100 mb-3 flex items-center gap-2">
+  <div className="rounded-2xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-gray-800 p-5 shadow-sm hover:shadow-md transition-shadow">
+    <h2 className="text-sm font-semibold text-slate-800 dark:text-slate-100 mb-3.5 flex items-center gap-2">
       {icon}
       {title}
     </h2>
@@ -133,52 +133,61 @@ const Analytics: React.FC = () => {
       else setIsRefreshing(true);
 
       try {
-        // Dump completo paginado (estadística real). Solo al abrir Análisis; no toca Redux del listado.
-        const pageSize = 1000;
-        const maxPages = 50;
-        let page = 1;
-        let allTasks: Task[] = [];
-        while (page <= maxPages) {
-          const res = await api.get<{
-            success: boolean;
-            data: Task[];
-            meta?: { hasMore?: boolean };
-          }>('/tareas', {
-            params: { ventana: 'none', limit: pageSize, page },
-          });
-          if (cancelled) return;
-          const chunk = Array.isArray(res.data?.data) ? res.data.data : [];
-          allTasks = allTasks.concat(chunk);
-          if (chunk.length < pageSize || res.data?.meta?.hasMore === false) break;
-          page += 1;
-        }
+        // Cargar tareas + catálogos admin en PARALELO para reducir casi a la mitad el tiempo de carga
+        const fetchAllTasks = async (): Promise<Task[]> => {
+          const pageSize = 1000;
+          const maxPages = 50;
+          let page = 1;
+          let allTasks: Task[] = [];
+          while (page <= maxPages) {
+            const res = await api.get<{
+              success: boolean;
+              data: Task[];
+              meta?: { hasMore?: boolean };
+            }>('/tareas', {
+              params: { ventana: 'none', limit: pageSize, page },
+            });
+            if (cancelled) return [];
+            const chunk = Array.isArray(res.data?.data) ? res.data.data : [];
+            allTasks = allTasks.concat(chunk);
+            if (chunk.length < pageSize || res.data?.meta?.hasMore === false) break;
+            page += 1;
+          }
+          return allTasks;
+        };
+
+        const adminPromise = isAdminRole(user)
+          ? Promise.all([
+              dispatch(fetchUsers({ force: true })).unwrap(),
+              dispatch(fetchLiquidaciones()).unwrap(),
+              dispatch(fetchPagosManuales()).unwrap(),
+              dispatch(fetchRecibos()).unwrap(),
+              api
+                .get<{ success: boolean; data: Reclamo[] }>('/reclamos')
+                .then((r) => ({ ok: true as const, data: r.data.data || [] }))
+                .catch((err: unknown) => ({
+                  ok: false as const,
+                  error: getErrorMessage(err, 'No se pudieron cargar los reclamos'),
+                })),
+            ])
+          : Promise.resolve(null);
+
+        const [allTasks, adminResults] = await Promise.all([fetchAllTasks(), adminPromise]);
         if (cancelled) return;
         setTasks(allTasks);
 
-        if (isAdminRole(user)) {
-          const [loadedUsers, loadedLiq, loadedPagos, loadedRecibos] = await Promise.all([
-            dispatch(fetchUsers({ force: true })).unwrap(),
-            dispatch(fetchLiquidaciones()).unwrap(),
-            dispatch(fetchPagosManuales()).unwrap(),
-            dispatch(fetchRecibos()).unwrap(),
-          ]);
-          if (cancelled) return;
+        if (adminResults) {
+          const [loadedUsers, loadedLiq, loadedPagos, loadedRecibos, reclamosRes] = adminResults;
           setUsers(Array.isArray(loadedUsers) ? loadedUsers : []);
           setLiquidaciones(Array.isArray(loadedLiq) ? loadedLiq : []);
           setPagos(Array.isArray(loadedPagos) ? loadedPagos : []);
           setRecibos(Array.isArray(loadedRecibos) ? loadedRecibos : []);
-
-          try {
-            const res = await api.get<{ success: boolean; data: Reclamo[] }>('/reclamos');
-            if (cancelled) return;
-            setReclamos(res.data.data || []);
+          if (reclamosRes.ok) {
+            setReclamos(reclamosRes.data);
             setReclamosError(null);
-          } catch (err: unknown) {
-            if (cancelled) return;
+          } else {
             setReclamos([]);
-            setReclamosError(
-              getErrorMessage(err, 'No se pudieron cargar los reclamos')
-            );
+            setReclamosError(reclamosRes.error);
           }
         }
         if (!cancelled) hasLoadedRef.current = true;
@@ -403,72 +412,93 @@ const Analytics: React.FC = () => {
 
   return (
     <div className="pb-6 animate-fadeIn">
-      <div className="space-y-4">
-        <AdminPageHeader
-          title="Panel de Análisis"
-          description="Operativo, financiero, consorcio y cierre de calidad"
-          eyebrow="Análisis"
-          icon={<BarChart3 className="h-5 w-5" />}
-          actions={
-            <div className="flex items-center gap-2 flex-wrap justify-end">
+      <div className="space-y-5">
+        {/* Hero Banner moderno para Panel de Análisis */}
+        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-blue-600 via-sky-600 to-indigo-600 p-5 sm:p-6 text-white shadow-md">
+          <div className="absolute -right-12 -top-12 h-48 w-48 rounded-full bg-white/10 blur-2xl pointer-events-none" />
+          <div className="relative flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+            <div className="flex items-start gap-3.5">
+              <div className="p-2.5 rounded-xl bg-white/15 backdrop-blur-sm border border-white/20">
+                <BarChart3 className="h-6 w-6 text-white" />
+              </div>
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-sky-100/90">
+                    Inteligencia Operativa
+                  </span>
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-white/15 border border-white/20 text-white">
+                    <Calendar className="h-3 w-3" />
+                    {dateRange.start} → {dateRange.end}
+                  </span>
+                </div>
+                <h1 className="text-xl sm:text-2xl font-bold tracking-tight mt-0.5">Panel de Análisis</h1>
+                <p className="text-xs sm:text-sm text-sky-100/90 mt-0.5">
+                  Métricas operativas, financieras, consorcios y cierre de calidad en un solo lugar.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 flex-wrap">
               <button
                 type="button"
                 onClick={() => setRefreshToken((n) => n + 1)}
                 disabled={isRefreshing}
-                className="inline-flex items-center px-3 py-2.5 text-sm font-medium rounded-lg border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 bg-white dark:bg-gray-700 hover:bg-slate-50 disabled:opacity-60"
+                className="inline-flex items-center px-3.5 py-2 text-sm font-medium rounded-xl bg-white/15 hover:bg-white/25 text-white border border-white/20 transition-colors disabled:opacity-60"
                 title="Recargar datos del análisis"
               >
-                <RefreshCw className={`h-4 w-4 mr-2 ${isRefreshing ? 'animate-spin' : ''}`} />
+                <RefreshCw className={`h-4 w-4 mr-1.5 ${isRefreshing ? 'animate-spin' : ''}`} />
                 Actualizar
               </button>
               {tab !== 'consorcio' && (
                 <button
                   type="button"
                   onClick={exportCurrent}
-                  className="inline-flex items-center px-3 py-2.5 text-sm font-medium rounded-lg border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 bg-white dark:bg-gray-700 hover:bg-slate-50"
+                  className="inline-flex items-center px-3.5 py-2 text-sm font-medium rounded-xl bg-white/15 hover:bg-white/25 text-white border border-white/20 transition-colors"
                 >
-                  <Download className="h-4 w-4 mr-2" />
-                  Exportar
+                  <Download className="h-4 w-4 mr-1.5" />
+                  Exportar CSV
                 </button>
               )}
-              {tab !== 'consorcio' ? (
+              {tab !== 'consorcio' && (
                 <button
                   onClick={() => setShowFilters(!showFilters)}
-                  className={`inline-flex items-center px-4 py-2.5 text-sm font-medium rounded-lg text-white ${
-                    filtersActive ? 'bg-amber-600 hover:bg-amber-700' : 'bg-blue-600 hover:bg-blue-700'
+                  className={`inline-flex items-center px-4 py-2 text-sm font-semibold rounded-xl shadow-sm transition-colors ${
+                    filtersActive
+                      ? 'bg-amber-400 text-slate-900 hover:bg-amber-300'
+                      : 'bg-white text-[#0056a2] hover:bg-sky-50'
                   }`}
                 >
-                  <Filter className="h-4 w-4 mr-2" />
+                  <Filter className="h-4 w-4 mr-1.5" />
                   Filtros{filtersActive ? ' · activos' : ''}
                 </button>
-              ) : undefined}
+              )}
             </div>
-          }
-        />
+          </div>
 
-        <div className="flex gap-1 p-1 rounded-xl bg-slate-200/70 dark:bg-slate-800 w-fit flex-wrap">
-          {(
-            [
-              ['operativo', 'Operativo', Activity],
-              ['financiero', 'Financiero', Wallet],
-              ['consorcio', 'Consorcio', Building],
-              ['cierre', 'Cierre / Calidad', ShieldAlert],
-            ] as const
-          ).map(([id, label, Icon]) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => selectTab(id)}
-              className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium ${
-                tab === id
-                  ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm'
-                  : 'text-slate-600 dark:text-slate-400'
-              }`}
-            >
-              <Icon className="h-4 w-4" />
-              {label}
-            </button>
-          ))}
+          {/* Solapas integradas en el hero */}
+          <div className="relative flex gap-1.5 p-1.5 rounded-xl bg-slate-900/20 backdrop-blur-sm w-fit flex-wrap mt-5 border border-white/10">
+            {(
+              [
+                ['operativo', 'Operativo', Activity],
+                ['financiero', 'Financiero', Wallet],
+                ['consorcio', 'Consorcio', Building],
+                ['cierre', 'Cierre / Calidad', ShieldAlert],
+              ] as const
+            ).map(([id, label, Icon]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => selectTab(id)}
+                className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold transition-all ${
+                  tab === id
+                    ? 'bg-white text-[#0056a2] shadow-sm'
+                    : 'text-sky-100 hover:text-white hover:bg-white/10'
+                }`}
+              >
+                <Icon className="h-4 w-4" />
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
 
         {showFilters && tab !== 'consorcio' && (

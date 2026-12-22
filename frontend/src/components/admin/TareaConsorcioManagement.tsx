@@ -830,82 +830,95 @@ const TareaConsorcioManagement: React.FC = () => {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="bg-gray-50 dark:bg-gray-800">
-                <tr>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Título</th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Cliente</th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Fecha</th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Presupuesto</th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Estado</th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Fotos</th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Comprobante</th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Acciones</th>
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 dark:border-slate-700">
+                  <th className="px-4 py-3.5 text-left">Tarea / Dirección</th>
+                  <th className="px-4 py-3.5 text-left">Cliente</th>
+                  <th className="px-4 py-3.5 text-left">Fecha</th>
+                  <th className="px-4 py-3.5 text-left">Presupuesto</th>
+                  <th className="px-4 py-3.5 text-left">Estado</th>
+                  <th className="px-4 py-3.5 text-center">Fotos</th>
+                  <th className="px-4 py-3.5 text-center">Comprobante</th>
+                  <th className="px-4 py-3.5 text-right">Acciones</th>
                 </tr>
               </thead>
-              <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-700/70">
                 {tasks.map((task, index) => (
-                  <tr key={task._id || `task-${index}`} className="hover:bg-gray-50 dark:hover:bg-gray-700">
-                    <td className="px-4 py-3">
-                      <div className="font-medium text-gray-900 dark:text-white">{task.titulo}</div>
+                  <tr key={task._id || `task-${index}`} className="transition-colors">
+                    <td className="px-4 py-3.5">
+                      <div className="flex items-center gap-2">
+                        {task.numero && (
+                          <span className="text-[11px] font-mono font-semibold px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300">
+                            #{task.numero}
+                          </span>
+                        )}
+                        <span className="font-semibold text-slate-900 dark:text-white">{task.titulo}</span>
+                      </div>
+                      {task.direccion && (
+                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate max-w-xs">
+                          {task.direccion}
+                        </p>
+                      )}
                     </td>
-                    <td className="px-4 py-3 text-sm text-gray-600 dark:text-gray-300">
+                    <td className="px-4 py-3.5 text-slate-700 dark:text-slate-200 font-medium">
                       {task.cliente || 'Sin cliente'}
                     </td>
-                    <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-600 dark:text-gray-300">
+                    <td className="px-4 py-3.5 whitespace-nowrap text-slate-600 dark:text-slate-300">
                       {task.fechaEjecucion
                         ? (() => {
                             const m = String(task.fechaEjecucion).match(/^(\d{4})-(\d{2})-(\d{2})/);
                             return m ? `${m[3]}/${m[2]}/${m[1]}` : task.fechaEjecucion;
                           })()
-                        : 'Sin fecha'}
+                        : <span className="text-slate-400">Sin fecha</span>}
                     </td>
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-2">
-                        <DollarSign className="h-4 w-4 text-green-600" />
-                        <span className="font-medium">
+                    <td className="px-4 py-3.5 whitespace-nowrap">
+                      {Number(task.precio) > 0 ? (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-900/25 text-emerald-700 dark:text-emerald-300 font-bold text-xs border border-emerald-200/70 dark:border-emerald-800">
+                          <DollarSign className="h-3.5 w-3.5" />
                           {formatPresupuesto(task.precio)}
-                          {!(Number(task.precio) > 0) && (
-                            <span className="ml-1 text-[10px] text-amber-600 dark:text-amber-300">sin proceso</span>
-                          )}
                         </span>
-                      </div>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-900/25 text-amber-700 dark:text-amber-300 font-medium text-xs border border-amber-200/70 dark:border-amber-800">
+                          Sin presupuesto
+                        </span>
+                      )}
                     </td>
-                    <td className="px-4 py-3">
-                      <span className={`px-2 py-1 text-xs font-medium rounded-full ${estadoColors[task.estado] || 'bg-gray-100 text-gray-800'}`}>
+                    <td className="px-4 py-3.5 whitespace-nowrap">
+                      <span className={`inline-flex items-center px-2.5 py-1 text-xs font-semibold rounded-full ${estadoColors[task.estado] || 'bg-slate-100 text-slate-800'}`}>
                         {estadoLabels[task.estado] || task.estado}
                       </span>
                     </td>
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-2">
-                        <Image className="h-4 w-4 text-gray-400" />
-                        <span className="text-sm">{task.fotos?.length || 0}</span>
-                      </div>
+                    <td className="px-4 py-3.5 text-center whitespace-nowrap">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-700/80 text-slate-700 dark:text-slate-200">
+                        <Image className="h-3.5 w-3.5 text-slate-400" />
+                        {task.fotos?.length || 0}
+                      </span>
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-3.5 text-center whitespace-nowrap">
                       {task.comprobantePago && task.comprobantePago.filename ? (
-                        <div className="flex items-center gap-2">
-                          <CreditCard className="h-4 w-4 text-gray-400" />
-                          <span className="text-sm">Sí</span>
-                        </div>
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800">
+                          <CreditCard className="h-3 w-3" />
+                          Sí
+                        </span>
                       ) : (
-                        <span className="text-gray-400 text-sm">No</span>
+                        <span className="text-slate-400 text-xs">No</span>
                       )}
                     </td>
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-2">
+                    <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center justify-end gap-1.5">
                         <button
                           onClick={() => handleViewTask(task)}
-                          className="inline-flex items-center px-3 py-1 text-xs font-medium text-blue-700 bg-blue-100 border border-blue-300 rounded-md hover:bg-blue-200 dark:bg-blue-900/30 dark:text-blue-300 dark:border-blue-600 dark:hover:bg-blue-900/50"
+                          className="inline-flex items-center px-2.5 py-1.5 text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 dark:bg-blue-900/30 dark:text-blue-300 dark:border-blue-800 dark:hover:bg-blue-900/50 transition-colors cursor-pointer"
                         >
-                          <Eye className="h-3 w-3 mr-1" />
+                          <Eye className="h-3.5 w-3.5 mr-1" />
                           Ver
                         </button>
                         <button
                           onClick={() => handleEditTask(task)}
-                          className="inline-flex items-center px-3 py-1 text-xs font-medium text-green-700 bg-green-100 border border-green-300 rounded-md hover:bg-green-200 dark:bg-green-900/30 dark:text-green-300 dark:border-green-600 dark:hover:bg-green-900/50"
+                          className="inline-flex items-center px-2.5 py-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg hover:bg-emerald-100 dark:bg-emerald-900/30 dark:text-emerald-300 dark:border-emerald-800 dark:hover:bg-emerald-900/50 transition-colors cursor-pointer"
                         >
-                          <Edit className="h-3 w-3 mr-1" />
+                          <Edit className="h-3.5 w-3.5 mr-1" />
                           Editar
                         </button>
                         {(task.estado === 'pendiente' || task.estado === 'confirmado') && (

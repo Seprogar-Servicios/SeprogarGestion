@@ -184,28 +184,40 @@ const MotivoPagoManagement: React.FC<Props> = ({ embedded = false }) => {
           sortedMotivos.map((motivo) => (
             <div
               key={motivo._id}
-              className="bg-white dark:bg-gray-800 rounded-xl shadow-md border border-gray-200 dark:border-gray-700 overflow-hidden"
+              className="relative overflow-hidden bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 hover:shadow-md hover:-translate-y-0.5 transition-all duration-200"
             >
-              <div className="px-5 py-4 border-b border-gray-100 dark:border-gray-700 bg-blue-50 dark:bg-blue-900/20 flex justify-between items-center">
-                <h3 className="text-lg font-semibold text-gray-900 dark:text-white">{motivo.nombre}</h3>
-                <div className="flex items-center space-x-2">
-                  <button onClick={() => openEditModal(motivo)} className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-md">
-                    <Edit className="h-4 w-4" />
-                  </button>
-                  <button onClick={() => handleDelete(motivo._id)} className="p-1.5 text-red-600 hover:bg-red-50 rounded-md">
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </div>
-              </div>
+              <div className={`h-1 ${motivo.activo ? 'bg-gradient-to-r from-indigo-500 via-blue-500 to-sky-500' : 'bg-slate-300 dark:bg-slate-600'}`} />
               <div className="p-5">
-                <p className="text-sm text-gray-600 dark:text-gray-300 mb-3">
+                <div className="flex items-start justify-between gap-3 mb-2.5">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="p-2.5 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-xl flex-shrink-0">
+                      <Tag className="h-4 w-4" />
+                    </div>
+                    <h3 className="text-base font-bold text-slate-900 dark:text-white truncate">{motivo.nombre}</h3>
+                  </div>
+                  <div className="flex items-center gap-1 flex-shrink-0">
+                    <button
+                      onClick={() => openEditModal(motivo)}
+                      className="p-1.5 text-slate-400 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-lg hover:text-blue-600 dark:hover:text-blue-400 transition-colors cursor-pointer"
+                    >
+                      <Edit className="h-4 w-4" />
+                    </button>
+                    <button
+                      onClick={() => handleDelete(motivo._id)}
+                      className="p-1.5 text-slate-400 hover:bg-rose-50 dark:hover:bg-rose-900/30 rounded-lg hover:text-rose-600 dark:hover:text-rose-400 transition-colors cursor-pointer"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+                <p className="text-sm text-slate-600 dark:text-slate-300 mb-3 line-clamp-2">
                   {motivo.descripcion || 'Sin descripción'}
                 </p>
                 <span
-                  className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                  className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
                     motivo.activo
-                      ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300'
-                      : 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300'
+                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-300 dark:border-emerald-800'
+                      : 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-700 dark:text-slate-300 dark:border-slate-600'
                   }`}
                 >
                   {motivo.activo ? 'Activo' : 'Inactivo'}

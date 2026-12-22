@@ -253,31 +253,38 @@ const CategoriaMaterialManagement: React.FC<Props> = ({ embedded = false }) => {
           ))
         ) : sortedCategorias.length > 0 ? (
           sortedCategorias.map((categoria) => (
-            <div key={categoria._id} className="bg-white dark:bg-gray-800 rounded-xl shadow-md overflow-hidden border border-gray-200 dark:border-gray-700 hover:shadow-lg hover:scale-[1.02] transition-all duration-300 transform">
-              <div className="px-5 py-4 border-b border-gray-100 dark:border-gray-700 bg-blue-50 dark:bg-blue-900/20">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
-                    {categoria.nombre}
-                  </h3>
-                  <div className="flex items-center space-x-2">
+            <div
+              key={categoria._id}
+              className="relative overflow-hidden bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 hover:shadow-md hover:-translate-y-0.5 transition-all duration-200"
+            >
+              <div className="h-1 bg-gradient-to-r from-sky-500 via-blue-500 to-indigo-500" />
+              <div className="p-5">
+                <div className="flex items-start justify-between gap-3 mb-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="p-2.5 bg-sky-50 dark:bg-sky-900/30 text-sky-600 dark:text-sky-400 rounded-xl flex-shrink-0">
+                      <FolderOpen className="h-5 w-5" />
+                    </div>
+                    <h3 className="text-base font-bold text-slate-900 dark:text-white truncate">
+                      {categoria.nombre}
+                    </h3>
+                  </div>
+                  <div className="flex items-center gap-1 flex-shrink-0">
                     <button
                       onClick={() => openEditModal(categoria)}
-                      className="p-1.5 text-gray-500 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-md hover:text-blue-600 dark:hover:text-blue-400 transition-colors duration-200 cursor-pointer"
+                      className="p-1.5 text-slate-400 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-lg hover:text-blue-600 dark:hover:text-blue-400 transition-colors cursor-pointer"
                       title="Editar categoría"
                     >
                       <Edit className="h-4 w-4" />
                     </button>
                     <button
                       onClick={() => handleDeleteCategoria(categoria._id)}
-                      className="p-1.5 text-gray-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-md hover:text-red-600 dark:hover:text-red-400 transition-colors duration-200 cursor-pointer"
+                      className="p-1.5 text-slate-400 hover:bg-rose-50 dark:hover:bg-rose-900/30 rounded-lg hover:text-rose-600 dark:hover:text-rose-400 transition-colors cursor-pointer"
                       title="Eliminar categoría"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
                   </div>
                 </div>
-              </div>
-              <div className="p-5">
                 <div className="flex items-center mb-4">
                   <div className="p-2 bg-blue-100 dark:bg-blue-900/30 rounded-lg mr-3">
                     <FolderOpen className="h-5 w-5 text-blue-600 dark:text-blue-400" />

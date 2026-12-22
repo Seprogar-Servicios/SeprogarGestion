@@ -173,41 +173,44 @@ const ProveedorManagement: React.FC = () => {
           : sortedProveedores.map((p) => (
               <div
                 key={p._id}
-                className="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-5"
+                className="relative overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200"
               >
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <h3 className="font-semibold text-gray-900 dark:text-white">{p.nombre}</h3>
-                    <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                      {p.descripcion || 'Sin descripción'}
-                    </p>
-                    <span
-                      className={`mt-2 inline-flex text-xs font-medium px-2 py-0.5 rounded-full ${
-                        p.activo !== false
-                          ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300'
-                          : 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300'
-                      }`}
-                    >
-                      {p.activo !== false ? 'Activo' : 'Inactivo'}
-                    </span>
-                  </div>
-                  <div className="flex gap-1">
-                    <button
-                      type="button"
-                      onClick={() => openEdit(p)}
-                      className="p-1.5 text-gray-500 hover:text-blue-600 cursor-pointer"
-                      title="Editar"
-                    >
-                      <Edit className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(p._id)}
-                      className="p-1.5 text-gray-500 hover:text-red-600 cursor-pointer"
-                      title="Eliminar"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
+                <div className={`h-1 ${p.activo !== false ? 'bg-gradient-to-r from-emerald-500 to-teal-500' : 'bg-slate-300 dark:bg-slate-600'}`} />
+                <div className="p-5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <h3 className="text-base font-bold text-slate-900 dark:text-white truncate">{p.nombre}</h3>
+                      <p className="mt-1 text-sm text-slate-500 dark:text-slate-400 line-clamp-2">
+                        {p.descripcion || 'Sin descripción'}
+                      </p>
+                      <span
+                        className={`mt-3 inline-flex text-xs font-semibold px-2.5 py-0.5 rounded-full border ${
+                          p.activo !== false
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-300 dark:border-emerald-800'
+                            : 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-700 dark:text-slate-300 dark:border-slate-600'
+                        }`}
+                      >
+                        {p.activo !== false ? 'Activo' : 'Inactivo'}
+                      </span>
+                    </div>
+                    <div className="flex gap-1 flex-shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => openEdit(p)}
+                        className="p-1.5 text-slate-400 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-lg hover:text-blue-600 dark:hover:text-blue-400 transition-colors cursor-pointer"
+                        title="Editar"
+                      >
+                        <Edit className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(p._id)}
+                        className="p-1.5 text-slate-400 hover:bg-rose-50 dark:hover:bg-rose-900/30 rounded-lg hover:text-rose-600 dark:hover:text-rose-400 transition-colors cursor-pointer"
+                        title="Eliminar"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>

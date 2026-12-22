@@ -17,6 +17,7 @@ const fs = require('fs');
 const path = require('path');
 const { generateInformeSeguroPdf } = require('../utils/informeSeguroPdf');
 const { registrarActividad } = require('../utils/actividadLogger');
+const { crearAvisoSistema } = require('./aviso.controller');
 
 /** Envía una notificación push (no bloqueante) a todos los técnicos asignados a la tarea. */
 const notifyAssignedTecnicos = async (tarea, payload, extraTecnicos = []) => {
@@ -461,19 +462,22 @@ exports.getTareas = async (req, res) => {
 
     let query = Tarea.find(filtro)
       .select(listSelect)
-      .populate({
-        path: 'tecnicos',
-        select: 'nombre email telefono color especialidad porcentajeTecnico localidad',
-        populate: { path: 'especialidad', select: 'nombre' },
-      })
+      .populate(
+        canSeeProveedor
+          ? {
+              path: 'tecnicos',
+              select: 'nombre email telefono color especialidad porcentajeTecnico localidad',
+              populate: { path: 'especialidad', select: 'nombre' },
+            }
+          : { path: 'tecnicos', select: 'nombre color' }
+      )
       .populate('especialidad', 'nombre')
-      .populate('creadoPor', 'nombre email')
       .sort({ fechaEjecucion: 1 })
       .skip(skip)
       .limit(parsedLimit);
 
     if (canSeeProveedor) {
-      query = query.populate('proveedor', 'nombre');
+      query = query.populate('creadoPor', 'nombre email').populate('proveedor', 'nombre');
     }
 
     const tareas = await query.lean();
@@ -832,6 +836,17 @@ exports.updateTarea = async (req, res) => {
         },
         tecnicosPrevios
       );
+      crearAvisoSistema({
+        titulo: `Servicio cancelado · ${tarea.titulo}`,
+        mensaje: `Se canceló la tarea "${tarea.titulo}"${exp}${dir}.`,
+        tipo: 'tarea_cancelada',
+        prioridad: 'alta',
+        audiencia: 'usuario',
+        destinatarios: [...(tarea.tecnicos || []), ...tecnicosPrevios],
+        tareaId: tarea._id,
+        url: `/tasks/${tarea._id}`,
+        creadoPor: req.user._id,
+      });
     }
 
     const cambiosTarea = [];
@@ -1578,6 +1593,24 @@ exports.updateInformeSeguro = async (req, res) => {
         ? `Cargó material real ($${Number(tarea.informeSeguro?.materialReal || 0).toLocaleString('es-AR')}) en "${tarea.titulo}"`
         : `Cargó informe/presupuesto ($${Number(tarea.informeSeguro?.presupuesto || 0).toLocaleString('es-AR')}) en "${tarea.titulo}"`,
     });
+
+    // Cuando un técnico carga su parte/presupuesto, generar aviso + push para admins/super_admin
+    if (req.user?.rol === 'usuario' && !soloMaterialReal) {
+      const montoTotal = Number(tarea.informeSeguro?.presupuesto || 0).toLocaleString('es-AR');
+      const moFmt = Number(tarea.informeSeguro?.manoObra || 0).toLocaleString('es-AR');
+      const matFmt = Number(tarea.informeSeguro?.materiales || 0).toLocaleString('es-AR');
+      crearAvisoSistema({
+        titulo: `Presupuesto listo para seguro · ${tarea.titulo}`,
+        mensaje: `${req.user.nombre || 'El técnico'} cargó su informe en "${tarea.titulo}" (MO: $${moFmt}, Mat: $${matFmt}, Total: $${montoTotal}). Listo para enviar al seguro.`,
+        tipo: 'presupuesto_cargado',
+        prioridad: 'alta',
+        audiencia: 'admins',
+        tareaId: tarea._id,
+        url: `/tasks/${tarea._id}`,
+        creadoPor: req.user._id,
+        pushAdmins: true,
+      });
+    }
   } catch (err) {
     if (err.statusCode === 400) {
       return res.status(400).json({ message: err.message });
@@ -1690,12 +1723,34 @@ exports.resolverSeguro = async (req, res) => {
         tag: `seguro-aprobado-${tarea._id}`,
         url: `/tasks/${tarea._id}`,
       });
+      crearAvisoSistema({
+        titulo: `Aprobado por el seguro · ${tarea.titulo}`,
+        mensaje: `${tarea.titulo}${expLabel} fue aprobado por el seguro. Recordá cargar el material real al finalizar.`,
+        tipo: 'seguro_aprobado',
+        prioridad: 'alta',
+        audiencia: 'usuario',
+        destinatarios: tarea.tecnicos || [],
+        tareaId: tarea._id,
+        url: `/tasks/${tarea._id}`,
+        creadoPor: req.user._id,
+      });
     } else if (decision === 'visita') {
       notifyAssignedTecnicos(tarea, {
         title: 'Servicio resuelto como visita',
         body: `${tarea.titulo}${expLabel} pasó como visita.`,
         tag: `seguro-visita-${tarea._id}`,
         url: `/tasks/${tarea._id}`,
+      });
+      crearAvisoSistema({
+        titulo: `Pasó como visita · ${tarea.titulo}`,
+        mensaje: `${tarea.titulo}${expLabel} se resolvió como visita.`,
+        tipo: 'seguro_visita',
+        prioridad: 'normal',
+        audiencia: 'usuario',
+        destinatarios: tarea.tecnicos || [],
+        tareaId: tarea._id,
+        url: `/tasks/${tarea._id}`,
+        creadoPor: req.user._id,
       });
     }
 

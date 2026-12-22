@@ -10,11 +10,16 @@ const {
 // Obtener todas las liquidaciones (solo de tareas con técnico asignado)
 exports.getLiquidaciones = async (req, res) => {
   try {
+    // Pre-filtrar en MongoDB solo tareas activas con técnico asignado (evita traer huérfanas/archivadas)
+    const tareaIds = await Tarea.find({ tecnicos: { $exists: true, $ne: [] } }).distinct('_id');
+    if (tareaIds.length === 0) {
+      return res.json({ data: [] });
+    }
+
     const liquidaciones = await TareaLiquidacion
-      .find({})
+      .find({ tarea: { $in: tareaIds } })
       .populate({
         path: 'tarea',
-        match: { tecnicos: { $exists: true, $ne: [] } },
         select: 'numero titulo estado fechaEjecucion cliente cuentaCliente proveedor tipoResolucion informeSeguro.estadoAprobacion tecnicos',
         populate: [
           {
@@ -149,15 +154,19 @@ exports.getLiquidacionesByTecnico = async (req, res) => {
       return res.status(403).json({ message: 'No autorizado para ver liquidaciones de otro técnico' });
     }
 
+    const tareaIds = await Tarea.find({ tecnicos: tecnicoId }).distinct('_id');
+    if (tareaIds.length === 0) {
+      return res.json({ data: [] });
+    }
+
     const tareaSelect = isAdmin
       ? 'numero titulo estado fechaEjecucion cliente cuentaCliente tecnicos'
       : 'numero titulo estado fechaEjecucion cliente tecnicos';
 
     const liquidaciones = await TareaLiquidacion
-      .find({})
+      .find({ tarea: { $in: tareaIds } })
       .populate({
         path: 'tarea',
-        match: { tecnicos: { $in: [tecnicoId] } },
         select: tareaSelect,
         populate: {
           path: 'tecnicos',
