@@ -124,6 +124,23 @@ exports.updateLiquidacion = async (req, res) => {
       return res.status(404).json({ message: 'Liquidación no encontrada' });
     }
 
+    // Sincronizar cambios de liquidación hacia tarea.informeSeguro para que el técnico y el panel rápido reflejen lo mismo
+    const tareaId = liquidacion.tarea?._id || liquidacion.tarea;
+    if (tareaId) {
+      const mo = Number(liquidacion.manoObra || 0);
+      const mat = Number(liquidacion.materiales || 0);
+      await Tarea.findByIdAndUpdate(tareaId, {
+        $set: {
+          'informeSeguro.manoObra': mo,
+          'informeSeguro.materiales': mat,
+          'informeSeguro.presupuesto': mo + mat,
+          'informeSeguro.cobertura': Number(liquidacion.cobertura || 0),
+          'informeSeguro.excedente': Number(liquidacion.excedente || 0),
+          'informeSeguro.materialReal': Number(liquidacion.materialReal || 0),
+        },
+      });
+    }
+
     res.json({ data: liquidacion });
   } catch (err) {
     res.status(500).json({ message: 'Error al actualizar liquidación', error: err.message });
