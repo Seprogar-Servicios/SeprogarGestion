@@ -1,6 +1,6 @@
 import { getErrorMessage } from '../../utils/errorMessage';
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Clock, Plus, RefreshCw, Search, ShieldAlert, Trash2, X } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Clock, Pencil, Plus, RefreshCw, Search, ShieldAlert, Trash2, X } from 'lucide-react';
 import { format, subMonths } from 'date-fns';
 import api from '../../config/api';
 import AdminPageHeader from '../common/AdminPageHeader';
@@ -350,21 +350,24 @@ const ReclamosManagement: React.FC = () => {
                         : '—'}
                     </td>
                     <td className="px-4 py-3.5 text-right whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={() => openEdit(r)}
-                        className="text-blue-600 text-xs mr-3 hover:underline"
-                      >
-                        Editar
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(r._id)}
-                        className="text-rose-600 inline-flex items-center text-xs hover:underline"
-                      >
-                        <Trash2 className="h-3.5 w-3.5 mr-0.5" />
-                        Borrar
-                      </button>
+                      <div className="inline-flex items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => openEdit(r)}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200/80 hover:bg-blue-100 dark:bg-blue-900/30 dark:text-blue-300 dark:border-blue-800/60 dark:hover:bg-blue-900/50 transition-all cursor-pointer active:scale-[0.98]"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                          Editar
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(r._id)}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200/80 hover:bg-rose-100 dark:bg-rose-900/30 dark:text-rose-300 dark:border-rose-800/60 dark:hover:bg-rose-900/50 transition-all cursor-pointer active:scale-[0.98]"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          Borrar
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
