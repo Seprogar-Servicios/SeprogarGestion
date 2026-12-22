@@ -2,11 +2,11 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { fetchLiquidaciones, updateLiquidacion } from '../../store/slices/tareaLiquidacionSlice';
 import { fetchUsers } from '../../store/slices/usersSlice';
-import { Download, DollarSign, Filter, TrendingUp } from 'lucide-react';
+import { Download, DollarSign, Filter, TrendingUp, FileSpreadsheet } from 'lucide-react';
 import type { TareaLiquidacion } from '../../types';
 import api from '../../config/api';
 import AdminPageHeader from '../common/AdminPageHeader';
-import { showError } from '../../utils/toastUtils';
+import { showError, showSuccess } from '../../utils/toastUtils';
 import InformeFinancieroMaestro from './InformeFinancieroMaestro';
 
 const currencyFormatter = new Intl.NumberFormat('es-AR', {
@@ -390,6 +390,255 @@ const Liquidaciones: React.FC = () => {
     [dispatch]
   );
 
+  const [quincenaExport, setQuincenaExport] = useState<'q1' | 'q2' | 'ambas'>('ambas');
+
+  const getDayOfMonth = (l: TareaLiquidacion): number | null => {
+    const raw = l.tarea?.fechaEjecucion || '';
+    const m = String(raw).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!m) return null;
+    return parseInt(m[3], 10);
+  };
+
+  const sanitizeSheetName = (name: string, used: Set<string>) => {
+    const clean = name.replace(/[\\/?*[\]:]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 31) || 'Hoja';
+    let candidate = clean;
+    let i = 2;
+    while (used.has(candidate)) {
+      const suffix = ` (${i++})`;
+      candidate = `${clean.slice(0, 31 - suffix.length)}${suffix}`;
+    }
+    used.add(candidate);
+    return candidate;
+  };
+
+  const buildRowsForLiquidaciones = (items: TareaLiquidacion[]) => {
+    const rows = items.map((l) => ({
+      'Día Tarea': l.tarea?.fechaEjecucion || '',
+      'ID Pedido': l.tarea?.numero || '',
+      Cliente: l.tarea?.cliente || '',
+      Seguro: resolveSeguroLabel(l),
+      'Mano de Obra': Number(l.manoObra || 0),
+      Materiales: Number(l.materiales || 0),
+      'Total Presupuesto': Number(l.totalPresupuesto || 0),
+      Cobertura: Number(l.cobertura || 0),
+      Excedente: Number(l.excedente || 0),
+      'Material Real': Number(l.materialReal || 0),
+      'Boletas Mat.': Number(l.boletasMateriales || 0),
+      'Dif. Excedente': Number(l.difExcedente || 0),
+      'Ganancia Mat.': Number(l.gananciaMaterial || 0),
+      'Ganancia Total': Number(l.gananciaTotal || 0),
+      Repartida: Number(l.repartida || 0),
+      'Pago Técnico': Number(l.pagoTecnico || 0),
+      'Pago a 15 Días': Number(l.pago15Dias || 0),
+      Futurgas: Number(l.futurgas || 0),
+      'Ganancia Futurgas': Number(l.gananciaFuturgas || 0),
+    }));
+
+    const sum = (fn: (l: TareaLiquidacion) => number) =>
+      items.reduce((acc, l) => acc + Number(fn(l) || 0), 0);
+
+    rows.push({
+      'Día Tarea': 'TOTALES',
+      'ID Pedido': `${items.length} tareas`,
+      Cliente: '',
+      Seguro: '',
+      'Mano de Obra': sum((l) => l.manoObra),
+      Materiales: sum((l) => l.materiales),
+      'Total Presupuesto': sum((l) => l.totalPresupuesto),
+      Cobertura: sum((l) => l.cobertura),
+      Excedente: sum((l) => l.excedente),
+      'Material Real': sum((l) => l.materialReal),
+      'Boletas Mat.': sum((l) => l.boletasMateriales),
+      'Dif. Excedente': sum((l) => l.difExcedente),
+      'Ganancia Mat.': sum((l) => l.gananciaMaterial),
+      'Ganancia Total': sum((l) => l.gananciaTotal),
+      Repartida: sum((l) => l.repartida),
+      'Pago Técnico': sum((l) => l.pagoTecnico),
+      'Pago a 15 Días': sum((l) => l.pago15Dias),
+      Futurgas: sum((l) => l.futurgas),
+      'Ganancia Futurgas': sum((l) => l.gananciaFuturgas),
+    });
+
+    return rows;
+  };
+
+  const splitByQuincena = (items: TareaLiquidacion[]) => {
+    const q1 = items.filter((l) => {
+      const d = getDayOfMonth(l);
+      return d !== null && d >= 1 && d <= 15;
+    });
+    const q2 = items.filter((l) => {
+      const d = getDayOfMonth(l);
+      return d !== null && d >= 16;
+    });
+    return { q1, q2 };
+  };
+
+  const appendRowsSheet = (
+    wb: import('exceljs').Workbook,
+    sheetName: string,
+    rows: Array<Record<string, string | number>>
+  ) => {
+    const ws = wb.addWorksheet(sheetName);
+    if (rows.length === 0) return;
+    const headers = Object.keys(rows[0]);
+    ws.columns = headers.map((h) => ({
+      header: h,
+      key: h,
+      width: Math.max(h.length + 4, 14),
+    }));
+    const headerRow = ws.getRow(1);
+    headerRow.font = { bold: true };
+    headerRow.fill = {
+      type: 'pattern',
+      pattern: 'solid',
+      fgColor: { argb: 'FFE2E8F0' },
+    };
+    rows.forEach((row) => ws.addRow(row));
+    // Resaltar fila de TOTALES si existe
+    const lastRow = ws.getRow(ws.rowCount);
+    if (String(lastRow.getCell(1).value || '') === 'TOTALES') {
+      lastRow.font = { bold: true };
+      lastRow.fill = {
+        type: 'pattern',
+        pattern: 'solid',
+        fgColor: { argb: 'FFF1F5F9' },
+      };
+    }
+  };
+
+  const downloadWorkbook = async (wb: import('exceljs').Workbook, filename: string) => {
+    const buffer = await wb.xlsx.writeBuffer();
+    const blob = new Blob([buffer], {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    });
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', filename);
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
+  };
+
+  const handleExportTecnicoExcel = async () => {
+    if (!filterTecnico) {
+      showError('Seleccioná un técnico en el filtro para exportar solo ese técnico, o usá "Todos (1 hoja c/u)".');
+      return;
+    }
+    const items = filteredLiquidaciones;
+    if (items.length === 0) {
+      showError('No hay liquidaciones para exportar con los filtros actuales.');
+      return;
+    }
+    try {
+      const ExcelJS = await import('exceljs');
+      const wb = new ExcelJS.Workbook();
+      const used = new Set<string>();
+      const tecName =
+        items[0]?.tarea?.tecnicos?.[0]?.nombre ||
+        users.find((u) => u._id === filterTecnico)?.nombre ||
+        'Tecnico';
+      const { q1, q2 } = splitByQuincena(items);
+
+      if (quincenaExport === 'q1' || quincenaExport === 'ambas') {
+        appendRowsSheet(wb, sanitizeSheetName(`${tecName} 1-15`, used), buildRowsForLiquidaciones(q1));
+      }
+      if (quincenaExport === 'q2' || quincenaExport === 'ambas') {
+        appendRowsSheet(wb, sanitizeSheetName(`${tecName} 16-fin`, used), buildRowsForLiquidaciones(q2));
+      }
+
+      const periodTag = quincenaExport === 'q1' ? '1a_quincena' : quincenaExport === 'q2' ? '2a_quincena' : 'quincenas_1y2';
+      const safeTec = tecName.replace(/[^a-zA-Z0-9_-]/g, '_');
+      await downloadWorkbook(wb, `liquidacion_${safeTec}_${filterMes || 'todos'}_${periodTag}.xlsx`);
+      showSuccess(`Excel exportado para ${tecName}`);
+    } catch (error) {
+      console.error('Error al exportar Excel del técnico:', error);
+      showError('Error al exportar Excel del técnico');
+    }
+  };
+
+  const handleExportTodosExcelPorHoja = async () => {
+    const entries = Object.entries(groupedByTecnico).sort((a, b) =>
+      a[0].localeCompare(b[0], 'es')
+    );
+    if (entries.length === 0) {
+      showError('No hay liquidaciones para exportar con los filtros actuales.');
+      return;
+    }
+    try {
+      const ExcelJS = await import('exceljs');
+      const wb = new ExcelJS.Workbook();
+      const used = new Set<string>();
+
+      // Hoja Resumen con totales por técnico y quincena
+      const resumenRows: Array<Record<string, string | number>> = [];
+      for (const [tecName, items] of entries) {
+        const { q1, q2 } = splitByQuincena(items);
+        const slices: Array<{ label: string; list: TareaLiquidacion[] }> = [];
+        if (quincenaExport === 'q1' || quincenaExport === 'ambas') {
+          slices.push({ label: '1ª Q (1-15)', list: q1 });
+        }
+        if (quincenaExport === 'q2' || quincenaExport === 'ambas') {
+          slices.push({ label: '2ª Q (16-fin)', list: q2 });
+        }
+        for (const s of slices) {
+          if (s.list.length === 0) continue;
+          resumenRows.push({
+            Técnico: tecName,
+            Quincena: s.label,
+            Tareas: s.list.length,
+            Cobertura: s.list.reduce((a, l) => a + (l.cobertura || 0), 0),
+            Excedente: s.list.reduce((a, l) => a + (l.excedente || 0), 0),
+            'Material Real': s.list.reduce((a, l) => a + (l.materialReal || 0), 0),
+            'Pago Técnico': s.list.reduce((a, l) => a + (l.pagoTecnico || 0), 0),
+            'Pago a 15 Días': s.list.reduce((a, l) => a + (l.pago15Dias || 0), 0),
+            'Ganancia Futurgas': s.list.reduce((a, l) => a + (l.gananciaFuturgas || 0), 0),
+          });
+        }
+      }
+      if (resumenRows.length > 0) {
+        appendRowsSheet(wb, sanitizeSheetName('Resumen', used), resumenRows);
+      }
+
+      // 1 hoja por técnico (y por quincena si corresponde)
+      for (const [tecName, items] of entries) {
+        const { q1, q2 } = splitByQuincena(items);
+        if (quincenaExport === 'q1' || quincenaExport === 'ambas') {
+          if (q1.length > 0) {
+            appendRowsSheet(
+              wb,
+              sanitizeSheetName(quincenaExport === 'ambas' ? `${tecName} 1-15` : tecName, used),
+              buildRowsForLiquidaciones(q1)
+            );
+          }
+        }
+        if (quincenaExport === 'q2' || quincenaExport === 'ambas') {
+          if (q2.length > 0) {
+            appendRowsSheet(
+              wb,
+              sanitizeSheetName(quincenaExport === 'ambas' ? `${tecName} 16-fin` : tecName, used),
+              buildRowsForLiquidaciones(q2)
+            );
+          }
+        }
+      }
+
+      if (wb.worksheets.length === 0) {
+        showError('No hay tareas en la quincena seleccionada para exportar.');
+        return;
+      }
+
+      const periodTag = quincenaExport === 'q1' ? '1a_quincena' : quincenaExport === 'q2' ? '2a_quincena' : 'quincenas_1y2';
+      await downloadWorkbook(wb, `liquidaciones_todos_por_tecnico_${filterMes || 'todos'}_${periodTag}.xlsx`);
+      showSuccess('Excel multi-hoja exportado (1 hoja por técnico)');
+    } catch (error) {
+      console.error('Error al exportar Excel multi-hoja:', error);
+      showError('Error al exportar Excel');
+    }
+  };
+
   const handleExportExcel = async () => {
     try {
       const response = await api.get('/liquidaciones/export', {
@@ -460,14 +709,45 @@ const Liquidaciones: React.FC = () => {
         eyebrow="Administración"
         icon={<DollarSign className="h-5 w-5" />}
         actions={
-          <button
-            onClick={handleExportExcel}
-            className="inline-flex items-center px-4 py-2.5 border border-gray-300 dark:border-gray-600 text-sm font-medium rounded-lg shadow-sm text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors duration-200 cursor-pointer"
-            title="Exportar a PDF"
-          >
-            <Download className="h-4 w-4 mr-2" />
-            Exportar
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={quincenaExport}
+              onChange={(e) => setQuincenaExport(e.target.value as 'q1' | 'q2' | 'ambas')}
+              className="px-2.5 py-2 text-xs sm:text-sm font-medium rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200"
+              title="Elegí qué quincena exportar (1 al 15, 16 al 30/31 o ambas)"
+            >
+              <option value="q1">1ª Quincena (1 al 15)</option>
+              <option value="q2">2ª Quincena (16 al 30/31)</option>
+              <option value="ambas">Ambas quincenas (1-15 y 16-fin)</option>
+            </select>
+            <button
+              type="button"
+              onClick={handleExportTecnicoExcel}
+              className="inline-flex items-center px-3 py-2 text-xs sm:text-sm font-semibold rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm"
+              title="Exporta en Excel solo el técnico seleccionado en el filtro, dividido por quincena"
+            >
+              <FileSpreadsheet className="h-4 w-4 mr-1.5" />
+              Por técnico (Excel)
+            </button>
+            <button
+              type="button"
+              onClick={handleExportTodosExcelPorHoja}
+              className="inline-flex items-center px-3 py-2 text-xs sm:text-sm font-semibold rounded-lg bg-blue-600 text-white hover:bg-blue-700 shadow-sm"
+              title="Exporta todos los técnicos en un mismo Excel con 1 hoja por técnico y una hoja Resumen"
+            >
+              <FileSpreadsheet className="h-4 w-4 mr-1.5" />
+              Todos (1 hoja c/u)
+            </button>
+            <button
+              type="button"
+              onClick={handleExportExcel}
+              className="inline-flex items-center px-3 py-2 border border-gray-300 dark:border-gray-600 text-xs sm:text-sm font-medium rounded-lg shadow-sm text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600"
+              title="Exportar listado general a PDF"
+            >
+              <Download className="h-4 w-4 mr-1.5" />
+              PDF
+            </button>
+          </div>
         }
       />
 
