@@ -48,11 +48,15 @@ const upload = multer({
   }
 });
 
-// Obtener materiales de una tarea
+// Obtener materiales de una tarea (proyección mínima + .lean() para respuesta rápida en móvil)
 const getMaterialesTarea = async (req, res) => {
   try {
     const { tareaId } = req.params;
-    const tarea = await Tarea.findById(tareaId).populate('materialesTarea.material').populate('materialesTarea.tecnico');
+    const tarea = await Tarea.findById(tareaId)
+      .select('tecnicos creadoPor materialesTarea')
+      .populate('materialesTarea.material', 'nombre unidad precio')
+      .populate('materialesTarea.tecnico', 'nombre')
+      .lean();
 
     if (!tarea) {
       return res.status(404).json({

@@ -590,49 +590,60 @@ exports.getTareasResumen = async (req, res) => {
   }
 };
 
-// Obtener tarea individual
+// Obtener tarea individual (optimizado con .lean() + catálogos en caché para reducir round-trips en Atlas)
 exports.getTareaById = async (req, res) => {
   try {
-    const tarea = await Tarea.findById(req.params.id)
-      .populate({
-        path: 'tecnicos',
-        select: 'nombre email telefono color especialidad porcentajeTecnico localidad',
-        populate: { path: 'especialidad', select: 'nombre' },
-      })
-      .populate('especialidad', 'nombre')
-      .populate('proveedor', 'nombre')
-      .populate('creadoPor', 'nombre email');
-    if (!tarea) return res.status(404).json({ message: 'Tarea no encontrada' });
+    const [tareaRaw, espMap, provMap, liq] = await Promise.all([
+      Tarea.findById(req.params.id)
+        .populate('tecnicos', 'nombre email telefono color especialidad porcentajeTecnico localidad')
+        .populate('creadoPor', 'nombre email')
+        .lean(),
+      getEspecialidadesMap(),
+      getProveedoresMap(),
+      TareaLiquidacion.findOne({ tarea: req.params.id }).select('cobertura excedente').lean(),
+    ]);
+    if (!tareaRaw) return res.status(404).json({ message: 'Tarea no encontrada' });
 
+    const uid = String(req.user._id);
     const isAdmin = isPrivilegedAdmin(req.user);
     const isCreator =
-      tarea.creadoPor &&
-      (tarea.creadoPor._id
-        ? tarea.creadoPor._id.equals(req.user._id)
-        : tarea.creadoPor.equals?.(req.user._id));
+      tareaRaw.creadoPor &&
+      String(tareaRaw.creadoPor._id || tareaRaw.creadoPor) === uid;
     const isAssigned =
-      Array.isArray(tarea.tecnicos) &&
-      tarea.tecnicos.some((t) => {
-        const id = t && t._id ? t._id : t;
-        return id && id.equals?.(req.user._id);
-      });
+      Array.isArray(tareaRaw.tecnicos) &&
+      tareaRaw.tecnicos.some((t) => t && String(t._id || t) === uid);
 
     if (!isAdmin && !isCreator && !isAssigned) {
       return res.status(403).json({ message: 'No autorizado' });
     }
 
+    // Hidratar especialidad, proveedor y especialidad de cada técnico desde memoria (0 queries extra)
+    const tarea = { ...tareaRaw };
+    if (Array.isArray(tarea.tecnicos)) {
+      tarea.tecnicos = tarea.tecnicos.map((t) => {
+        if (t && typeof t === 'object' && t.especialidad) {
+          const esp = espMap.get(String(t.especialidad));
+          return esp ? { ...t, especialidad: esp } : t;
+        }
+        return t;
+      });
+    }
+    if (tarea.especialidad) {
+      tarea.especialidad = espMap.get(String(tarea.especialidad)) || tarea.especialidad;
+    }
+    if (tarea.proveedor) {
+      tarea.proveedor = provMap.get(String(tarea.proveedor)) || tarea.proveedor;
+    }
+
     const sanitized = sanitizeTareasProveedor(tarea, req.user);
     // Sincronizar cobertura/excedente desde TareaLiquidacion si aún no están en informeSeguro (tareas históricas)
     const inf = sanitized.informeSeguro || {};
-    if (!inf.cobertura && !inf.excedente) {
-      const liq = await TareaLiquidacion.findOne({ tarea: tarea._id }).select('cobertura excedente').lean();
-      if (liq && (liq.cobertura || liq.excedente)) {
-        sanitized.informeSeguro = {
-          ...inf,
-          cobertura: Number(liq.cobertura || 0),
-          excedente: Number(liq.excedente || 0),
-        };
-      }
+    if (!inf.cobertura && !inf.excedente && liq && (liq.cobertura || liq.excedente)) {
+      sanitized.informeSeguro = {
+        ...inf,
+        cobertura: Number(liq.cobertura || 0),
+        excedente: Number(liq.excedente || 0),
+      };
     }
 
     res.json({ success: true, data: sanitized });

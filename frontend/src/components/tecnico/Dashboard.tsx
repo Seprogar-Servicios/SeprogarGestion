@@ -74,7 +74,9 @@ const TecnicoDashboard: React.FC = () => {
   useEffect(() => {
     if (!user?._id) return;
     setLoading(true);
-    Promise.all([fetchMisTareas(), fetchTareasNormales()]).finally(() => setLoading(false));
+    // Mostrar apenas carguen las tareas principales del técnico (sin bloquear esperando consorcio)
+    fetchTareasNormales().finally(() => setLoading(false));
+    fetchMisTareas();
   }, [user?._id]);
 
   const fetchMisTareas = async () => {
