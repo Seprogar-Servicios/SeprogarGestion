@@ -36,10 +36,11 @@ api.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
-// Extender la interfaz de AxiosRequestConfig para incluir _retry
+// Extender la interfaz de AxiosRequestConfig para incluir _retry y _netRetry
 declare module 'axios' {
   export interface AxiosRequestConfig {
     _retry?: boolean;
+    _netRetry?: boolean;
   }
 }
 
@@ -96,6 +97,16 @@ api.interceptors.response.use(
 
     const originalRequest = error.config;
     if (!originalRequest) return Promise.reject(error);
+
+    // Reintento silencioso (1 vez) para lecturas GET que fallaron por microcorte de red 4G
+    const isGet = String(originalRequest.method || 'get').toLowerCase() === 'get';
+    const isTransientNetworkError =
+      !error.response && (error.code === 'ERR_NETWORK' || error.code === 'ECONNABORTED');
+    if (isGet && isTransientNetworkError && !originalRequest._netRetry) {
+      originalRequest._netRetry = true;
+      await new Promise((r) => setTimeout(r, 800));
+      return api(originalRequest);
+    }
 
     // Si el error es 401 y no es una solicitud de refresh/login
     if (

@@ -1,9 +1,11 @@
-import React, { Suspense, lazy } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import React, { Suspense } from 'react';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { Provider } from 'react-redux';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import ConfirmDialogHost from './components/common/ConfirmDialogHost';
+import AppErrorBoundary from './components/common/AppErrorBoundary';
+import { lazyWithRetry as lazy } from './utils/lazyWithRetry';
 import { store } from './store';
 import Login from './components/auth/Login';
 import Register from './components/auth/Register';
@@ -52,8 +54,9 @@ const PageLoader = () => (
 
 // Componente que envuelve las rutas para manejar la URL oculta
 const AppRoutes = () => {
-  
+  const location = useLocation();
   return (
+    <AppErrorBoundary resetKey={location.pathname}>
     <Suspense fallback={<PageLoader />}>
     <Routes>
       {/* Public routes */}
@@ -225,6 +228,7 @@ const AppRoutes = () => {
       <Route path="*" element={<Navigate to="/dashboard" replace />} />
     </Routes>
     </Suspense>
+    </AppErrorBoundary>
   );
 };
 

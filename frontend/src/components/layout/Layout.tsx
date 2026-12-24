@@ -1,10 +1,11 @@
-import React, { useState, useEffect, useMemo, useRef, useCallback, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback, Suspense } from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { logoutUser } from '../../store/slices/authSlice';
 import AvisosBell from '../avisos/AvisosBell';
-const ChatBot = lazy(() => import('../../components/ChatBot'));
-const SepiTour = lazy(() => import('../../components/chatbot/SepiTour'));
+import { lazyWithRetry } from '../../utils/lazyWithRetry';
+const ChatBot = lazyWithRetry(() => import('../../components/ChatBot'));
+const SepiTour = lazyWithRetry(() => import('../../components/chatbot/SepiTour'));
 import {
   Menu,
   X,
