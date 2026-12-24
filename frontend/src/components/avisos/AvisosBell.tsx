@@ -74,16 +74,29 @@ const AvisosBell: React.FC = () => {
 
   useEffect(() => {
     fetchAvisos();
+    let lastVisibleFetch = Date.now();
     const onRead = () => {
       setAvisos((prev) => prev.map((a) => ({ ...a, leido: true })));
       setUnreadCount(0);
     };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible' && Date.now() - lastVisibleFetch > 20000) {
+        lastVisibleFetch = Date.now();
+        fetchAvisos();
+      }
+    };
     window.addEventListener('avisos:read', onRead);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    // Polling suave cada 2 min (pausado en segundo plano) para no saturar Atlas M0 ni batería del técnico
     const id = window.setInterval(() => {
-      if (document.visibilityState === 'visible') fetchAvisos();
-    }, 30000);
+      if (document.visibilityState === 'visible') {
+        lastVisibleFetch = Date.now();
+        fetchAvisos();
+      }
+    }, 120000);
     return () => {
       window.removeEventListener('avisos:read', onRead);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       window.clearInterval(id);
     };
   }, [fetchAvisos]);

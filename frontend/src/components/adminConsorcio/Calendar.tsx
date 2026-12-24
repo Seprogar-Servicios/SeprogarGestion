@@ -1,5 +1,5 @@
-import { API_BASE_URL } from '../../config/api';
-import { getResponseErrorMessage } from '../../utils/errorMessage';
+import api from '../../config/api';
+import { getErrorMessage } from '../../utils/errorMessage';
 import React, { useEffect, useState } from 'react';
 import { useAppSelector } from '../../store';
 import { 
@@ -82,24 +82,13 @@ const AdminConsorcioCalendar: React.FC = () => {
       const firstDay = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1);
       const lastDay = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0);
       
-      const params = new URLSearchParams({
-        startDate: firstDay.toISOString().split('T')[0],
-        endDate: lastDay.toISOString().split('T')[0]
+      const { data } = await api.get('/tareas-consorcio', {
+        params: {
+          startDate: firstDay.toISOString().split('T')[0],
+          endDate: lastDay.toISOString().split('T')[0],
+        },
       });
-
-      const response = await fetch(API_BASE_URL + `/tareas-consorcio?${params}`, {
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
-      });
-
-      if (!response.ok) {
-        setTareas([]);
-        return;
-      }
-
-      const data = await response.json();
-      setTareas(data.tareas || []);
+      setTareas(data?.tareas || []);
     } catch (error) {
       console.error('Error:', error);
       setTareas([]);
@@ -166,25 +155,11 @@ const AdminConsorcioCalendar: React.FC = () => {
     e.preventDefault();
     
     try {
-      const token = localStorage.getItem('accessToken');
-      const response = await fetch(API_BASE_URL + '/tareas-consorcio', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({
-          ...formData,
-          precio: parseFloat(formData.precio) || 0,
-          administradorConsorcio: user?._id
-        })
+      const { data: newTask } = await api.post('/tareas-consorcio', {
+        ...formData,
+        precio: parseFloat(formData.precio) || 0,
+        administradorConsorcio: user?._id,
       });
-
-      if (!response.ok) {
-        throw new Error(await getResponseErrorMessage(response, 'Error al crear la tarea'));
-      }
-
-      const newTask = await response.json();
       setTareas([...tareas, newTask]);
       
       setShowCreateModal(false);

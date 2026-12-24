@@ -16,6 +16,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import api, { API_BASE_URL } from '../../config/api';
+import { compressImageFile } from '../../utils/imageCompression';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { fetchUsers } from '../../store/slices/usersSlice';
 import type { TareaConsorcio } from '../../types';
@@ -191,13 +192,12 @@ const TareaConsorcioDetails: React.FC = () => {
   const handleUploadComprobante = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (!task || !e.target.files?.[0]) return;
     const file = e.target.files[0];
-    const body = new FormData();
-    body.append('comprobante', file);
     setUploadingComprobante(true);
     try {
-      await api.post(`/tareas-consorcio/${task._id}/comprobante`, body, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
+      const optimized = await compressImageFile(file);
+      const body = new FormData();
+      body.append('comprobante', optimized);
+      await api.post(`/tareas-consorcio/${task._id}/comprobante`, body);
       showSuccess('Comprobante subido');
       await loadTask();
     } catch (err) {

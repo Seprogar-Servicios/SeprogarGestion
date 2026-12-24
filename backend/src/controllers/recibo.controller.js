@@ -64,7 +64,7 @@ exports.createRecibo = async (req, res) => {
 // Obtener todos los recibos (admin)
 exports.getRecibos = async (req, res) => {
   try {
-    const recibos = await Recibo.find().populate(populateFields).sort({ anio: -1, mes: -1 });
+    const recibos = await Recibo.find().populate(populateFields).sort({ anio: -1, mes: -1 }).lean();
     res.status(200).json(recibos);
   } catch (error) {
     res.status(500).json({ message: 'Error al obtener recibos', error: error.message });
@@ -77,7 +77,8 @@ exports.getMisRecibos = async (req, res) => {
     const tecnicoId = req.user._id || req.user.id;
     const recibos = await Recibo.find({ tecnico: tecnicoId })
       .populate(populateFields)
-      .sort({ anio: -1, mes: -1 });
+      .sort({ anio: -1, mes: -1 })
+      .lean();
     res.status(200).json(recibos);
   } catch (error) {
     res.status(500).json({ message: 'Error al obtener tus recibos', error: error.message });
@@ -158,13 +159,14 @@ exports.deleteRecibo = async (req, res) => {
 // Servir PDF del recibo de forma autenticada (solo admin/super_admin o técnico dueño)
 exports.getReciboPdf = async (req, res) => {
   try {
-    const recibo = await Recibo.findById(req.params.id);
+    const recibo = await Recibo.findById(req.params.id).lean();
     if (!recibo) return res.status(404).json({ message: 'Recibo no encontrado' });
     if (!canAccessRecibo(recibo, req.user)) {
       return res.status(403).json({ message: 'No autorizado' });
     }
     const filePath = resolveUploadPath(recibo.url);
     if (!filePath) return res.status(404).json({ message: 'Archivo de recibo no encontrado' });
+    res.setHeader('Cache-Control', 'private, max-age=86400');
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `inline; filename="recibo_${recibo.mes}_${recibo.anio}.pdf"`);
     res.sendFile(filePath);
@@ -176,13 +178,14 @@ exports.getReciboPdf = async (req, res) => {
 // Servir imagen de firma del recibo de forma autenticada (solo admin/super_admin o técnico dueño)
 exports.getReciboFirma = async (req, res) => {
   try {
-    const recibo = await Recibo.findById(req.params.id);
+    const recibo = await Recibo.findById(req.params.id).lean();
     if (!recibo) return res.status(404).json({ message: 'Recibo no encontrado' });
     if (!canAccessRecibo(recibo, req.user)) {
       return res.status(403).json({ message: 'No autorizado' });
     }
     const filePath = resolveUploadPath(recibo.firma?.imagen);
     if (!filePath) return res.status(404).json({ message: 'Firma no encontrada' });
+    res.setHeader('Cache-Control', 'private, max-age=86400');
     res.sendFile(filePath);
   } catch (error) {
     res.status(500).json({ message: 'Error al obtener la firma del recibo' });

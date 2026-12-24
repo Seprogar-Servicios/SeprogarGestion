@@ -27,6 +27,7 @@ import api from '../../config/api';
 import { showError, showSuccess } from '../../utils/toastUtils';
 import { confirmAction } from '../../utils/confirmDialog';
 import { getErrorMessage } from '../../utils/errorMessage';
+import { compressImageFile, compressImageFiles } from '../../utils/imageCompression';
 import InformeSeguroFotoThumb from './InformeSeguroFotoThumb';
 import TaskMaterials from './TaskMaterials';
 import ObservationsList from '../observations/ObservationsList';
@@ -165,11 +166,10 @@ const TecnicoTaskView: React.FC<TecnicoTaskViewProps> = ({
     if (!file) return;
     try {
       setUploadingComprobante(true);
+      const optimized = await compressImageFile(file);
       const fd = new FormData();
-      fd.append('comprobante', file);
-      await api.post(`/tareas/${task._id}/informe-seguro/comprobante-material-real`, fd, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
+      fd.append('comprobante', optimized);
+      await api.post(`/tareas/${task._id}/informe-seguro/comprobante-material-real`, fd);
       showSuccess('Factura/PDF cargada correctamente');
       onTaskUpdated();
     } catch (error) {
@@ -213,11 +213,10 @@ const TecnicoTaskView: React.FC<TecnicoTaskViewProps> = ({
 
     try {
       setUploadingFotos(true);
+      const optimized = await compressImageFiles(files);
       const fd = new FormData();
-      Array.from(files).forEach((file) => fd.append('fotos', file));
-      await api.post(`/tareas/${task._id}/informe-seguro/fotos`, fd, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
+      optimized.forEach((file) => fd.append('fotos', file));
+      await api.post(`/tareas/${task._id}/informe-seguro/fotos`, fd);
       showSuccess('Fotos subidas correctamente');
       onTaskUpdated();
     } catch (error) {

@@ -1,6 +1,7 @@
 import { getErrorMessage } from '../../utils/errorMessage';
 import React, { useEffect, useState } from 'react';
 import api from '../../config/api';
+import { compressImageFile } from '../../utils/imageCompression';
 import { showSuccess, showError } from '../../utils/toastUtils';
 import { confirmAction } from '../../utils/confirmDialog';
 import { preventEnterSubmit } from '../../utils/formGuards';
@@ -127,12 +128,11 @@ const TaskMaterials: React.FC<TaskMaterialsProps> = ({ taskId, userRole, userId,
         formData.append('observaciones', form.observaciones.trim());
       }
       if (form.comprobante) {
-        formData.append('comprobante', form.comprobante);
+        const optimized = await compressImageFile(form.comprobante);
+        formData.append('comprobante', optimized);
       }
 
-      await api.post(`/tarea-materiales/tarea/${taskId}/manual`, formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
+      await api.post(`/tarea-materiales/tarea/${taskId}/manual`, formData);
 
       showSuccess('Material agregado exitosamente');
       setShowAddModal(false);

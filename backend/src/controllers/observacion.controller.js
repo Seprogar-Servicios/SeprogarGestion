@@ -20,8 +20,8 @@ exports.getObservacionesByTarea = async (req, res, next) => {
   try {
     const { tareaId } = req.params;
     
-    // Verificar que la tarea existe
-    const tarea = await Tarea.findById(tareaId);
+    // Verificar que la tarea existe (solo campos mínimos para autorización)
+    const tarea = await Tarea.findById(tareaId).select('creadoPor tecnicos').lean();
     if (!tarea) {
       return res.status(404).json({ message: 'Tarea no encontrada' });
     }
@@ -30,7 +30,8 @@ exports.getObservacionesByTarea = async (req, res, next) => {
     }
 
     const observaciones = await Observacion.find({ tarea: tareaId })
-      .sort({ fechaCreacion: -1 });
+      .sort({ fechaCreacion: -1 })
+      .lean();
 
     res.status(200).json({
       success: true,
@@ -49,8 +50,8 @@ exports.createObservacion = async (req, res, next) => {
   try {
     const { titulo, descripcion, tarea } = req.body;
     
-    // Verificar que la tarea existe
-    const tareaExistente = await Tarea.findById(tarea);
+    // Verificar que la tarea existe (solo campos mínimos para autorización)
+    const tareaExistente = await Tarea.findById(tarea).select('creadoPor tecnicos').lean();
     if (!tareaExistente) {
       return res.status(404).json({ message: 'Tarea no encontrada' });
     }

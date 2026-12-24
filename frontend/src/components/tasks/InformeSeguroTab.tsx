@@ -6,6 +6,7 @@ import { showError, showSuccess } from '../../utils/toastUtils';
 import { confirmAction } from '../../utils/confirmDialog';
 import { getErrorMessage } from '../../utils/errorMessage';
 import InformeSeguroFotoThumb from './InformeSeguroFotoThumb';
+import { compressImageFiles } from '../../utils/imageCompression';
 
 interface InformeSeguroTabProps {
   task: Task;
@@ -143,11 +144,10 @@ const InformeSeguroTab: React.FC<InformeSeguroTabProps> = ({ task, onUpdated }) 
 
     try {
       setUploadingFotos(true);
+      const optimized = await compressImageFiles(files);
       const fd = new FormData();
-      Array.from(files).forEach((file) => fd.append('fotos', file));
-      await api.post(`/tareas/${task._id}/informe-seguro/fotos`, fd, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
+      optimized.forEach((file) => fd.append('fotos', file));
+      await api.post(`/tareas/${task._id}/informe-seguro/fotos`, fd);
       showSuccess('Foto(s) agregada(s)');
       onUpdated();
     } catch (error) {

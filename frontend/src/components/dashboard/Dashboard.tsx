@@ -108,24 +108,12 @@ const Dashboard: React.FC = () => {
     }
 
     try {
-      const token = localStorage.getItem('accessToken');
-      const response = await fetch(API_BASE_URL + '/tareas-consorcio/resumen', {
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
+      const { data } = await api.get('/tareas-consorcio/resumen');
+      const payload = data?.data || {};
+      setConsorcioResumen({
+        total: Number(payload.total) || 0,
+        pendiente_confirmacion: Number(payload.pendiente_confirmacion) || 0,
       });
-
-      if (response.ok) {
-        const data = await response.json();
-        const payload = data?.data || {};
-        setConsorcioResumen({
-          total: Number(payload.total) || 0,
-          pendiente_confirmacion: Number(payload.pendiente_confirmacion) || 0,
-        });
-      } else {
-        setConsorcioResumen(null);
-      }
     } catch (error) {
       console.error('Error al cargar resumen de consorcio:', error);
       setConsorcioResumen(null);

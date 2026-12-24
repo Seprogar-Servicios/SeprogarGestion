@@ -113,8 +113,15 @@ const limiter = rateLimit({
 
 app.use('/api', limiter);
 
-// MongoDB connection (opciones legacy useNewUrlParser/useUnifiedTopology ya no aplican)
-mongoose.connect(process.env.MONGODB_URI).then(() => {
+// MongoDB connection con pool y timeouts explícitos (evita cuelgues ante microcortes en Atlas M0)
+mongoose.connect(process.env.MONGODB_URI, {
+  maxPoolSize: 10,
+  minPoolSize: 1,
+  serverSelectionTimeoutMS: 10000,
+  socketTimeoutMS: 45000,
+  connectTimeoutMS: 10000,
+  maxIdleTimeMS: 60000,
+}).then(() => {
   console.log('MongoDB connected');
 }).catch((err) => {
   console.error('MongoDB connection error:', err);

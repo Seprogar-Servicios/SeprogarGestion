@@ -14,6 +14,15 @@ const {
   collectTecnicosFromTrabajos,
   syncManoObraWithTaskTecnicos,
 } = require('../utils/consorcioDesglose');
+const {
+  optimizeUploadedImage,
+  getOrCreateThumbnail,
+  deleteThumbnailsFor,
+  sendCachedFile,
+  createShortTtlCache,
+} = require('../utils/imageOptimizer');
+
+const consorcioPhotoAccessCache = createShortTtlCache(30_000, 300);
 
 const ADMIN_UPDATE_FIELDS = new Set([
   'titulo',
@@ -739,19 +748,25 @@ const uploadFotos = async (req, res) => {
       });
     }
 
-    // Procesar archivos subidos
-    const nuevasFotos = req.files.map(file => ({
-      filename: file.filename,
-      originalName: file.originalname,
-      path: file.path,
-      mimetype: file.mimetype,
-      size: file.size,
-      uploadDate: new Date()
-    }));
+    // Procesar y optimizar imágenes subidas
+    const nuevasFotos = await Promise.all(
+      req.files.map(async (file) => {
+        const opt = await optimizeUploadedImage(file.path, file.mimetype);
+        return {
+          filename: file.filename,
+          originalName: file.originalname,
+          path: file.path,
+          mimetype: file.mimetype,
+          size: opt?.size ?? file.size,
+          uploadDate: new Date(),
+        };
+      })
+    );
 
     // Agregar fotos a la tarea
     tarea.fotos.push(...nuevasFotos);
     await tarea.save();
+    consorcioPhotoAccessCache.invalidatePrefix(`${tarea._id}:`);
 
     res.json({
       message: 'Fotos subidas exitosamente',
@@ -797,13 +812,14 @@ const uploadComprobantePago = async (req, res) => {
     const importe = Number.isFinite(importeRaw) && importeRaw >= 0 ? importeRaw : 0;
     const observaciones = typeof req.body?.observaciones === 'string' ? req.body.observaciones.trim() : '';
 
+    const optComp = await optimizeUploadedImage(req.file.path, req.file.mimetype);
     const comprobanteData = {
       filename: req.file.filename,
       originalName: req.file.originalname,
       path: req.file.path,
       url: `/uploads/comprobantes/${req.file.filename}`,
       mimetype: req.file.mimetype,
-      size: req.file.size,
+      size: optComp?.size ?? req.file.size,
       uploadDate: new Date(),
       importe,
       observaciones,
@@ -825,20 +841,27 @@ const uploadComprobantePago = async (req, res) => {
     }
     await tarea.save();
 
-    // Notificar al admin para validar
-    const admins = await Usuario.find({ rol: { $in: ['admin', 'super_admin'] } });
-    for (const admin of admins) {
-      if (admin.notificationToken) {
-        await sendNotification(
-          admin.notificationToken,
-          tipoPago === 'adelanto' ? 'Comprobante de Adelanto Subido' : 'Comprobante de Pago Subido',
-          tipoPago === 'adelanto'
-            ? `Se ha subido un comprobante de adelanto para la tarea ${tarea.numero}`
-            : `Se ha subido un comprobante de pago para la tarea ${tarea.numero}`,
-          { taskId: tarea._id, type: 'comprobante_pago' }
-        );
-      }
-    }
+    // Notificar al admin para validar (no bloqueante: no demora la respuesta del upload)
+    Usuario.find({ rol: { $in: ['admin', 'super_admin'] } })
+      .select('notificationToken')
+      .lean()
+      .then((admins) =>
+        Promise.allSettled(
+          admins
+            .filter((admin) => admin.notificationToken)
+            .map((admin) =>
+              sendNotification(
+                admin.notificationToken,
+                tipoPago === 'adelanto' ? 'Comprobante de Adelanto Subido' : 'Comprobante de Pago Subido',
+                tipoPago === 'adelanto'
+                  ? `Se ha subido un comprobante de adelanto para la tarea ${tarea.numero}`
+                  : `Se ha subido un comprobante de pago para la tarea ${tarea.numero}`,
+                { taskId: tarea._id, type: 'comprobante_pago' }
+              )
+            )
+        )
+      )
+      .catch((err) => console.error('Error notificando comprobante:', err?.message));
 
     res.json({
       message:
@@ -1123,6 +1146,7 @@ const deleteFoto = async (req, res) => {
     }
     
     try {
+      deleteThumbnailsFor(fotoPath);
       await fs.unlink(fotoPath);
     } catch (error) {
       console.error('Error al eliminar archivo físico:', error);
@@ -1132,6 +1156,7 @@ const deleteFoto = async (req, res) => {
     // Eliminar la foto de la base de datos
     tarea.fotos.splice(fotoIndex, 1);
     await tarea.save();
+    consorcioPhotoAccessCache.invalidatePrefix(`${tarea._id}:`);
 
     res.json({
       message: 'Foto eliminada exitosamente'
@@ -1166,22 +1191,30 @@ const canViewTareaConsorcioFiles = (tarea, user) => {
   return false;
 };
 
-// Servir foto de tarea consorcio de forma autenticada
+// Servir foto de tarea consorcio de forma autenticada (soporta ?thumb=1 para miniaturas livianas)
 const getFoto = async (req, res) => {
   try {
     const { id, photoFilename } = req.params;
-    const tarea = await TareaConsorcio.findById(id);
-    if (!tarea) {
-      return res.status(404).json({ message: 'Tarea de consorcio no encontrada' });
-    }
-    if (!canViewTareaConsorcioFiles(tarea, req.user)) {
-      return res.status(403).json({ message: 'No autorizado para ver fotos de esta tarea' });
+    const cacheKey = `${id}:${req.user._id}:${req.user.rol}`;
+    let cached = consorcioPhotoAccessCache.get(cacheKey);
+    if (!cached) {
+      const tarea = await TareaConsorcio.findById(id)
+        .select('administradorConsorcio tecnicos fotos')
+        .lean();
+      if (!tarea) {
+        return res.status(404).json({ message: 'Tarea de consorcio no encontrada' });
+      }
+      if (!canViewTareaConsorcioFiles(tarea, req.user)) {
+        return res.status(403).json({ message: 'No autorizado para ver fotos de esta tarea' });
+      }
+      cached = { fotos: tarea.fotos || [] };
+      consorcioPhotoAccessCache.set(cacheKey, cached);
     }
 
     const path = require('path');
     const fs = require('fs');
     const safeFilename = path.basename(photoFilename);
-    const foto = (tarea.fotos || []).find((f) => f.filename === safeFilename);
+    const foto = (cached.fotos || []).find((f) => f.filename === safeFilename);
     if (!foto) {
       return res.status(404).json({ message: 'Foto no encontrada' });
     }
@@ -1195,7 +1228,12 @@ const getFoto = async (req, res) => {
       return res.status(404).json({ message: 'Archivo de foto no encontrado' });
     }
 
-    res.sendFile(candidate);
+    if (req.query.thumb === '1') {
+      const { filePath, contentType } = await getOrCreateThumbnail(candidate, { width: 420 });
+      return sendCachedFile(res, filePath, { contentType });
+    }
+
+    return sendCachedFile(res, candidate, { contentType: foto.mimetype || null });
   } catch (error) {
     console.error('Error al servir foto de consorcio:', error);
     res.status(500).json({ message: 'Error al obtener la foto' });
@@ -1206,7 +1244,9 @@ const getFoto = async (req, res) => {
 const getComprobantePago = async (req, res) => {
   try {
     const { id } = req.params;
-    const tarea = await TareaConsorcio.findById(id);
+    const tarea = await TareaConsorcio.findById(id)
+      .select('administradorConsorcio tecnicos comprobantePago comprobantesAdelanto')
+      .lean();
     if (!tarea) {
       return res.status(404).json({ message: 'Tarea de consorcio no encontrada' });
     }
@@ -1242,10 +1282,12 @@ const getComprobantePago = async (req, res) => {
       return res.status(404).json({ message: 'Archivo de comprobante no encontrado' });
     }
 
-    if (targetComp.mimetype) {
-      res.setHeader('Content-Type', targetComp.mimetype);
+    if (req.query.thumb === '1' && String(targetComp.mimetype || '').startsWith('image/')) {
+      const { filePath, contentType } = await getOrCreateThumbnail(candidate, { width: 420 });
+      return sendCachedFile(res, filePath, { contentType });
     }
-    res.sendFile(candidate);
+
+    return sendCachedFile(res, candidate, { contentType: targetComp.mimetype || null });
   } catch (error) {
     console.error('Error al servir comprobante de consorcio:', error);
     res.status(500).json({ message: 'Error al obtener el comprobante' });

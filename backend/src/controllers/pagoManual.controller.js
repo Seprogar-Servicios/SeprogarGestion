@@ -61,7 +61,8 @@ exports.getPagosManuales = async (req, res) => {
 
     const pagos = await PagoManual.find(filter)
       .populate(populateFields)
-      .sort({ fechaEmision: -1, createdAt: -1 });
+      .sort({ fechaEmision: -1, createdAt: -1 })
+      .lean();
 
     res.json({ data: pagos });
   } catch (err) {
@@ -73,7 +74,8 @@ exports.getMisPagos = async (req, res) => {
   try {
     const pagos = await PagoManual.find({ tecnico: req.user._id })
       .populate(populateFields)
-      .sort({ fechaEmision: -1, createdAt: -1 });
+      .sort({ fechaEmision: -1, createdAt: -1 })
+      .lean();
 
     res.json({ data: pagos });
   } catch (err) {

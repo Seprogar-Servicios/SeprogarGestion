@@ -1,5 +1,6 @@
-import { API_BASE_URL } from '../../config/api';
-import { getResponseErrorMessage } from '../../utils/errorMessage';
+import api, { API_BASE_URL } from '../../config/api';
+import { getResponseErrorMessage, getErrorMessage } from '../../utils/errorMessage';
+import { compressImageFile } from '../../utils/imageCompression';
 import AuthFileImage, { openAuthenticatedFile } from '../common/AuthFileImage';
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -122,45 +123,17 @@ const AdminConsorcioTareasManagement: React.FC = () => {
     const showSpinner = tareas.length === 0;
     try {
       if (showSpinner) setLoading(true);
-      const token = localStorage.getItem('accessToken');
-      
-      const params = new URLSearchParams({
-        page: currentPage.toString(),
-        limit: tasksPerPage.toString(),
-        ...(estadoFilter && { estado: estadoFilter }),
-        ...(debouncedSearch && { search: debouncedSearch })
+      const { data } = await api.get('/tareas-consorcio', {
+        params: {
+          page: currentPage,
+          limit: tasksPerPage,
+          ...(estadoFilter ? { estado: estadoFilter } : {}),
+          ...(debouncedSearch ? { search: debouncedSearch } : {}),
+        },
       });
-
-      const response = await fetch(API_BASE_URL + `/tareas-consorcio?${params}`, {
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        }
-      });
-
-      if (!response.ok) {
-        if (response.status === 401) {
-          console.error('Error 401 - No autorizado');
-          localStorage.removeItem('accessToken');
-          window.location.href = '/login';
-          return;
-        }
-        setTareas([]);
-        setTotalTasks(0);
-        return;
-      }
-
-      const contentType = response.headers.get('content-type');
-      if (!contentType || !contentType.includes('application/json')) {
-        setTareas([]);
-        setTotalTasks(0);
-        return;
-      }
-
-      const data = await response.json();
-      setTareas(data.tareas || []);
-      setTotalTasks(data.pagination?.totalItems || 0);
-    } catch (error) {
+      setTareas(data?.tareas || []);
+      setTotalTasks(data?.pagination?.totalItems || 0);
+    } catch {
       setTareas([]);
       setTotalTasks(0);
     } finally {
@@ -170,62 +143,30 @@ const AdminConsorcioTareasManagement: React.FC = () => {
 
   const handleCreateTask = async (e: React.FormEvent) => {
     e.preventDefault();
-    
+
     try {
-      const token = localStorage.getItem('accessToken');
-      const response = await fetch(API_BASE_URL + '/tareas-consorcio', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({
-          ...formData,
-          administradorConsorcio: user?._id
-        })
+      const { data: newTask } = await api.post('/tareas-consorcio', {
+        ...formData,
+        administradorConsorcio: user?._id,
       });
-
-      if (!response.ok) {
-        throw new Error(await getResponseErrorMessage(response, 'Error al crear la tarea'));
-      }
-
-      const newTask = await response.json();
       setTareas([newTask, ...tareas]);
-      
+
       setShowCreateModal(false);
       resetForm();
-      
-      // Refrescar los datos para asegurar consistencia
+
       await fetchTasks();
-      
       showToast('Tarea creada exitosamente', 'success');
-      
     } catch (error: any) {
       console.error('Error:', error);
-      showToast(`Error al crear la tarea: ${error.message}`, 'error');
+      showToast(`Error al crear la tarea: ${getErrorMessage(error, 'Error al crear la tarea')}`, 'error');
     }
   };
 
   const handleConfirmTask = async (taskId: string) => {
     try {
-      const token = localStorage.getItem('accessToken');
-      const response = await fetch(API_BASE_URL + `/tareas-consorcio/${taskId}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({ estado: 'pendiente' })
+      const { data: updatedTask } = await api.put(`/tareas-consorcio/${taskId}`, {
+        estado: 'pendiente',
       });
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        const errorMessage = errorData.message || `Error ${response.status}: ${response.statusText}`;
-        throw new Error(errorMessage);
-      }
-
-      const updatedTask = await response.json();
-      // Actualizar la tarea manteniendo todos los datos existentes
       setTareas(tareas.map(task => {
         if (task._id === taskId) {
           return { ...task, ...updatedTask, estado: updatedTask.estado || 'pendiente' };
@@ -237,29 +178,15 @@ const AdminConsorcioTareasManagement: React.FC = () => {
       showToast('Tarea confirmada exitosamente', 'success');
     } catch (error: any) {
       console.error('Error:', error);
-      showToast(`Error al confirmar la tarea: ${error.message}`, 'error');
+      showToast(`Error al confirmar la tarea: ${getErrorMessage(error, 'Error al confirmar la tarea')}`, 'error');
     }
   };
 
   const handleRejectTask = async (taskId: string) => {
     try {
-      const token = localStorage.getItem('accessToken');
-      const response = await fetch(API_BASE_URL + `/tareas-consorcio/${taskId}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({ estado: 'cancelada' })
+      const { data: updatedTask } = await api.put(`/tareas-consorcio/${taskId}`, {
+        estado: 'cancelada',
       });
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        const errorMessage = errorData.message || `Error ${response.status}: ${response.statusText}`;
-        throw new Error(errorMessage);
-      }
-
-      const updatedTask = await response.json();
       // Actualizar la tarea manteniendo todos los datos existentes
       setTareas(tareas.map(task => {
         if (task._id === taskId) {
@@ -302,11 +229,11 @@ const AdminConsorcioTareasManagement: React.FC = () => {
 
     try {
       setUploadingComprobante(true);
-      const token = localStorage.getItem('accessToken');
-      
-      // Crear FormData para subir el archivo
+
+      // Comprimir imagen (si es PDF se sube intacto) y usar api (con refresh automático de JWT)
+      const optimized = await compressImageFile(comprobanteFile);
       const formData = new FormData();
-      formData.append('comprobante', comprobanteFile);
+      formData.append('comprobante', optimized);
       formData.append('tipoPago', comprobanteTipo);
       if (comprobanteImporte.trim() !== '') {
         formData.append('importe', comprobanteImporte.trim());
@@ -314,20 +241,11 @@ const AdminConsorcioTareasManagement: React.FC = () => {
       if (comprobanteObservaciones.trim() !== '') {
         formData.append('observaciones', comprobanteObservaciones.trim());
       }
-      
-      const response = await fetch(API_BASE_URL + `/tareas-consorcio/${taskForComprobante._id}/comprobante`, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${token}`
-        },
-        body: formData
-      });
 
-      if (!response.ok) {
-        throw new Error(await getResponseErrorMessage(response, 'Error al subir el comprobante'));
-      }
-
-      const result = await response.json();
+      const { data: result } = await api.post(
+        `/tareas-consorcio/${taskForComprobante._id}/comprobante`,
+        formData
+      );
       
       // Actualizar la tarea en la lista respetando el estado que devolvió el servidor (adelanto no cierra la tarea)
       setTareas(tareas.map((task: any) => 

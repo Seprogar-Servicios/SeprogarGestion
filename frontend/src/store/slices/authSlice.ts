@@ -1,5 +1,6 @@
 import { createSlice, createAsyncThunk, type PayloadAction } from '@reduxjs/toolkit';
 import api from '../../config/api';
+import { clearAuthBlobCache } from '../../utils/authBlobCache';
 import type { AuthState, User, LoginCredentials, RegisterData, ApiResponse } from '../../types';
 
 // Helper function to get user from localStorage
@@ -88,11 +89,13 @@ export const logoutUser = createAsyncThunk(
   async (_, { rejectWithValue }) => {
     try {
       await api.post('/auth/logout');
+      clearAuthBlobCache();
       localStorage.removeItem('accessToken');
       localStorage.removeItem('refreshToken');
       localStorage.removeItem('user');
       return null;
     } catch (error: any) {
+      clearAuthBlobCache();
       localStorage.removeItem('accessToken');
       localStorage.removeItem('refreshToken');
       localStorage.removeItem('user');

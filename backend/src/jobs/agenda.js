@@ -6,10 +6,10 @@ const Subscription = require('../models/Subscription');
 const { sendNotification } = require('../utils/push');
 const { sendPush, sendEmail } = require('../controllers/notification.controller');
 
-// Configuración de Agenda.js
+// Configuración de Agenda.js (5 min alcanza porque el único job recurrente corre cada 10 min; ahorra queries en Atlas M0)
 const agenda = new Agenda({
   db: { address: config.mongoUri, collection: 'jobs' },
-  processEvery: '1 minute',
+  processEvery: '5 minutes',
 });
 
 /** Fecha y minutos actuales en zona horaria Argentina (America/Argentina/Buenos_Aires, UTC-3). */
@@ -94,7 +94,8 @@ agenda.define('verificar-alertas-tareas', async () => {
       tecnicos: { $exists: true, $ne: [] },
     })
       .populate('tecnicos', 'nombre')
-      .select('numero titulo cliente franja_horaria tecnicos alertasEnviadas');
+      .select('numero titulo cliente franja_horaria tecnicos alertasEnviadas')
+      .lean();
 
     for (const t of tareasHoy) {
       const franja = parseFranjaHoraria(t.franja_horaria);
@@ -141,7 +142,9 @@ agenda.define('verificar-alertas-tareas', async () => {
       estado: 'pendiente',
       $or: [{ tecnicos: { $exists: false } }, { tecnicos: { $size: 0 } }],
       'alertasEnviadas.sinTecnico1DiaAt': null,
-    }).select('numero titulo cliente fechaEjecucion franja_horaria');
+    })
+      .select('numero titulo cliente fechaEjecucion franja_horaria')
+      .lean();
 
     for (const t of tareasSinTecnico) {
       const labelOrden = t.numero ? `#${t.numero}` : t.titulo || 'Sin número';

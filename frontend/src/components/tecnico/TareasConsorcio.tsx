@@ -1,5 +1,5 @@
-import { API_BASE_URL } from '../../config/api';
-import { getResponseErrorMessage, getErrorMessage } from '../../utils/errorMessage';
+import api from '../../config/api';
+import { getErrorMessage } from '../../utils/errorMessage';
 import React, { useEffect, useState } from 'react';
 import { 
   Building, 
@@ -37,25 +37,14 @@ const TecnicoTareasConsorcio: React.FC = () => {
   const fetchTecnicasTasks = async () => {
     try {
       setLoading(true);
-      const token = localStorage.getItem('accessToken');
-      const params = new URLSearchParams({
-        page: currentPage.toString(),
-        limit: tasksPerPage.toString(),
-        ...(searchTerm && { search: searchTerm }),
-        ...(estadoFilter && { estado: estadoFilter })
+      const { data } = await api.get('/tareas-consorcio/mis-tareas', {
+        params: {
+          page: currentPage,
+          limit: tasksPerPage,
+          ...(searchTerm ? { search: searchTerm } : {}),
+          ...(estadoFilter ? { estado: estadoFilter } : {}),
+        },
       });
-
-      const response = await fetch(API_BASE_URL + `/tareas-consorcio/mis-tareas?${params}`, {
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
-      });
-
-      if (!response.ok) {
-        throw new Error(await getResponseErrorMessage(response, 'Error al cargar las tareas'));
-      }
-
-      const data = await response.json();
       setTareas(data.tasks || data || []);
       setTotalTasks(data.total || data.length || 0);
     } catch (error) {
@@ -81,21 +70,11 @@ const TecnicoTareasConsorcio: React.FC = () => {
   // Función para ejecutar cambio de estado
   const executeChangeState = async () => {
     if (!confirmAction) return;
-    
-    try {
-      const token = localStorage.getItem('accessToken');
-      const response = await fetch(API_BASE_URL + `/tareas-consorcio/${confirmAction.taskId}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({ estado: confirmAction.nuevoEstado })
-      });
 
-      if (!response.ok) {
-        throw new Error(await getResponseErrorMessage(response, 'Error al actualizar el estado'));
-      }
+    try {
+      await api.put(`/tareas-consorcio/${confirmAction.taskId}`, {
+        estado: confirmAction.nuevoEstado,
+      });
 
       showSuccess(`Estado actualizado correctamente: ${confirmAction.accion}`);
       fetchTecnicasTasks();

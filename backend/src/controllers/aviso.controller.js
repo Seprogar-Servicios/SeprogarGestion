@@ -194,7 +194,8 @@ exports.getActivos = async (req, res) => {
     const avisos = await Aviso.find({ venceAt: { $gt: new Date() } })
       .sort({ createdAt: -1 })
       .limit(20)
-      .populate('creadoPor', 'nombre');
+      .populate('creadoPor', 'nombre')
+      .lean();
     res.json({ success: true, data: avisos });
   } catch (err) {
     res.status(500).json({ success: false, message: 'Error al obtener avisos', error: err.message });
@@ -206,7 +207,8 @@ exports.getAvisos = async (req, res) => {
   try {
     const avisos = await Aviso.find()
       .sort({ createdAt: -1 })
-      .populate('creadoPor', 'nombre');
+      .populate('creadoPor', 'nombre')
+      .lean();
     res.json({ success: true, data: avisos });
   } catch (err) {
     res.status(500).json({ success: false, message: 'Error al obtener avisos', error: err.message });

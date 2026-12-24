@@ -1,5 +1,4 @@
-import { API_BASE_URL } from '../../config/api';
-import { getResponseErrorMessage } from '../../utils/errorMessage';
+import api from '../../config/api';
 import React, { useState } from 'react';
 import { useAppSelector } from '../../store';
 import { 
@@ -60,19 +59,7 @@ const AdminConsorcioProfile: React.FC = () => {
     e.preventDefault();
     
     try {
-      const token = localStorage.getItem('accessToken');
-      const response = await fetch(API_BASE_URL + `/usuarios/profile`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify(formData)
-      });
-
-      if (!response.ok) {
-        throw new Error(await getResponseErrorMessage(response, 'Error al actualizar el perfil'));
-      }
+      await api.put('/usuarios/profile', formData);
 
       setShowSuccess(true);
       setTimeout(() => setShowSuccess(false), 3000);

@@ -127,7 +127,7 @@ const AvisosPanel: React.FC = () => {
     fetchAvisos(false);
     const id = window.setInterval(() => {
       if (document.visibilityState === 'visible') fetchAvisos(true);
-    }, 30000);
+    }, 90000);
     return () => window.clearInterval(id);
   }, [fetchAvisos]);
 

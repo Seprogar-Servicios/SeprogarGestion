@@ -19,6 +19,16 @@ const { generateInformeSeguroPdf } = require('../utils/informeSeguroPdf');
 const { registrarActividad } = require('../utils/actividadLogger');
 const { crearAvisoSistema } = require('./aviso.controller');
 const { getEspecialidadesMap, getProveedoresMap } = require('../utils/catalogCache');
+const {
+  optimizeUploadedImage,
+  getOrCreateThumbnail,
+  deleteThumbnailsFor,
+  sendCachedFile,
+  createShortTtlCache,
+} = require('../utils/imageOptimizer');
+
+// Caché corto (30s) para evitar 6 queries idénticas a Atlas al abrir una tarea con varias fotos
+const informePhotoAccessCache = createShortTtlCache(30_000, 400);
 
 /** Envía una notificación push (no bloqueante) a todos los técnicos asignados a la tarea. */
 const notifyAssignedTecnicos = async (tarea, payload, extraTecnicos = []) => {
@@ -242,19 +252,13 @@ exports.createTarea = async (req, res) => {
       resumen: `Creó la tarea "${tarea.titulo}"${tarea.numeroExpediente ? ` (Exp. ${tarea.numeroExpediente})` : ''}`,
     });
 
-    // Enviar notificación a los técnicos asignados
+    // Enviar notificación push a los técnicos asignados (no bloqueante, 1 sola query $in)
     if (req.body.tecnicos && req.body.tecnicos.length > 0) {
-      const payload = {
+      notifyAssignedTecnicos(tarea, {
         title: 'Nueva Tarea Asignada',
         body: `Se te ha asignado la tarea: ${req.body.titulo}`,
-      };
-
-      for (const tecnicoId of req.body.tecnicos) {
-        const subscriptions = await Subscription.find({ user: tecnicoId });
-        for (const subscription of subscriptions) {
-          sendNotification(subscription, payload);
-        }
-      }
+        url: `/tasks/${tarea._id}`,
+      });
     }
 
     res.status(201).json({
@@ -982,7 +986,8 @@ exports.getMapaVivo = async (req, res) => {
     })
       .select('numero titulo estado cliente direccion franja_horaria fechaEjecucion ubicacionMapa tecnicos')
       .populate('tecnicos', 'nombre telefono direccion color')
-      .sort({ 'ubicacionMapa.actualizadoAt': -1 });
+      .sort({ 'ubicacionMapa.actualizadoAt': -1 })
+      .lean();
 
     res.json({ success: true, data: tareas });
   } catch (err) {
@@ -1907,15 +1912,21 @@ exports.uploadInformeSeguroFotos = async (req, res) => {
       };
     }
 
-    const nuevas = req.files.map((f) => ({
-      filename: f.filename,
-      originalName: f.originalname || f.filename,
-      path: f.path,
-      mimetype: f.mimetype || 'image/jpeg',
-      size: f.size || 0,
-      uploadedAt: new Date(),
-      uploadedBy: req.user._id,
-    }));
+    // Optimizar imágenes en disco (resize máx 1600px + compresión + rotación EXIF)
+    const nuevas = await Promise.all(
+      req.files.map(async (f) => {
+        const opt = await optimizeUploadedImage(f.path, f.mimetype);
+        return {
+          filename: f.filename,
+          originalName: f.originalname || f.filename,
+          path: f.path,
+          mimetype: f.mimetype || 'image/jpeg',
+          size: opt?.size ?? (f.size || 0),
+          uploadedAt: new Date(),
+          uploadedBy: req.user._id,
+        };
+      })
+    );
 
     tarea.informeSeguro.fotos.push(...nuevas);
     tarea.informeSeguro.actualizadoAt = new Date();
@@ -1923,6 +1934,7 @@ exports.uploadInformeSeguroFotos = async (req, res) => {
     tarea.fechaModificacion = new Date();
 
     await tarea.save();
+    informePhotoAccessCache.invalidatePrefix(`${tarea._id}:`);
 
     const populated = await Tarea.findById(tarea._id)
       .populate({
@@ -1945,18 +1957,27 @@ exports.uploadInformeSeguroFotos = async (req, res) => {
   }
 };
 
-// Servir una foto de evidencia autenticada
+// Servir una foto de evidencia autenticada (soporta ?thumb=1 para miniaturas livianas en móvil)
 exports.getInformeSeguroFoto = async (req, res) => {
   try {
-    const tarea = await Tarea.findById(req.params.id).select('tecnicos informeSeguro');
-    if (!tarea) return res.status(404).json({ message: 'Tarea no encontrada' });
+    const taskId = req.params.id;
+    const cacheKey = `${taskId}:${req.user._id}:${req.user.rol}`;
+    let cached = informePhotoAccessCache.get(cacheKey);
+    if (!cached) {
+      const tarea = await Tarea.findById(taskId)
+        .select('tecnicos informeSeguro.fotos')
+        .lean();
+      if (!tarea) return res.status(404).json({ message: 'Tarea no encontrada' });
 
-    if (!canAccessTareaInforme(tarea, req.user)) {
-      return res.status(403).json({ message: 'No autorizado' });
+      if (!canAccessTareaInforme(tarea, req.user)) {
+        return res.status(403).json({ message: 'No autorizado' });
+      }
+      cached = { fotos: tarea.informeSeguro?.fotos || [] };
+      informePhotoAccessCache.set(cacheKey, cached);
     }
 
     const { filename } = req.params;
-    const foto = (tarea.informeSeguro?.fotos || []).find((f) => f.filename === filename);
+    const foto = (cached.fotos || []).find((f) => f.filename === filename);
     if (!foto || !foto.path) {
       return res.status(404).json({ message: 'Foto no encontrada' });
     }
@@ -1966,7 +1987,12 @@ exports.getInformeSeguroFoto = async (req, res) => {
       return res.status(404).json({ message: 'Archivo de foto no encontrado en el servidor' });
     }
 
-    res.sendFile(abs);
+    if (req.query.thumb === '1') {
+      const { filePath, contentType } = await getOrCreateThumbnail(abs, { width: 420 });
+      return sendCachedFile(res, filePath, { contentType });
+    }
+
+    return sendCachedFile(res, abs, { contentType: foto.mimetype || null });
   } catch (err) {
     console.error('Error al obtener foto de evidencia:', err);
     res.status(500).json({ message: 'Error al obtener foto', error: err.message });
@@ -1999,6 +2025,7 @@ exports.deleteInformeSeguroFoto = async (req, res) => {
     const [removed] = fotos.splice(idx, 1);
     if (removed?.path) {
       const abs = path.isAbsolute(removed.path) ? removed.path : path.resolve(removed.path);
+      deleteThumbnailsFor(abs);
       if (fs.existsSync(abs)) {
         fs.unlink(abs, (err) => {
           if (err) console.error('Error eliminando archivo de foto:', err);
@@ -2010,6 +2037,7 @@ exports.deleteInformeSeguroFoto = async (req, res) => {
     tarea.informeSeguro.actualizadoPor = req.user._id;
     tarea.fechaModificacion = new Date();
     await tarea.save();
+    informePhotoAccessCache.invalidatePrefix(`${tarea._id}:`);
 
     const populated = await Tarea.findById(tarea._id)
       .populate({
@@ -2098,12 +2126,13 @@ exports.uploadComprobanteMaterialReal = async (req, res) => {
       }
     }
 
+    const optComp = await optimizeUploadedImage(req.file.path, req.file.mimetype);
     tarea.informeSeguro.comprobanteMaterialReal = {
       filename: req.file.filename,
       originalName: req.file.originalname || req.file.filename,
       path: req.file.path,
       mimetype: req.file.mimetype || 'application/octet-stream',
-      size: req.file.size || 0,
+      size: optComp?.size ?? (req.file.size || 0),
       uploadedAt: new Date(),
       uploadedBy: req.user._id,
     };
@@ -2136,7 +2165,9 @@ exports.uploadComprobanteMaterialReal = async (req, res) => {
 // Servir factura o PDF del material real autenticado
 exports.getComprobanteMaterialReal = async (req, res) => {
   try {
-    const tarea = await Tarea.findById(req.params.id).select('tecnicos informeSeguro');
+    const tarea = await Tarea.findById(req.params.id)
+      .select('tecnicos informeSeguro.comprobanteMaterialReal')
+      .lean();
     if (!tarea) return res.status(404).json({ message: 'Tarea no encontrada' });
 
     if (!canAccessTareaInforme(tarea, req.user)) {
@@ -2153,10 +2184,12 @@ exports.getComprobanteMaterialReal = async (req, res) => {
       return res.status(404).json({ message: 'Archivo de comprobante no encontrado en el servidor' });
     }
 
-    if (comp.mimetype) {
-      res.setHeader('Content-Type', comp.mimetype);
+    if (req.query.thumb === '1' && String(comp.mimetype || '').startsWith('image/')) {
+      const { filePath, contentType } = await getOrCreateThumbnail(abs, { width: 420 });
+      return sendCachedFile(res, filePath, { contentType });
     }
-    res.sendFile(abs);
+
+    return sendCachedFile(res, abs, { contentType: comp.mimetype || null });
   } catch (err) {
     console.error('Error al obtener comprobante de material real:', err);
     res.status(500).json({ message: 'Error al obtener comprobante', error: err.message });

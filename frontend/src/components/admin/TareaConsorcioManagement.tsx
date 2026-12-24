@@ -1,5 +1,6 @@
-import { API_BASE_URL } from '../../config/api';
-import { getResponseErrorMessage, getErrorMessage } from '../../utils/errorMessage';
+import api from '../../config/api';
+import { getErrorMessage } from '../../utils/errorMessage';
+import { compressImageFiles } from '../../utils/imageCompression';
 import React, { useEffect, useState, useRef, useCallback, memo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAppSelector, useAppDispatch } from '../../store';
@@ -224,17 +225,7 @@ const TareaConsorcioManagement: React.FC = () => {
   const debouncedDeletePhoto = useCallback(
     debounce(async (taskId: string, photoFilename: string) => {
       try {
-        const token = localStorage.getItem('accessToken');
-        const response = await fetch(API_BASE_URL + `/tareas-consorcio/${taskId}/fotos/${photoFilename}`, {
-          method: 'DELETE',
-          headers: {
-            'Authorization': `Bearer ${token}`
-          }
-        });
-
-        if (!response.ok) {
-          throw new Error(await getResponseErrorMessage(response, 'Error al eliminar la foto'));
-        }
+        await api.delete(`/tareas-consorcio/${taskId}/fotos/${encodeURIComponent(photoFilename)}`);
 
         // Actualizar el estado local eliminando la foto
         if (editingTask) {
@@ -295,26 +286,16 @@ const TareaConsorcioManagement: React.FC = () => {
 
   const uploadPhotos = async (taskId: string) => {
     if (selectedPhotos.length === 0) return;
-    
+
     try {
       setUploading(true);
+      const optimized = await compressImageFiles(selectedPhotos);
       const formData = new FormData();
-      selectedPhotos.forEach(photo => {
+      optimized.forEach((photo) => {
         formData.append('fotos', photo);
       });
 
-      const response = await fetch(API_BASE_URL + `/tareas-consorcio/${taskId}/fotos`, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('accessToken')}`
-        },
-        body: formData
-      });
-
-      if (!response.ok) {
-        throw new Error(await getResponseErrorMessage(response, 'Error al subir las fotos'));
-      }
-
+      await api.post(`/tareas-consorcio/${taskId}/fotos`, formData);
     } catch (error) {
       console.error('Error:', error);
       showError(getErrorMessage(error, 'Error al subir las fotos'));
@@ -333,24 +314,10 @@ const TareaConsorcioManagement: React.FC = () => {
     }
     
     try {
-      const token = localStorage.getItem('accessToken');
-      const response = await fetch(API_BASE_URL + '/tareas-consorcio', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({
-          ...formData,
-          precio: parseFloat(formData.precio) || 0
-        })
+      const { data: responseData } = await api.post('/tareas-consorcio', {
+        ...formData,
+        precio: parseFloat(formData.precio) || 0,
       });
-
-      if (!response.ok) {
-        throw new Error(await getResponseErrorMessage(response, 'Error al crear la tarea'));
-      }
-
-      const responseData = await response.json();
       const newTask = responseData.tarea;
       // Si el backend no populateó el admin, enriquecerlo con el usuario seleccionado
       const adminId = adminConsorcioIdOf(newTask?.administradorConsorcio) || formData.administradorConsorcio;
@@ -422,23 +389,9 @@ const TareaConsorcioManagement: React.FC = () => {
     if (!editingTask) return;
 
     try {
-      const token = localStorage.getItem('accessToken');
-      const response = await fetch(API_BASE_URL + `/tareas-consorcio/${editingTask._id}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({
-          tecnicos: editTecnicosSelected
-        })
+      const { data: responseData } = await api.put(`/tareas-consorcio/${editingTask._id}`, {
+        tecnicos: editTecnicosSelected,
       });
-
-      if (!response.ok) {
-        throw new Error(await getResponseErrorMessage(response, 'Error al actualizar los técnicos'));
-      }
-
-      const responseData = await response.json();
       const tareaActualizada = responseData.tarea || responseData;
       const tecnicosActualizados =
         Array.isArray(tareaActualizada?.tecnicos) && tareaActualizada.tecnicos.length > 0
@@ -481,17 +434,7 @@ const TareaConsorcioManagement: React.FC = () => {
     if (!taskToDelete) return;
 
     try {
-      const token = localStorage.getItem('accessToken');
-      const response = await fetch(API_BASE_URL + `/tareas-consorcio/${taskToDelete._id}`, {
-        method: 'DELETE',
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
-      });
-
-      if (!response.ok) {
-        throw new Error(await getResponseErrorMessage(response, 'Error al eliminar la tarea'));
-      }
+      await api.delete(`/tareas-consorcio/${taskToDelete._id}`);
 
       const deletedId = taskToDelete._id;
       setTasks((prev) => prev.filter((task) => task._id !== deletedId));
@@ -510,24 +453,10 @@ const TareaConsorcioManagement: React.FC = () => {
     if (!taskToAssign) return;
 
     try {
-      const token = localStorage.getItem('accessToken');
-      const response = await fetch(API_BASE_URL + `/tareas-consorcio/${taskToAssign._id}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({
-          tecnicos: selectedTechnicians,
-          estado: selectedTechnicians.length > 0 ? 'en_progreso' : taskToAssign.estado
-        })
+      const { data: result } = await api.put(`/tareas-consorcio/${taskToAssign._id}`, {
+        tecnicos: selectedTechnicians,
+        estado: selectedTechnicians.length > 0 ? 'en_progreso' : taskToAssign.estado,
       });
-
-      if (!response.ok) {
-        throw new Error(await getResponseErrorMessage(response, 'Error al asignar técnicos'));
-      }
-
-      const result = await response.json();
       const updatedTask = result.tarea; // Extraer la tarea del objeto response
       
       // Actualizar la tarea en el estado local manteniendo todos los datos
@@ -587,22 +516,11 @@ const TareaConsorcioManagement: React.FC = () => {
         updateData.estado = formData.estado;
       }
       
-      const token = localStorage.getItem('accessToken');
-      const response = await fetch(API_BASE_URL + `/tareas-consorcio/${editingTask._id}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify(updateData)
-      });
+      const { data: responseData } = await api.put(
+        `/tareas-consorcio/${editingTask._id}`,
+        updateData
+      );
 
-      if (!response.ok) {
-        throw new Error(await getResponseErrorMessage(response, 'Error al actualizar la tarea'));
-      }
-
-      const responseData = await response.json();
-      
       // La respuesta puede venir como { tarea: updatedTask } o directamente updatedTask
       const tareaActualizada = responseData.tarea || responseData;
       
@@ -648,36 +566,17 @@ const TareaConsorcioManagement: React.FC = () => {
     const showSpinner = tasks.length === 0;
     try {
       if (showSpinner) setLoading(true);
-      const params = new URLSearchParams({
-        page: currentPage.toString(),
-        limit: tasksPerPage.toString(),
-        ...(estadoFilter && { estado: estadoFilter }),
-        ...(adminConsorcioFilter && { administradorConsorcio: adminConsorcioFilter }),
-        ...(debouncedSearch && { search: debouncedSearch })
+      const { data } = await api.get('/tareas-consorcio', {
+        params: {
+          page: currentPage,
+          limit: tasksPerPage,
+          ...(estadoFilter ? { estado: estadoFilter } : {}),
+          ...(adminConsorcioFilter ? { administradorConsorcio: adminConsorcioFilter } : {}),
+          ...(debouncedSearch ? { search: debouncedSearch } : {}),
+        },
       });
-
-      const response = await fetch(API_BASE_URL + `/tareas-consorcio?${params}`, {
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('accessToken')}`
-        }
-      });
-
-      if (!response.ok) {
-        setTasks([]);
-        setTotalTasks(0);
-        return;
-      }
-
-      const contentType = response.headers.get('content-type');
-      if (!contentType || !contentType.includes('application/json')) {
-        setTasks([]);
-        setTotalTasks(0);
-        return;
-      }
-
-      const data = await response.json();
-      setTasks(data.tareas || []);
-      setTotalTasks(data.pagination?.totalItems || 0);
+      setTasks(data?.tareas || []);
+      setTotalTasks(data?.pagination?.totalItems || 0);
     } catch (error) {
       console.error('Error:', error);
       showError(getErrorMessage(error, 'Error al cargar las tareas de consorcio'));

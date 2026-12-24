@@ -47,7 +47,7 @@ exports.getReclamos = async (req, res) => {
       }
     }
 
-    const reclamos = await populateQuery(Reclamo.find(filter).sort({ fechaReclamo: -1 }));
+    const reclamos = await populateQuery(Reclamo.find(filter).sort({ fechaReclamo: -1 })).lean();
     res.json({ success: true, data: reclamos });
   } catch (err) {
     console.error('getReclamos:', err);
