@@ -2,7 +2,6 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useAppSelector } from '../store';
 import api from '../config/api';
 import {
-  MessageCircle,
   X,
   Maximize2,
   Minimize2,
@@ -520,31 +519,22 @@ const ChatBot = () => {
       {!isOpen && (
         <button
           onClick={() => setIsOpen(true)}
-          className="fixed bottom-4 right-4 md:right-8 z-50 group flex items-center gap-2.5 pl-1.5 pr-4 py-1.5 rounded-full bg-gradient-to-r from-blue-600 to-blue-800 text-white shadow-lg shadow-blue-600/35 hover:shadow-xl hover:shadow-blue-600/45 hover:scale-[1.03] transition-all duration-200"
+          className="hidden md:flex fixed bottom-3 right-4 z-50 h-9 w-9 items-center justify-center rounded-full bg-gradient-to-r from-blue-600 to-blue-800 text-white shadow-md shadow-blue-600/30 hover:shadow-lg hover:scale-105 transition-all duration-200"
           title="Hablar con Sepi"
           aria-label="Abrir chat con Sepi"
         >
-          <span className="relative flex-shrink-0">
-            <span className="h-11 w-11 rounded-full bg-white text-blue-700 flex items-center justify-center border-2 border-white shadow-md">
-              <Bot className="h-6 w-6" strokeWidth={2.25} />
-            </span>
-            <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-orange-500 border-2 border-white" />
-          </span>
-          <span className="flex flex-col items-start leading-tight pr-0.5">
-            <span className="text-sm font-semibold tracking-tight">Sepi</span>
-            <span className="text-[11px] text-blue-100 flex items-center gap-1">
-              <MessageCircle className="h-3 w-3" />
-              ¿En qué te ayudo?
-            </span>
+          <span className="relative flex items-center justify-center">
+            <Bot className="h-4 w-4" strokeWidth={2.25} />
+            <span className="absolute -bottom-1 -right-1 h-2 w-2 rounded-full bg-orange-500 border border-blue-800" />
           </span>
         </button>
       )}
 
       {isOpen && (
         <div
-          className={`fixed bottom-0 right-4 md:right-6 z-50 flex flex-col w-[92%] ${
-            isExpanded ? 'md:w-[620px] md:h-[720px]' : 'md:w-[400px] md:h-[620px]'
-          } h-[620px] bg-white dark:bg-gray-900 shadow-2xl rounded-t-2xl border border-blue-100 dark:border-gray-700 transition-all`}
+          className={`hidden md:flex fixed bottom-0 right-4 z-50 flex-col ${
+            isExpanded ? 'md:w-[540px] md:h-[640px]' : 'md:w-[340px] md:h-[500px]'
+          } bg-white dark:bg-gray-900 shadow-2xl rounded-t-2xl border border-blue-100 dark:border-gray-700 transition-all`}
         >
           <div className="bg-gradient-to-r from-blue-600 to-blue-800 text-white px-4 py-3 rounded-t-2xl flex items-center justify-between">
             <div className="flex items-center gap-2.5">
