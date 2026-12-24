@@ -19,7 +19,7 @@ exports.createEspecialidad = async (req, res) => {
 // Listar especialidades
 exports.getEspecialidades = async (req, res) => {
   try {
-    const especialidades = await Especialidad.find();
+    const especialidades = await Especialidad.find().lean();
     res.json(especialidades);
   } catch (err) {
     res.status(500).json({ message: 'Error al obtener especialidades', error: err.message });

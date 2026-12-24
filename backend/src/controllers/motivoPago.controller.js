@@ -42,7 +42,7 @@ exports.getMotivosPago = async (req, res) => {
     if (req.query.activo === 'true') filter.activo = true;
     if (req.query.activo === 'false') filter.activo = false;
 
-    const motivos = await MotivoPago.find(filter).sort({ nombre: 1 });
+    const motivos = await MotivoPago.find(filter).sort({ nombre: 1 }).lean();
     res.json({ data: motivos });
   } catch (err) {
     res.status(500).json({ message: 'Error al obtener motivos de pago', error: err.message });

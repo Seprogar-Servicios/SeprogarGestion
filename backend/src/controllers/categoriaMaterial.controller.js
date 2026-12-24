@@ -20,7 +20,7 @@ exports.createCategoriaMaterial = async (req, res) => {
 // Listar categorías de materiales
 exports.getCategoriasMateriales = async (req, res) => {
   try {
-    const categorias = await CategoriaMaterial.find().sort({ nombre: 1 });
+    const categorias = await CategoriaMaterial.find().sort({ nombre: 1 }).lean();
     res.json({ data: categorias });
   } catch (err) {
     res.status(500).json({ message: 'Error al obtener categorías de materiales', error: err.message });

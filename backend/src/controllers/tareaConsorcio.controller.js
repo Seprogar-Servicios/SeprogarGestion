@@ -51,14 +51,15 @@ function pickAllowedFields(body, allowed) {
   return out;
 }
 
-async function populateTareaConsorcio(idOrDoc) {
+async function populateTareaConsorcio(idOrDoc, { lean = false } = {}) {
   const id = idOrDoc && idOrDoc._id ? idOrDoc._id : idOrDoc;
-  return TareaConsorcio.findById(id)
+  const q = TareaConsorcio.findById(id)
     .populate('administradorConsorcio', 'nombre email')
     .populate('tecnicos', 'nombre email')
     .populate('creadoPor', 'nombre email')
     .populate('desgloseTrabajos.tecnicos', 'nombre email')
     .populate('historialEstados.usuario', 'nombre email');
+  return lean ? q.lean() : q;
 }
 
 function pushHistorialEstado(tarea, estado, usuarioId, observaciones = '') {
@@ -343,7 +344,7 @@ const getTareaConsorcioById = async (req, res) => {
   try {
     const { id } = req.params;
     
-    const tarea = await populateTareaConsorcio(id);
+    const tarea = await populateTareaConsorcio(id, { lean: true });
 
     if (!tarea) {
       return res.status(404).json({
@@ -1015,8 +1016,9 @@ const getTareasConsorcioCalendario = async (req, res) => {
     const tareas = await TareaConsorcio.find(filtro)
       .populate('administradorConsorcio', 'nombre email')
       .populate('tecnicos', 'nombre email')
-      .select('titulo fechaEjecucion franja_horaria estado administradorConsorcio tecnicos')
-      .sort({ fechaEjecucion: 1 });
+      .select('numero titulo fechaEjecucion franja_horaria estado administradorConsorcio tecnicos')
+      .sort({ fechaEjecucion: 1 })
+      .lean();
 
     // Formatear para calendario
     const eventosCalendario = tareas.map(tarea => ({

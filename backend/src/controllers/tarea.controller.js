@@ -1480,28 +1480,59 @@ exports.getTareasCalendario = async (req, res) => {
 
     const canSeeProveedor = isPrivilegedAdmin(req.user);
     const calendarSelect = canSeeProveedor
-      ? 'titulo estado fechaEjecucion fechaCompletado franja_horaria tecnicos cliente cuentaCliente descripcion numero direccion direccionExtra entreCalles especialidad proveedor vip ubicacionMapa ubicacionDireccion numeroTitular origen tipoResolucion'
-      : 'titulo estado fechaEjecucion fechaCompletado franja_horaria tecnicos cliente descripcion numero direccion direccionExtra entreCalles especialidad vip ubicacionMapa ubicacionDireccion numeroTitular origen';
+      ? 'titulo estado fechaEjecucion fechaCompletado franja_horaria tecnicos creadoPor cliente cuentaCliente descripcion numero direccion direccionExtra entreCalles especialidad proveedor vip ubicacionMapa ubicacionDireccion numeroTitular origen tipoResolucion'
+      : 'titulo estado fechaEjecucion fechaCompletado franja_horaria tecnicos creadoPor cliente descripcion numero direccion direccionExtra entreCalles especialidad vip ubicacionMapa ubicacionDireccion numeroTitular origen';
 
-    let calendarQuery = Tarea.find(filtro)
+    const rawTareas = await Tarea.find(filtro)
       .select(calendarSelect)
-      .populate({
-        path: 'tecnicos',
-        select: 'nombre telefono color especialidad',
-        populate: { path: 'especialidad', select: 'nombre' },
-      })
-      .populate('especialidad', 'nombre')
-      .populate('creadoPor', 'nombre')
-      .sort({ fechaEjecucion: 1 });
+      .sort({ fechaEjecucion: 1 })
+      .lean();
 
-    if (canSeeProveedor) {
-      calendarQuery = calendarQuery.populate('proveedor', 'nombre');
+    // Hidratar en 1 sola consulta a Usuario + catálogos cacheados (reemplaza 5 populates encadenados)
+    const userIdSet = new Set();
+    for (const t of rawTareas) {
+      if (Array.isArray(t.tecnicos)) {
+        for (const id of t.tecnicos) {
+          if (id) userIdSet.add(String(id));
+        }
+      }
+      if (t.creadoPor) userIdSet.add(String(t.creadoPor));
     }
 
-    const tareas = await calendarQuery.lean();
-    
-    console.log(`Se encontraron ${tareas.length} tareas`);
-    
+    const [usuariosDocs, espMap, provMap] = await Promise.all([
+      userIdSet.size > 0
+        ? Usuario.find({ _id: { $in: Array.from(userIdSet) } })
+            .select('_id nombre telefono color especialidad')
+            .lean()
+        : Promise.resolve([]),
+      getEspecialidadesMap(),
+      canSeeProveedor ? getProveedoresMap() : Promise.resolve(null),
+    ]);
+
+    const userMap = new Map();
+    for (const u of usuariosDocs) {
+      const espObj = u.especialidad ? espMap.get(String(u.especialidad)) : null;
+      userMap.set(String(u._id), espObj ? { ...u, especialidad: espObj } : u);
+    }
+
+    const tareas = rawTareas.map((t) => {
+      const hydrated = { ...t };
+      if (Array.isArray(t.tecnicos)) {
+        hydrated.tecnicos = t.tecnicos.map((id) => userMap.get(String(id))).filter(Boolean);
+      }
+      if (t.especialidad) {
+        hydrated.especialidad = espMap.get(String(t.especialidad)) || t.especialidad;
+      }
+      if (t.creadoPor) {
+        const creator = userMap.get(String(t.creadoPor));
+        hydrated.creadoPor = creator ? { _id: creator._id, nombre: creator.nombre } : t.creadoPor;
+      }
+      if (canSeeProveedor && t.proveedor && provMap) {
+        hydrated.proveedor = provMap.get(String(t.proveedor)) || t.proveedor;
+      }
+      return hydrated;
+    });
+
     // Devolver tareas completas para el calendario
     res.json({ success: true, data: sanitizeTareasProveedor(tareas, req.user) });
   } catch (err) {

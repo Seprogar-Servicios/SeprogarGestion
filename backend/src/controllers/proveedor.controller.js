@@ -26,7 +26,7 @@ exports.getProveedores = async (req, res) => {
   try {
     const onlyActive = String(req.query.activo || '') === 'true';
     const filtro = onlyActive ? { activo: true } : {};
-    const proveedores = await Proveedor.find(filtro).sort({ nombre: 1 });
+    const proveedores = await Proveedor.find(filtro).sort({ nombre: 1 }).lean();
     res.json(proveedores);
   } catch (err) {
     res.status(500).json({ message: 'Error al obtener proveedores', error: err.message });

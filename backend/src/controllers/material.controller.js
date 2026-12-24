@@ -17,7 +17,7 @@ exports.createMaterial = async (req, res) => {
 // Listar materiales
 exports.getMateriales = async (req, res) => {
   try {
-    const materiales = await Material.find();
+    const materiales = await Material.find().lean();
     res.json({ data: materiales });
   } catch (err) {
     res.status(500).json({ message: 'Error al obtener materiales', error: err.message });
