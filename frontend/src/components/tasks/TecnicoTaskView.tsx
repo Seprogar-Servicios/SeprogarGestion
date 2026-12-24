@@ -78,6 +78,7 @@ const TecnicoTaskView: React.FC<TecnicoTaskViewProps> = ({
   const [uploadingComprobante, setUploadingComprobante] = useState(false);
   const [deletingComprobante, setDeletingComprobante] = useState(false);
   const [uploadingFotos, setUploadingFotos] = useState(false);
+  const [localFotos, setLocalFotos] = useState(task.informeSeguro?.fotos || []);
   const [updatingEstado, setUpdatingEstado] = useState(false);
   const [extraTab, setExtraTab] = useState<'none' | 'observaciones' | 'materiales'>('none');
   const [previewPhoto, setPreviewPhoto] = useState<{ url: string; title: string } | null>(null);
@@ -87,15 +88,17 @@ const TecnicoTaskView: React.FC<TecnicoTaskViewProps> = ({
     setManoObra(task.informeSeguro?.manoObra ? String(task.informeSeguro.manoObra) : '');
     setMateriales(task.informeSeguro?.materiales ? String(task.informeSeguro.materiales) : '');
     setMaterialReal(task.informeSeguro?.materialReal ? String(task.informeSeguro.materialReal) : '');
+    setLocalFotos(task.informeSeguro?.fotos || []);
   }, [
     task._id,
     task.informeSeguro?.descripcionTrabajo,
     task.informeSeguro?.manoObra,
     task.informeSeguro?.materiales,
     task.informeSeguro?.materialReal,
+    task.informeSeguro?.fotos,
   ]);
 
-  const fotos = task.informeSeguro?.fotos || [];
+  const fotos = localFotos;
   const estadoAprobacion = task.informeSeguro?.estadoAprobacion || '';
   const isCompletedLocked =
     task.estado === 'completada' && userRole !== 'admin' && userRole !== 'super_admin';
@@ -213,12 +216,18 @@ const TecnicoTaskView: React.FC<TecnicoTaskViewProps> = ({
 
     try {
       setUploadingFotos(true);
-      const optimized = await compressImageFiles(files);
+      const optimized = await compressImageFiles(files, { maxDimension: 1280, quality: 0.78 });
       const fd = new FormData();
       optimized.forEach((file) => fd.append('fotos', file));
-      await api.post(`/tareas/${task._id}/informe-seguro/fotos`, fd);
-      showSuccess('Fotos subidas correctamente');
-      onTaskUpdated();
+      const res = await api.post(`/tareas/${task._id}/informe-seguro/fotos`, fd);
+      const updatedFotos = res.data?.data?.informeSeguro?.fotos;
+      if (Array.isArray(updatedFotos)) {
+        // Actualización inmediata desde la respuesta del POST sin esperar un GET extra
+        setLocalFotos(updatedFotos);
+      } else {
+        onTaskUpdated();
+      }
+      showSuccess(optimized.length > 1 ? `${optimized.length} fotos subidas` : 'Foto subida');
     } catch (error) {
       showError(getErrorMessage(error, 'Error al subir fotos'));
     } finally {
@@ -230,15 +239,35 @@ const TecnicoTaskView: React.FC<TecnicoTaskViewProps> = ({
   const handleDeleteFoto = async (filename: string) => {
     if (!(await confirmAction({ title: 'Eliminar foto', message: '¿Eliminar esta foto?', confirmText: 'Eliminar' }))) return;
     try {
-      await api.delete(`/tareas/${task._id}/informe-seguro/fotos/${encodeURIComponent(filename)}`);
+      const res = await api.delete(`/tareas/${task._id}/informe-seguro/fotos/${encodeURIComponent(filename)}`);
+      const updatedFotos = res.data?.data?.informeSeguro?.fotos;
+      if (Array.isArray(updatedFotos)) {
+        setLocalFotos(updatedFotos);
+      } else {
+        onTaskUpdated();
+      }
       showSuccess('Foto eliminada');
-      onTaskUpdated();
     } catch (error) {
       showError(getErrorMessage(error, 'Error al eliminar foto'));
     }
   };
 
   const handleQuickEstado = async (nuevoEstado: 'en progreso' | 'completada') => {
+    if (nuevoEstado === 'completada') {
+      const sinFotos = fotos.length === 0;
+      const sinDesc = !descripcionTrabajo.trim();
+      const aviso =
+        sinFotos || sinDesc
+          ? `Todavía no cargaste ${[sinFotos ? 'fotos de evidencia' : '', sinDesc ? 'descripción del trabajo' : ''].filter(Boolean).join(' ni ')}. `
+          : '';
+      const confirmed = await confirmAction({
+        title: '¿Completar tarea?',
+        message: `${aviso}Una vez marcada como completada quedará bloqueada y solo podrás cargar o modificar el Material Real.`,
+        confirmText: 'Sí, completar',
+        cancelText: 'Cancelar',
+      });
+      if (!confirmed) return;
+    }
     try {
       setUpdatingEstado(true);
       await api.put(`/tareas/${task._id}`, {
@@ -325,31 +354,30 @@ const TecnicoTaskView: React.FC<TecnicoTaskViewProps> = ({
             </div>
           </div>
 
-          {/* Acciones rápidas de estado (táctiles y grandes en celular) */}
+          {/* Acciones rápidas de estado: primero Iniciar; Completar solo cuando ya está en progreso y con confirmación */}
           {(task.estado === 'pendiente' || task.estado === 'en progreso') && (
-            <div className="grid grid-cols-2 sm:flex gap-2 w-full sm:w-auto">
-              {task.estado === 'pendiente' && (
+            <div className="flex gap-2 w-full sm:w-auto">
+              {task.estado === 'pendiente' ? (
                 <button
                   type="button"
                   disabled={updatingEstado}
                   onClick={() => handleQuickEstado('en progreso')}
-                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-4 py-2 rounded-xl bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 active:scale-[0.99] disabled:opacity-50"
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-5 py-2 rounded-xl bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 active:scale-[0.99] disabled:opacity-50"
                 >
                   <PlayCircle className="h-4 w-4" />
-                  Iniciar
+                  {updatingEstado ? 'Iniciando...' : 'Iniciar tarea'}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={updatingEstado}
+                  onClick={() => handleQuickEstado('completada')}
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-5 py-2 rounded-xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 active:scale-[0.99] disabled:opacity-50"
+                >
+                  <CheckCircle2 className="h-4 w-4" />
+                  {updatingEstado ? 'Completando...' : 'Completar tarea'}
                 </button>
               )}
-              <button
-                type="button"
-                disabled={updatingEstado}
-                onClick={() => handleQuickEstado('completada')}
-                className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 active:scale-[0.99] disabled:opacity-50 ${
-                  task.estado !== 'pendiente' ? 'col-span-2 sm:col-span-1' : ''
-                }`}
-              >
-                <CheckCircle2 className="h-4 w-4" />
-                Completar
-              </button>
             </div>
           )}
         </div>
