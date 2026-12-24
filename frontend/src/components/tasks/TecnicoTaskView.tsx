@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Calendar,
@@ -78,7 +78,18 @@ const TecnicoTaskView: React.FC<TecnicoTaskViewProps> = ({
   const [uploadingComprobante, setUploadingComprobante] = useState(false);
   const [deletingComprobante, setDeletingComprobante] = useState(false);
   const [uploadingFotos, setUploadingFotos] = useState(false);
+  const [pendingPhotos, setPendingPhotos] = useState<Array<{ tempId: string; previewUrl: string; name: string }>>([]);
+  const uploadQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const pendingUrlsRef = useRef<Set<string>>(new Set());
   const [localFotos, setLocalFotos] = useState(task.informeSeguro?.fotos || []);
+
+  useEffect(() => {
+    const urls = pendingUrlsRef.current;
+    return () => {
+      urls.forEach((u) => URL.revokeObjectURL(u));
+      urls.clear();
+    };
+  }, []);
   const [updatingEstado, setUpdatingEstado] = useState(false);
   const [extraTab, setExtraTab] = useState<'none' | 'observaciones' | 'materiales'>('none');
   const [previewPhoto, setPreviewPhoto] = useState<{ url: string; title: string } | null>(null);
@@ -210,30 +221,63 @@ const TecnicoTaskView: React.FC<TecnicoTaskViewProps> = ({
     }
   };
 
-  const handleUploadFotos = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files || files.length === 0) return;
+  const handleUploadFotos = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files ? Array.from(e.target.files) : [];
+    // Limpiar el input enseguida para permitir sacar o agregar otra foto inmediatamente sin esperar
+    e.target.value = '';
+    if (files.length === 0) return;
 
-    try {
-      setUploadingFotos(true);
-      const optimized = await compressImageFiles(files, { maxDimension: 1280, quality: 0.78 });
-      const fd = new FormData();
-      optimized.forEach((file) => fd.append('fotos', file));
-      const res = await api.post(`/tareas/${task._id}/informe-seguro/fotos`, fd);
-      const updatedFotos = res.data?.data?.informeSeguro?.fotos;
-      if (Array.isArray(updatedFotos)) {
-        // Actualización inmediata desde la respuesta del POST sin esperar un GET extra
-        setLocalFotos(updatedFotos);
-      } else {
-        onTaskUpdated();
-      }
-      showSuccess(optimized.length > 1 ? `${optimized.length} fotos subidas` : 'Foto subida');
-    } catch (error) {
-      showError(getErrorMessage(error, 'Error al subir fotos'));
-    } finally {
-      setUploadingFotos(false);
-      e.target.value = '';
-    }
+    const batchItems = files.map((file, idx) => {
+      const previewUrl = URL.createObjectURL(file);
+      pendingUrlsRef.current.add(previewUrl);
+      return {
+        tempId: `${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 7)}`,
+        previewUrl,
+        name: file.name || `foto-${idx + 1}.jpg`,
+        file,
+      };
+    });
+
+    // Mostrar previsualización instantánea en la grilla
+    setPendingPhotos((prev) => [
+      ...prev,
+      ...batchItems.map(({ tempId, previewUrl, name }) => ({ tempId, previewUrl, name })),
+    ]);
+    setUploadingFotos(true);
+
+    // Encolar subida en segundo plano para que el técnico pueda sumar más fotos sin esperar
+    uploadQueueRef.current = uploadQueueRef.current
+      .then(async () => {
+        try {
+          const optimized = await compressImageFiles(
+            batchItems.map((b) => b.file),
+            { maxDimension: 1280, quality: 0.78 }
+          );
+          const fd = new FormData();
+          optimized.forEach((file) => fd.append('fotos', file));
+          const res = await api.post(`/tareas/${task._id}/informe-seguro/fotos`, fd);
+          const updatedFotos = res.data?.data?.informeSeguro?.fotos;
+          if (Array.isArray(updatedFotos)) {
+            setLocalFotos(updatedFotos);
+          } else {
+            onTaskUpdated();
+          }
+          showSuccess(optimized.length > 1 ? `${optimized.length} fotos subidas` : 'Foto subida');
+        } catch (error) {
+          showError(getErrorMessage(error, 'Error al subir fotos'));
+        } finally {
+          const ids = new Set(batchItems.map((b) => b.tempId));
+          batchItems.forEach((b) => {
+            URL.revokeObjectURL(b.previewUrl);
+            pendingUrlsRef.current.delete(b.previewUrl);
+          });
+          setPendingPhotos((prev) => {
+            const next = prev.filter((p) => !ids.has(p.tempId));
+            if (next.length === 0) setUploadingFotos(false);
+            return next;
+          });
+        }
+      });
   };
 
   const handleDeleteFoto = async (filename: string) => {
@@ -635,18 +679,17 @@ const TecnicoTaskView: React.FC<TecnicoTaskViewProps> = ({
         <div className="space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
-              Fotos de evidencia ({fotos.length})
+              Fotos de evidencia ({fotos.length}{pendingPhotos.length > 0 ? ` + ${pendingPhotos.length} subiendo` : ''})
             </label>
             {!isCompletedLocked && (
               <div className="grid grid-cols-2 sm:flex gap-2">
                 <label className="inline-flex items-center justify-center gap-2 min-h-[44px] sm:min-h-[38px] px-3 py-2 rounded-xl bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 active:scale-[0.99] cursor-pointer">
                   <Camera className="h-4 w-4" />
-                  {uploadingFotos ? 'Subiendo...' : 'Sacar foto'}
+                  {uploadingFotos ? 'Sumar foto' : 'Sacar foto'}
                   <input
                     type="file"
                     accept="image/*"
                     capture="environment"
-                    disabled={uploadingFotos}
                     onChange={handleUploadFotos}
                     className="hidden"
                   />
@@ -658,7 +701,6 @@ const TecnicoTaskView: React.FC<TecnicoTaskViewProps> = ({
                     type="file"
                     accept="image/*"
                     multiple
-                    disabled={uploadingFotos}
                     onChange={handleUploadFotos}
                     className="hidden"
                   />
@@ -667,7 +709,7 @@ const TecnicoTaskView: React.FC<TecnicoTaskViewProps> = ({
             )}
           </div>
 
-          {fotos.length === 0 ? (
+          {fotos.length === 0 && pendingPhotos.length === 0 ? (
             <div className="border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-xl p-6 text-center text-sm text-gray-500 dark:text-gray-400">
               Todavía no cargaste fotos en esta tarea.
             </div>
@@ -683,6 +725,23 @@ const TecnicoTaskView: React.FC<TecnicoTaskViewProps> = ({
                   onDelete={handleDeleteFoto}
                   onPreview={(url, title) => setPreviewPhoto({ url, title })}
                 />
+              ))}
+              {pendingPhotos.map((p) => (
+                <div
+                  key={p.tempId}
+                  className="relative aspect-square rounded-lg overflow-hidden border-2 border-blue-400 dark:border-blue-500 bg-gray-100 dark:bg-gray-900"
+                >
+                  <img
+                    src={p.previewUrl}
+                    alt={p.name}
+                    className="w-full h-full object-cover opacity-75"
+                  />
+                  <div className="absolute inset-0 bg-gray-900/35 flex items-center justify-center">
+                    <span className="px-2 py-1 rounded-md bg-gray-900/80 text-white text-[11px] font-semibold animate-pulse">
+                      Subiendo...
+                    </span>
+                  </div>
+                </div>
               ))}
             </div>
           )}

@@ -20,6 +20,16 @@ import api from '../../config/api';
 import { useAppSelector } from '../../store';
 import AvisosPanel from '../avisos/AvisosPanel';
 
+// Caché corto en memoria (45s) para que volver a Inicio desde la barra inferior sea instantáneo
+interface TecnicoDashboardCache {
+  userId: string;
+  ts: number;
+  tareas: any[];
+  tareasNormales: any[];
+}
+let dashboardCache: TecnicoDashboardCache | null = null;
+const DASHBOARD_CACHE_TTL_MS = 45_000;
+
 const TecnicoDashboard: React.FC = () => {
   const { user } = useAppSelector((state) => state.auth);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -28,9 +38,16 @@ const TecnicoDashboard: React.FC = () => {
     setSearchParams(tab === 'avisos' ? { tab: 'avisos' } : {});
   };
 
-  const [tareas, setTareas] = useState<any[]>([]);
-  const [tareasNormales, setTareasNormales] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const hasWarmCache =
+    Boolean(user?._id) &&
+    dashboardCache?.userId === user?._id &&
+    Date.now() - (dashboardCache?.ts || 0) < DASHBOARD_CACHE_TTL_MS;
+
+  const [tareas, setTareas] = useState<any[]>(() => (hasWarmCache ? dashboardCache!.tareas : []));
+  const [tareasNormales, setTareasNormales] = useState<any[]>(() =>
+    hasWarmCache ? dashboardCache!.tareasNormales : []
+  );
+  const [loading, setLoading] = useState(!hasWarmCache);
   const [startingTaskId, setStartingTaskId] = useState<string | null>(null);
 
   const handleQuickStartTask = async (e: React.MouseEvent, t: any) => {
@@ -73,7 +90,13 @@ const TecnicoDashboard: React.FC = () => {
 
   useEffect(() => {
     if (!user?._id) return;
-    setLoading(true);
+    if (hasWarmCache && dashboardCache) {
+      calcularEstadisticas(dashboardCache.tareas);
+      calcularEstadisticasNormales(dashboardCache.tareasNormales);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     // Mostrar apenas carguen las tareas principales del técnico (sin bloquear esperando consorcio)
     fetchTareasNormales().finally(() => setLoading(false));
     fetchMisTareas();
@@ -85,6 +108,14 @@ const TecnicoDashboard: React.FC = () => {
       const tareasData = data.tasks || data || [];
       setTareas(tareasData);
       calcularEstadisticas(tareasData);
+      if (user?._id) {
+        dashboardCache = {
+          userId: user._id,
+          ts: Date.now(),
+          tareas: tareasData,
+          tareasNormales: dashboardCache?.userId === user._id ? dashboardCache.tareasNormales : [],
+        };
+      }
     } catch (error) {
       console.error('Error:', error);
       showError(getErrorMessage(error, 'Error al cargar las tareas de consorcio'));
@@ -100,6 +131,12 @@ const TecnicoDashboard: React.FC = () => {
       const tareasData = data.data || [];
       setTareasNormales(tareasData);
       calcularEstadisticasNormales(tareasData);
+      dashboardCache = {
+        userId: user._id,
+        ts: Date.now(),
+        tareas: dashboardCache?.userId === user._id ? dashboardCache.tareas : [],
+        tareasNormales: tareasData,
+      };
     } catch (error) {
       console.error('Error:', error);
       setTareasNormales([]);

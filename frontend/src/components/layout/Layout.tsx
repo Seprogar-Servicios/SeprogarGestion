@@ -60,8 +60,23 @@ const Layout: React.FC = () => {
     }
   });
   const [desktopHoverOpen, setDesktopHoverOpen] = useState(false);
+  const [mountAssistant, setMountAssistant] = useState(false);
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const desktopHoverOpenRef = useRef(false);
+
+  // Diferir ChatBot y SepiTour hasta que el navegador esté libre para priorizar la carga de tareas en móvil
+  useEffect(() => {
+    const w = window as unknown as {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof w.requestIdleCallback === 'function') {
+      const id = w.requestIdleCallback(() => setMountAssistant(true), { timeout: 2000 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(() => setMountAssistant(true), 1500);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
@@ -546,10 +561,12 @@ const Layout: React.FC = () => {
         />
       )}
 
-      <Suspense fallback={null}>
-        <ChatBot />
-        <SepiTour />
-      </Suspense>
+      {mountAssistant && (
+        <Suspense fallback={null}>
+          <ChatBot />
+          <SepiTour />
+        </Suspense>
+      )}
     </div>
   );
 };

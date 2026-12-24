@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { fetchTaskById, clearCurrentTask, deleteTask, updateTask } from '../../store/slices/tasksSlice';
@@ -32,15 +32,16 @@ import {
   Briefcase,
   ShieldCheck,
 } from 'lucide-react';
-import ObservationsList from '../observations/ObservationsList';
-import TaskMaterials from './TaskMaterials';
-import TaskLiquidacion from './TaskLiquidacion';
-import TecnicoTaskView from './TecnicoTaskView';
-import InformeSeguroModal from './InformeSeguroModal';
-import InformeSeguroTab from './InformeSeguroTab';
-import InformeSeguroQuickPanel from './InformeSeguroQuickPanel';
-import AddressAutocomplete from '../common/AddressAutocomplete';
-import TecnicoMultiSelect from '../common/TecnicoMultiSelect';
+import { lazyWithRetry } from '../../utils/lazyWithRetry';
+const ObservationsList = lazyWithRetry(() => import('../observations/ObservationsList'));
+const TaskMaterials = lazyWithRetry(() => import('./TaskMaterials'));
+const TaskLiquidacion = lazyWithRetry(() => import('./TaskLiquidacion'));
+const TecnicoTaskView = lazyWithRetry(() => import('./TecnicoTaskView'));
+const InformeSeguroModal = lazyWithRetry(() => import('./InformeSeguroModal'));
+const InformeSeguroTab = lazyWithRetry(() => import('./InformeSeguroTab'));
+const InformeSeguroQuickPanel = lazyWithRetry(() => import('./InformeSeguroQuickPanel'));
+const AddressAutocomplete = lazyWithRetry(() => import('../common/AddressAutocomplete'));
+const TecnicoMultiSelect = lazyWithRetry(() => import('../common/TecnicoMultiSelect'));
 import type { RootState } from '../../store';
 import { isAdminRole } from '../../utils/roles';
 import { formatTaskToPreciseMapsUrl } from '../../utils/mapsUtils';
@@ -378,7 +379,7 @@ const TaskDetails: React.FC = () => {
 
   if (error) {
     return (
-      <div className="space-y-6 flex flex-col animate-fadeIn" style={{ minHeight: '85vh' }}>
+      <div className="space-y-6 h-full flex flex-col animate-fadeIn" style={{ minHeight: '85vh' }}>
         {/* Header */}
         <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg border-t-4 border-red-500 p-4 mb-4 animate-fadeIn">
           <div className="flex items-center">
@@ -419,7 +420,7 @@ const TaskDetails: React.FC = () => {
 
   if (loading || !currentTask || isDifferentTask) {
     return (
-      <div className="space-y-6 flex flex-col animate-fadeIn" style={{ minHeight: '85vh' }}>
+      <div className="space-y-6 h-full flex flex-col animate-fadeIn" style={{ minHeight: '85vh' }}>
         {/* Header Skeleton */}
         <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg border-t-4 border-blue-500 p-4 mb-4 animate-fadeIn">
           <div className="animate-pulse">
@@ -448,15 +449,23 @@ const TaskDetails: React.FC = () => {
   // Vista simplificada exclusiva para técnicos (sin proveedor, sin finanzas ni datos internos)
   if (user?.rol === 'usuario') {
     return (
-      <TecnicoTaskView
-        task={currentTask}
-        userId={user._id}
-        userRole={user.rol}
-        onBack={() => navigate(-1)}
-        onTaskUpdated={() => {
-          if (id) dispatch(fetchTaskById(id));
-        }}
-      />
+      <Suspense
+        fallback={
+          <div className="flex items-center justify-center min-h-[40vh]">
+            <div className="animate-spin rounded-full h-9 w-9 border-2 border-blue-500 border-t-transparent" />
+          </div>
+        }
+      >
+        <TecnicoTaskView
+          task={currentTask}
+          userId={user._id}
+          userRole={user.rol}
+          onBack={() => navigate(-1)}
+          onTaskUpdated={() => {
+            if (id) dispatch(fetchTaskById(id));
+          }}
+        />
+      </Suspense>
     );
   }
 
@@ -467,7 +476,14 @@ const TaskDetails: React.FC = () => {
   );
 
   return (
-    <div className="space-y-6 flex flex-col animate-fadeIn" style={{ minHeight: '85vh' }}>
+    <Suspense
+      fallback={
+        <div className="flex items-center justify-center min-h-[40vh]">
+          <div className="animate-spin rounded-full h-9 w-9 border-2 border-blue-500 border-t-transparent" />
+        </div>
+      }
+    >
+      <div className="space-y-6 flex flex-col animate-fadeIn" style={{ minHeight: '85vh' }}>
       {/* Hero Banner moderno alineado al sistema */}
       <div className="relative shrink-0 overflow-hidden rounded-2xl p-5 sm:p-6 bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 text-white shadow-md animate-fadeIn">
         <div className="absolute -right-12 -top-12 h-44 w-44 rounded-full bg-white/10 blur-2xl pointer-events-none" />
@@ -1206,7 +1222,8 @@ const TaskDetails: React.FC = () => {
             }}
           />
         )}
-    </div>
+      </div>
+    </Suspense>
   );
 };
 

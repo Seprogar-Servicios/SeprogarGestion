@@ -42,8 +42,8 @@ async function optimizeUploadedImage(filePath, mimetype = '', { maxDim = 1600, q
   if (!fs.existsSync(abs)) return null;
 
   const originalStat = await fs.promises.stat(abs).catch(() => null);
-  if (!originalStat || originalStat.size < 180 * 1024) {
-    // Ya es liviana (< 180 KB), no hace falta re-codificar
+  if (!originalStat || originalStat.size < 450 * 1024) {
+    // Ya viene comprimida desde el cliente (< 450 KB): evitar doble compresión y ahorrar CPU en Render
     return { size: originalStat?.size || 0, optimized: false };
   }
 

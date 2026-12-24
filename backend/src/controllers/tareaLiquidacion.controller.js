@@ -1,6 +1,7 @@
 const TareaLiquidacion = require('../models/TareaLiquidacion');
 const Tarea = require('../models/Tarea');
 const { resolveCuentaCliente } = require('../utils/cuentaCliente');
+const { getEspecialidadesMap } = require('../utils/catalogCache');
 const { tareaLiquidacionSchema, tareaLiquidacionUpdateSchema } = require('../utils/validators');
 const {
   generateLiquidacionesListPdf,
@@ -171,7 +172,16 @@ exports.getLiquidacionesByTecnico = async (req, res) => {
       return res.status(403).json({ message: 'No autorizado para ver liquidaciones de otro técnico' });
     }
 
-    const tareaIds = await Tarea.find({ tecnicos: tecnicoId }).distinct('_id');
+    const mesParam =
+      typeof req.query.mes === 'string' && /^\d{4}-\d{2}$/.test(req.query.mes)
+        ? req.query.mes
+        : null;
+    const tareaFilter = { tecnicos: tecnicoId };
+    if (mesParam) {
+      tareaFilter.fechaEjecucion = { $gte: `${mesParam}-01`, $lte: `${mesParam}-31` };
+    }
+
+    const tareaIds = await Tarea.find(tareaFilter).distinct('_id');
     if (tareaIds.length === 0) {
       return res.json({ data: [] });
     }
@@ -180,17 +190,17 @@ exports.getLiquidacionesByTecnico = async (req, res) => {
       ? 'numero titulo estado fechaEjecucion cliente cuentaCliente tecnicos'
       : 'numero titulo estado fechaEjecucion cliente tecnicos';
 
-    const liquidaciones = await TareaLiquidacion
-      .find({ tarea: { $in: tareaIds } })
-      .populate({
+    const [liquidaciones, espMap] = await Promise.all([
+      TareaLiquidacion.find({ tarea: { $in: tareaIds } }).populate({
         path: 'tarea',
         select: tareaSelect,
         populate: {
           path: 'tecnicos',
           select: 'nombre email porcentajeTecnico especialidad',
-          populate: { path: 'especialidad', select: 'nombre' },
-        }
-      });
+        },
+      }),
+      isAdmin ? getEspecialidadesMap() : Promise.resolve(null),
+    ]);
 
     // Filtrar liquidaciones donde la tarea existe y tiene el técnico
     const liquidacionesFiltradas = liquidaciones.filter(l => l.tarea !== null);
@@ -215,7 +225,18 @@ exports.getLiquidacionesByTecnico = async (req, res) => {
       return res.json({ data: sanitizadas });
     }
 
-    res.json({ data: liquidacionesFiltradas });
+    // Para admin, hidratar especialidad de cada técnico desde memoria (sin nested populate)
+    const hydrated = liquidacionesFiltradas.map((l) => {
+      const obj = typeof l.toObject === 'function' ? l.toObject({ virtuals: true }) : l;
+      if (espMap && Array.isArray(obj.tarea?.tecnicos)) {
+        obj.tarea.tecnicos = obj.tarea.tecnicos.map((t) =>
+          t && t.especialidad ? { ...t, especialidad: espMap.get(String(t.especialidad)) || t.especialidad } : t
+        );
+      }
+      return obj;
+    });
+
+    res.json({ data: hydrated });
   } catch (err) {
     res.status(500).json({ message: 'Error al obtener liquidaciones por técnico', error: err.message });
   }
