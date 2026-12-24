@@ -42,6 +42,13 @@ const InformeSeguroTab = lazyWithRetry(() => import('./InformeSeguroTab'));
 const InformeSeguroQuickPanel = lazyWithRetry(() => import('./InformeSeguroQuickPanel'));
 const AddressAutocomplete = lazyWithRetry(() => import('../common/AddressAutocomplete'));
 const TecnicoMultiSelect = lazyWithRetry(() => import('../common/TecnicoMultiSelect'));
+
+/** Espera de una sección: el resto de la tarea sigue visible mientras se descarga. */
+const CargandoSeccion = () => (
+  <div className="flex items-center justify-center py-6">
+    <div className="animate-spin rounded-full h-6 w-6 border-2 border-blue-500 border-t-transparent" />
+  </div>
+);
 import type { RootState } from '../../store';
 import { isAdminRole } from '../../utils/roles';
 import { formatTaskToPreciseMapsUrl } from '../../utils/mapsUtils';
@@ -476,13 +483,6 @@ const TaskDetails: React.FC = () => {
   );
 
   return (
-    <Suspense
-      fallback={
-        <div className="flex items-center justify-center min-h-[40vh]">
-          <div className="animate-spin rounded-full h-9 w-9 border-2 border-blue-500 border-t-transparent" />
-        </div>
-      }
-    >
       <div className="space-y-6 flex flex-col animate-fadeIn" style={{ minHeight: '85vh' }}>
       {/* Hero Banner moderno alineado al sistema */}
       <div className="relative shrink-0 overflow-hidden rounded-2xl p-5 sm:p-6 bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 text-white shadow-md animate-fadeIn">
@@ -638,6 +638,7 @@ const TaskDetails: React.FC = () => {
         </div>
 
         {/* Tab Content */}
+        <Suspense fallback={<CargandoSeccion />}>
         {activeTab === 'materiales' ? (
           <TaskMaterials
             taskId={currentTask._id}
@@ -661,6 +662,7 @@ const TaskDetails: React.FC = () => {
           <>
             {/* Acceso rápido para Admin/Super Admin: Presupuesto del técnico, texto para seguro y resolución */}
             {isAdminRole(user) && (
+              <Suspense fallback={<CargandoSeccion />}>
               <InformeSeguroQuickPanel
                 task={currentTask}
                 onUpdated={() => {
@@ -668,6 +670,7 @@ const TaskDetails: React.FC = () => {
                 }}
                 onOpenFullTab={() => setActiveTab('seguro')}
               />
+              </Suspense>
             )}
 
             {/* Content Grid */}
@@ -898,16 +901,19 @@ const TaskDetails: React.FC = () => {
                     </h3>
                   </div>
                   <div className="p-6">
-                    <ObservationsList
-                      taskId={currentTask._id}
-                      currentUserId={user?._id || ''}
-                    />
+                    <Suspense fallback={<CargandoSeccion />}>
+                      <ObservationsList
+                        taskId={currentTask._id}
+                        currentUserId={user?._id || ''}
+                      />
+                    </Suspense>
                   </div>
                 </div>
               </div>
             </div>
           </>
         )}
+        </Suspense>
       </div>
 
       {/* Modal de edición — ancho adaptable a pantallas grandes */}
@@ -1090,6 +1096,7 @@ const TaskDetails: React.FC = () => {
                   </div>
                   
                   <div className="space-y-1 sm:col-span-2 xl:col-span-3">
+                    <Suspense fallback={<CargandoSeccion />}>
                     <AddressAutocomplete
                       label="Dirección"
                       value={formData.direccion || ''}
@@ -1114,6 +1121,7 @@ const TaskDetails: React.FC = () => {
                         })
                       }
                     />
+                    </Suspense>
                   </div>
 
                   <div className="space-y-1">
@@ -1161,6 +1169,7 @@ const TaskDetails: React.FC = () => {
                   </div>
 
                   <div className="space-y-1 sm:col-span-2 xl:col-span-3">
+                    <Suspense fallback={<CargandoSeccion />}>
                     <TecnicoMultiSelect
                       users={users || []}
                       value={
@@ -1176,6 +1185,7 @@ const TaskDetails: React.FC = () => {
                       }}
                       hint="Opcional: sin técnico, uno o varios."
                     />
+                    </Suspense>
                   </div>
                   
                   <div className="space-y-1 sm:col-span-2 xl:col-span-3">
@@ -1214,6 +1224,7 @@ const TaskDetails: React.FC = () => {
         )}
 
         {showInformeSeguroModal && isAdminRole(user) && (
+          <Suspense fallback={null}>
           <InformeSeguroModal
             task={currentTask}
             onClose={() => setShowInformeSeguroModal(false)}
@@ -1221,9 +1232,9 @@ const TaskDetails: React.FC = () => {
               if (id) dispatch(fetchTaskById(id));
             }}
           />
+          </Suspense>
         )}
       </div>
-    </Suspense>
   );
 };
 

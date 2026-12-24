@@ -33,7 +33,6 @@ import {
   Moon,
   AlertTriangle,
   Building2,
-  Bell,
 } from 'lucide-react';
 import { isAdminRole, roleLabel } from '../../utils/roles';
 import { useTheme } from '../../hooks/useTheme';
@@ -305,7 +304,6 @@ const Layout: React.FC = () => {
     );
   };
 
-  const desktopSidebarVisible = sidebarPinned || desktopHoverOpen;
 
   const sidebarClassName = [
     'fixed inset-y-0 left-0 z-50 w-64',

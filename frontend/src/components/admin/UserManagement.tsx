@@ -28,7 +28,7 @@ import AdminPageHeader from '../common/AdminPageHeader';
 import SessionSortControls from '../common/SessionSortControls';
 import { preventEnterSubmit } from '../../utils/formGuards';
 import { sortItemsBy, useSessionSort } from '../../hooks/useSessionSort';
-import { isAdminRole, isSuperAdmin, roleLabel, MAX_SUPER_ADMINS } from '../../utils/roles';
+import { isAdminRole, isSuperAdmin, roleLabel } from '../../utils/roles';
 import AddressAutocomplete from '../common/AddressAutocomplete';
 
 type UserSortKey = 'nombre' | 'email' | 'rol' | 'createdAt';

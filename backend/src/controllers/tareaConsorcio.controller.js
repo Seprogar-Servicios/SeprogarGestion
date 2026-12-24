@@ -235,6 +235,17 @@ const CONSORCIO_LIST_SELECT = [
   'fechaCreacion',
 ].join(' ');
 
+/** Con ?detalle=1: campos extra para tableros, calendario y análisis (que recorren todas las tareas). */
+const CONSORCIO_DETALLE_SELECT = [
+  CONSORCIO_LIST_SELECT,
+  'direccion',
+  'franja_horaria',
+  'administradorConsorcio',
+  'createdAt',
+  'historialEstados.estado',
+  'historialEstados.fecha',
+].join(' ');
+
 /** Filtro base por rol (listado / resumen). */
 function buildConsorcioRoleFilter(user, query = {}) {
   const filtro = {};
@@ -301,17 +312,31 @@ const getTareasConsorcioResumen = async (req, res) => {
 const getTareasConsorcio = async (req, res) => {
   try {
     const page = Math.max(1, parseInt(String(req.query.page || '1'), 10) || 1);
-    const limit = Math.min(100, Math.max(1, parseInt(String(req.query.limit || '10'), 10) || 10));
+    const detalle = req.query.detalle === '1';
+    const maxLimit = detalle ? 1000 : 100;
+    const limit = Math.min(maxLimit, Math.max(1, parseInt(String(req.query.limit || '10'), 10) || 10));
     const skip = (page - 1) * limit;
     const filtro = buildConsorcioRoleFilter(req.user, req.query);
 
     // Listado liviano: sin populate (el FE resuelve nombres desde /usuarios).
-    const tareas = await TareaConsorcio.find(filtro)
-      .select(CONSORCIO_LIST_SELECT)
-      .sort({ fechaCreacion: -1 })
+    const consulta = TareaConsorcio.find(filtro)
+      .select(detalle ? CONSORCIO_DETALLE_SELECT : CONSORCIO_LIST_SELECT)
+      .sort(detalle ? { fechaCreacion: -1, _id: -1 } : { fechaCreacion: -1 })
       .skip(skip)
-      .limit(limit)
-      .lean();
+      .limit(limit);
+    if (detalle) {
+      consulta
+        .populate('administradorConsorcio', 'nombre email')
+        .populate('tecnicos', 'nombre');
+    }
+    const tareas = await consulta.lean();
+
+    if (detalle) {
+      for (const t of tareas) {
+        // Sin archivo cargado, Mongo puede devolver {} y se contaría como "con comprobante"
+        if (!t.comprobantePago?.filename) t.comprobantePago = null;
+      }
+    }
 
     // Si la 1ª página no llena el límite, el total es trivial (evita count extra).
     let total;

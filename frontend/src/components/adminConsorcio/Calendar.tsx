@@ -1,5 +1,5 @@
 import api from '../../config/api';
-import { getErrorMessage } from '../../utils/errorMessage';
+import { fetchTodasTareasConsorcio } from '../../utils/consorcioTareas';
 import React, { useEffect, useState } from 'react';
 import { useAppSelector } from '../../store';
 import { 
@@ -48,25 +48,27 @@ const AdminConsorcioCalendar: React.FC = () => {
 
   // Definición de estados
   const estadoLabels: Record<string, string> = {
-    'pendiente_confirmacion': 'Pendiente',
-    'confirmada': 'Confirmada',
+    'presupuesto': 'Presupuesto',
+    'confirmado': 'Confirmada',
+    'pendiente': 'Pendiente',
     'en_progreso': 'En Progreso',
-    'finalizada': 'Finalizada',
+    'completada': 'Finalizada',
     'cancelada': 'Cancelada',
-    'pendiente_pago': 'Por Pagar',
-    'facturada': 'Facturada',
-    'pagada': 'Pagada'
+    'PENDIENTE_PAGO': 'Por Pagar',
+    'FACTURADO': 'Facturada',
+    'PAGADO': 'Pagada'
   };
 
   const estadoColors: Record<string, string> = {
-    'pendiente_confirmacion': 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300',
-    'confirmada': 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300',
+    'presupuesto': 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-300',
+    'pendiente': 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300',
+    'confirmado': 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300',
     'en_progreso': 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300',
-    'finalizada': 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-300',
+    'completada': 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-300',
     'cancelada': 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300',
-    'pendiente_pago': 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-300',
-    'facturada': 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/30 dark:text-indigo-300',
-    'pagada': 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300'
+    'PENDIENTE_PAGO': 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-300',
+    'FACTURADO': 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/30 dark:text-indigo-300',
+    'PAGADO': 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300'
   };
 
   useEffect(() => {
@@ -76,19 +78,13 @@ const AdminConsorcioCalendar: React.FC = () => {
   const fetchTareas = async () => {
     try {
       setLoading(true);
-      const token = localStorage.getItem('accessToken');
-      
-      // Obtener primer y último día del mes actual
-      const firstDay = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1);
-      const lastDay = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0);
-      
-      const { data } = await api.get('/tareas-consorcio', {
-        params: {
-          startDate: firstDay.toISOString().split('T')[0],
-          endDate: lastDay.toISOString().split('T')[0],
-        },
+      // Todas las tareas del mes visible
+      const mes = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}`;
+      const { tareas: delMes } = await fetchTodasTareasConsorcio({
+        fechaDesde: `${mes}-01`,
+        fechaHasta: `${mes}-${String(getDaysInMonth(currentDate)).padStart(2, '0')}`,
       });
-      setTareas(data?.tareas || []);
+      setTareas(delMes as Tarea[]);
     } catch (error) {
       console.error('Error:', error);
       setTareas([]);
@@ -155,12 +151,12 @@ const AdminConsorcioCalendar: React.FC = () => {
     e.preventDefault();
     
     try {
-      const { data: newTask } = await api.post('/tareas-consorcio', {
+      const { data } = await api.post('/tareas-consorcio', {
         ...formData,
         precio: parseFloat(formData.precio) || 0,
         administradorConsorcio: user?._id,
       });
-      setTareas([...tareas, newTask]);
+      setTareas([...tareas, data.tarea]);
       
       setShowCreateModal(false);
       resetForm();

@@ -17,7 +17,6 @@ import {
   Upload,
 } from 'lucide-react';
 import type { Material } from '../../types';
-import ExcelJS from 'exceljs';
 import { toast } from 'react-toastify';
 import EmptyCrudState from '../common/EmptyCrudState';
 import AdminPageHeader from '../common/AdminPageHeader';
@@ -121,6 +120,7 @@ const MaterialManagement: React.FC<Props> = ({ embedded = false }) => {
   };
 
   const handleDownloadTemplate = async () => {
+    const { default: ExcelJS } = await import('exceljs');
     const workbook = new ExcelJS.Workbook();
     const worksheet = workbook.addWorksheet('Plantilla');
     
@@ -179,6 +179,7 @@ const MaterialManagement: React.FC<Props> = ({ embedded = false }) => {
 
         // Detectar si es Excel o CSV
         if (file.name.endsWith('.xlsx') || file.name.endsWith('.xls')) {
+          const { default: ExcelJS } = await import('exceljs');
           const workbook = new ExcelJS.Workbook();
           await workbook.xlsx.load(data as ArrayBuffer);
           const worksheet = workbook.worksheets[0];

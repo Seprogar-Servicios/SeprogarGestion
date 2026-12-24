@@ -12,17 +12,23 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
+          // Helpers compartidos: si quedan en un vendor pesado, toda la app lo descarga al inicio.
+          if (id.includes('vite/preload-helper') || id.includes('commonjsHelpers')) {
+            return 'vendor-react';
+          }
           if (!id.includes('node_modules')) return;
+          // Antes que chart.js: el ícono "bar-chart.js" también contiene "chart.js".
+          if (id.includes('lucide-react')) return 'vendor-icons';
+          // Antes que React: "@fullcalendar/react/" también contiene "/react/".
+          if (id.includes('fullcalendar')) return 'vendor-calendar';
           if (id.includes('react-dom') || id.includes('/react/')) return 'vendor-react';
           if (id.includes('react-router')) return 'vendor-router';
           if (id.includes('@reduxjs') || id.includes('react-redux')) return 'vendor-redux';
-          if (id.includes('fullcalendar')) return 'vendor-calendar';
           if (id.includes('leaflet') || id.includes('react-leaflet')) return 'vendor-maps';
           if (id.includes('chart.js') || id.includes('react-chartjs')) return 'vendor-charts';
           if (id.includes('exceljs')) return 'vendor-excel';
           if (id.includes('framer-motion')) return 'vendor-motion';
           if (id.includes('react-toastify')) return 'vendor-toast';
-          if (id.includes('lucide-react')) return 'vendor-icons';
         },
       },
     },

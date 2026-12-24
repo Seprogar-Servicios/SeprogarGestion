@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const softArchivePlugin = require('../utils/softArchivePlugin');
+const { CAMPOS_CALCULADOS, calcularLiquidacion } = require('../utils/liquidacionCalculo');
 
 const tareaLiquidacionSchema = new mongoose.Schema({
   tarea: {
@@ -23,58 +24,12 @@ const tareaLiquidacionSchema = new mongoose.Schema({
 
 // tarea ya es unique en el campo — no duplicar índice
 
-// Virtuals para cálculos financieros
-tareaLiquidacionSchema.virtual('totalPresupuesto').get(function() {
-  return this.manoObra + this.materiales;
-});
-
-tareaLiquidacionSchema.virtual('difExcedente').get(function() {
-  return this.excedente - this.materiales;
-});
-
-tareaLiquidacionSchema.virtual('gananciaMaterial').get(function() {
-  return this.materiales - this.materialReal;
-});
-
-tareaLiquidacionSchema.virtual('gananciaTotal').get(function() {
-  return this.totalPresupuesto - this.materialReal;
-});
-
-tareaLiquidacionSchema.virtual('repartida').get(function() {
-  return this.gananciaTotal - this.gananciaMaterial;
-});
-
-function porcentajeTecnicoDeLiquidacion(doc) {
-  const raw = doc?.tarea?.tecnicos?.[0]?.porcentajeTecnico;
-  let porcentaje = raw == null || Number.isNaN(Number(raw)) ? 0.7 : Number(raw);
-  // Compat: si alguien guardó 70 en vez de 0.7
-  if (porcentaje > 1) porcentaje = porcentaje / 100;
-  return Math.min(1, Math.max(0, porcentaje));
+// Virtuals para cálculos financieros (fórmulas en utils/liquidacionCalculo.js)
+for (const campo of CAMPOS_CALCULADOS) {
+  tareaLiquidacionSchema.virtual(campo).get(function() {
+    return calcularLiquidacion(this)[campo];
+  });
 }
-
-tareaLiquidacionSchema.virtual('pagoTecnico').get(function() {
-  const porcentaje = porcentajeTecnicoDeLiquidacion(this);
-  return this.repartida * porcentaje;
-});
-
-tareaLiquidacionSchema.virtual('futurgas').get(function() {
-  const porcentaje = porcentajeTecnicoDeLiquidacion(this);
-  const porcentajeEmpresa = 1 - porcentaje;
-  return (this.repartida * porcentajeEmpresa) + this.gananciaMaterial;
-});
-
-tareaLiquidacionSchema.virtual('pago15Dias').get(function() {
-  return this.cobertura +
-         this.excedente -
-         this.materialReal -
-         this.difExcedente -
-         this.futurgas -
-         this.gananciaMaterial;
-});
-
-tareaLiquidacionSchema.virtual('gananciaFuturgas').get(function() {
-  return this.futurgas - this.boletasMateriales;
-});
 
 tareaLiquidacionSchema.plugin(softArchivePlugin);
 

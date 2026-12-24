@@ -3,7 +3,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Clock, Pencil, Plus, RefreshCw, Search, ShieldAlert, Trash2, X } from 'lucide-react';
 import { format, subMonths } from 'date-fns';
 import api from '../../config/api';
-import AdminPageHeader from '../common/AdminPageHeader';
 import { preventEnterSubmit } from '../../utils/formGuards';
 import { showError, showSuccess } from '../../utils/toastUtils';
 import { confirmAction } from '../../utils/confirmDialog';
@@ -28,6 +27,9 @@ const emptyForm = {
   fechaReclamo: new Date().toISOString().slice(0, 10),
 };
 
+// 'en_analisis' y 'cerrado' se contemplan en pantalla, pero el backend hoy no los usa.
+type EstadoPantalla = ReclamoEstado | 'en_analisis' | 'cerrado';
+
 const ReclamosManagement: React.FC = () => {
   const dispatch = useAppDispatch();
   const { users } = useAppSelector((s) => s.users);
@@ -36,7 +38,7 @@ const ReclamosManagement: React.FC = () => {
   const [reclamos, setReclamos] = useState<Reclamo[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
-  const [estadoFilter, setEstadoFilter] = useState<'todos' | ReclamoEstado>('todos');
+  const [estadoFilter, setEstadoFilter] = useState<'todos' | EstadoPantalla>('todos');
   const [showModal, setShowModal] = useState(false);
   const [editing, setEditing] = useState<Reclamo | null>(null);
   const [form, setForm] = useState(emptyForm);
@@ -161,8 +163,10 @@ const ReclamosManagement: React.FC = () => {
   const kpis = useMemo(() => {
     const total = reclamos.length;
     const abiertos = reclamos.filter((r) => r.estado === 'abierto').length;
-    const enAnalisis = reclamos.filter((r) => r.estado === 'en_analisis').length;
-    const resueltos = reclamos.filter((r) => r.estado === 'resuelto' || r.estado === 'cerrado').length;
+    const contar = (...estados: EstadoPantalla[]) =>
+      reclamos.filter((r) => estados.includes(r.estado)).length;
+    const enAnalisis = contar('en_analisis');
+    const resueltos = contar('resuelto', 'cerrado');
     return { total, abiertos, enAnalisis, resueltos };
   }, [reclamos]);
 
@@ -184,7 +188,7 @@ const ReclamosManagement: React.FC = () => {
     });
   }, [reclamos, search, estadoFilter]);
 
-  const estadoBadgeClass = (estado: ReclamoEstado) => {
+  const estadoBadgeClass = (estado: EstadoPantalla) => {
     switch (estado) {
       case 'abierto':
         return 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300 border border-rose-200 dark:border-rose-800';

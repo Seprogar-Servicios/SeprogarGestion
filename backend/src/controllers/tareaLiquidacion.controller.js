@@ -1,54 +1,50 @@
 const TareaLiquidacion = require('../models/TareaLiquidacion');
 const Tarea = require('../models/Tarea');
 const { resolveCuentaCliente } = require('../utils/cuentaCliente');
-const { getEspecialidadesMap } = require('../utils/catalogCache');
+const Usuario = require('../models/User');
+const { cargarLiquidaciones, CON_TECNICO } = require('../utils/liquidacionesQuery');
+const { buildPeriodoTareaFilter } = require('../utils/periodoFilter');
 const { tareaLiquidacionSchema, tareaLiquidacionUpdateSchema } = require('../utils/validators');
 const {
   generateLiquidacionesListPdf,
   generateCalculoMensualPdf,
 } = require('../utils/liquidacionPdf');
 
-// Obtener todas las liquidaciones (solo de tareas con técnico asignado)
+/**
+ * Obtener todas las liquidaciones (solo de tareas con técnico asignado).
+ * Con ?periodoDesde&periodoHasta (YYYY-MM-DD) trae solo las cercanas a ese período (Análisis).
+ */
 exports.getLiquidaciones = async (req, res) => {
   try {
-    // Pre-filtrar en MongoDB solo tareas activas con técnico asignado (evita traer huérfanas/archivadas)
-    const tareaIds = await Tarea.find({ tecnicos: { $exists: true, $ne: [] } }).distinct('_id');
-    if (tareaIds.length === 0) {
-      return res.json({ data: [] });
-    }
+    const liquidaciones = await cargarLiquidaciones({
+      tareaFilter: {
+        ...CON_TECNICO,
+        ...buildPeriodoTareaFilter(req.query.periodoDesde, req.query.periodoHasta),
+      },
+      tareaSelect:
+        'numero titulo estado fechaEjecucion cliente cuentaCliente proveedor tipoResolucion informeSeguro.estadoAprobacion',
+      tecnicoSelect: 'nombre email porcentajeTecnico especialidad',
+      conEspecialidad: true,
+      conProveedor: true,
+    });
 
-    const liquidaciones = await TareaLiquidacion
-      .find({ tarea: { $in: tareaIds } })
-      .populate({
-        path: 'tarea',
-        select: 'numero titulo estado fechaEjecucion cliente cuentaCliente proveedor tipoResolucion informeSeguro.estadoAprobacion tecnicos',
-        populate: [
-          {
-            path: 'tecnicos',
-            select: 'nombre email porcentajeTecnico especialidad',
-            populate: { path: 'especialidad', select: 'nombre' },
-          },
-          {
-            path: 'proveedor',
-            select: 'nombre',
-          },
-        ],
-      });
+    // Adjuntar seguro resuelto
+    const data = liquidaciones.map((l) => {
+      const provNombre = l.tarea.proveedor?.nombre || '';
+      const seguro = resolveCuentaCliente(
+        `${provNombre} ${l.tarea.cliente || ''}`,
+        l.tarea.cuentaCliente || provNombre
+      );
+      const tarea = {
+        ...l.tarea,
+        cuentaCliente: l.tarea.cuentaCliente ?? '',
+        tipoResolucion: l.tarea.tipoResolucion ?? '',
+        informeSeguro: { estadoAprobacion: l.tarea.informeSeguro?.estadoAprobacion ?? '' },
+      };
+      return { ...l, tarea, seguro };
+    });
 
-    // Filtrar liquidaciones donde la tarea existe (match funciona como filtro) y adjuntar seguro resuelto
-    const liquidacionesFiltradas = liquidaciones
-      .filter((l) => l.tarea !== null)
-      .map((l) => {
-        const obj = typeof l.toObject === 'function' ? l.toObject({ virtuals: true }) : l;
-        const provNombre = obj.tarea?.proveedor?.nombre || '';
-        const seguro = resolveCuentaCliente(
-          `${provNombre} ${obj.tarea?.cliente || ''}`,
-          obj.tarea?.cuentaCliente || provNombre
-        );
-        return { ...obj, seguro };
-      });
-
-    res.json({ data: liquidacionesFiltradas });
+    res.json({ data });
   } catch (err) {
     res.status(500).json({ message: 'Error al obtener liquidaciones', error: err.message });
   }
@@ -181,62 +177,33 @@ exports.getLiquidacionesByTecnico = async (req, res) => {
       tareaFilter.fechaEjecucion = { $gte: `${mesParam}-01`, $lte: `${mesParam}-31` };
     }
 
-    const tareaIds = await Tarea.find(tareaFilter).distinct('_id');
-    if (tareaIds.length === 0) {
-      return res.json({ data: [] });
-    }
-
-    const tareaSelect = isAdmin
-      ? 'numero titulo estado fechaEjecucion cliente cuentaCliente tecnicos'
-      : 'numero titulo estado fechaEjecucion cliente tecnicos';
-
-    const [liquidaciones, espMap] = await Promise.all([
-      TareaLiquidacion.find({ tarea: { $in: tareaIds } }).populate({
-        path: 'tarea',
-        select: tareaSelect,
-        populate: {
-          path: 'tecnicos',
-          select: 'nombre email porcentajeTecnico especialidad',
-        },
-      }),
-      isAdmin ? getEspecialidadesMap() : Promise.resolve(null),
-    ]);
-
-    // Filtrar liquidaciones donde la tarea existe y tiene el técnico
-    const liquidacionesFiltradas = liquidaciones.filter(l => l.tarea !== null);
+    const liquidaciones = await cargarLiquidaciones({
+      tareaFilter,
+      tareaSelect: isAdmin
+        ? 'numero titulo estado fechaEjecucion cliente cuentaCliente'
+        : 'numero titulo estado fechaEjecucion cliente',
+      tecnicoSelect: 'nombre email porcentajeTecnico especialidad',
+      conEspecialidad: isAdmin,
+    });
 
     // Si es técnico, devolver SOLO campos que le corresponden (nunca finanzas/ganancias de la empresa ni cuenta/proveedor)
     if (!isAdmin) {
-      const sanitizadas = liquidacionesFiltradas.map((l) => {
-        const obj = typeof l.toObject === 'function' ? l.toObject({ virtuals: true }) : l;
-        return {
-          _id: obj._id,
-          tarea: obj.tarea,
-          manoObra: obj.manoObra || 0,
-          materiales: obj.materiales || 0,
-          excedente: obj.excedente || 0,
-          materialReal: obj.materialReal || 0,
-          pagoTecnico: obj.pagoTecnico || 0,
-          pago15Dias: obj.pago15Dias || 0,
-          createdAt: obj.createdAt,
-          updatedAt: obj.updatedAt,
-        };
-      });
+      const sanitizadas = liquidaciones.map((l) => ({
+        _id: l._id,
+        tarea: l.tarea,
+        manoObra: l.manoObra || 0,
+        materiales: l.materiales || 0,
+        excedente: l.excedente || 0,
+        materialReal: l.materialReal || 0,
+        pagoTecnico: l.pagoTecnico || 0,
+        pago15Dias: l.pago15Dias || 0,
+        createdAt: l.createdAt,
+        updatedAt: l.updatedAt,
+      }));
       return res.json({ data: sanitizadas });
     }
 
-    // Para admin, hidratar especialidad de cada técnico desde memoria (sin nested populate)
-    const hydrated = liquidacionesFiltradas.map((l) => {
-      const obj = typeof l.toObject === 'function' ? l.toObject({ virtuals: true }) : l;
-      if (espMap && Array.isArray(obj.tarea?.tecnicos)) {
-        obj.tarea.tecnicos = obj.tarea.tecnicos.map((t) =>
-          t && t.especialidad ? { ...t, especialidad: espMap.get(String(t.especialidad)) || t.especialidad } : t
-        );
-      }
-      return obj;
-    });
-
-    res.json({ data: hydrated });
+    res.json({ data: liquidaciones });
   } catch (err) {
     res.status(500).json({ message: 'Error al obtener liquidaciones por técnico', error: err.message });
   }
@@ -277,18 +244,7 @@ exports.exportLiquidacionesTecnico = async (req, res) => {
       return res.status(403).json({ message: 'No autorizado para exportar liquidaciones de otro técnico' });
     }
 
-    const liquidaciones = await TareaLiquidacion
-      .find({})
-      .populate({
-        path: 'tarea',
-        match: { tecnicos: { $in: [tecnicoId] } },
-        populate: {
-          path: 'tecnicos',
-          select: 'nombre email porcentajeTecnico'
-        }
-      });
-
-    const liquidacionesFiltradas = liquidaciones.filter(l => l.tarea !== null);
+    const liquidacionesFiltradas = await cargarLiquidaciones({ tareaFilter: { tecnicos: tecnicoId } });
 
     if (liquidacionesFiltradas.length === 0) {
       return res.status(404).json({ message: 'No se encontraron liquidaciones para este técnico' });
@@ -316,18 +272,7 @@ exports.exportLiquidacionesTecnico = async (req, res) => {
 // Exportar todas las liquidaciones (Admin) a PDF
 exports.exportLiquidacionesAdmin = async (req, res) => {
   try {
-    const liquidaciones = await TareaLiquidacion
-      .find({})
-      .populate({
-        path: 'tarea',
-        match: { tecnicos: { $exists: true, $ne: [] } },
-        populate: {
-          path: 'tecnicos',
-          select: 'nombre email porcentajeTecnico'
-        }
-      });
-
-    const liquidacionesFiltradas = liquidaciones.filter(l => l.tarea !== null);
+    const liquidacionesFiltradas = await cargarLiquidaciones({ tareaFilter: CON_TECNICO });
 
     if (liquidacionesFiltradas.length === 0) {
       return res.status(404).json({ message: 'No se encontraron liquidaciones' });
@@ -357,26 +302,23 @@ exports.exportCalculoMensual = async (req, res) => {
   try {
     const { tecnico, mes } = req.query;
 
-    const liquidaciones = await TareaLiquidacion
-      .find({})
-      .populate({
-        path: 'tarea',
-        match: { tecnicos: { $exists: true, $ne: [] } },
-        populate: {
-          path: 'tecnicos',
-          select: 'nombre email porcentajeTecnico'
-        }
-      });
+    // Acotar en MongoDB por mes y técnico
+    const tareaFilter = { ...CON_TECNICO };
+    if (mes) {
+      const mesEscapado = String(mes).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      tareaFilter.fechaEjecucion = { $regex: `^${mesEscapado}` };
+    }
+    if (tecnico) {
+      const ids = await Usuario.find({ nombre: String(tecnico) }).distinct('_id');
+      tareaFilter.tecnicos = { $in: ids };
+    }
 
-    const liquidacionesFiltradas = liquidaciones.filter(l => l.tarea !== null);
+    const liquidaciones = await cargarLiquidaciones({ tareaFilter });
 
-    const filtradasPorTecnico = tecnico
-      ? liquidacionesFiltradas.filter(l => l.tarea?.tecnicos?.[0]?.nombre === tecnico)
-      : liquidacionesFiltradas;
-
-    const filtradasPorMes = mes
-      ? filtradasPorTecnico.filter(l => l.tarea?.fechaEjecucion && l.tarea.fechaEjecucion.startsWith(mes))
-      : filtradasPorTecnico;
+    // El cálculo se atribuye al primer técnico de la tarea
+    const filtradasPorMes = tecnico
+      ? liquidaciones.filter((l) => l.tarea.tecnicos[0]?.nombre === tecnico)
+      : liquidaciones;
 
     if (filtradasPorMes.length === 0) {
       return res.status(404).json({ message: 'No se encontraron liquidaciones para el cálculo mensual' });

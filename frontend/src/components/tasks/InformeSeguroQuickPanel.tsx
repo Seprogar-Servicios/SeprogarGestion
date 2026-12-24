@@ -66,6 +66,9 @@ const InformeSeguroQuickPanel: React.FC<InformeSeguroQuickPanelProps> = ({
       : Number(rawPct);
   const pctEmpresa = Math.max(0, 1 - pctTecnico);
 
+  // Campo que el modelo no guarda hoy: el texto sale con "Sin observaciones"
+  const observacionesInforme = (inf as { observaciones?: string }).observaciones;
+
   const defaultSeguroText = useMemo(() => {
     const provNombre =
       typeof task.proveedor === 'object' && task.proveedor?.nombre
@@ -82,7 +85,7 @@ const InformeSeguroQuickPanel: React.FC<InformeSeguroQuickPanelProps> = ({
 
     const direccionCompleta = [task.direccion, task.direccionExtra].filter(Boolean).join(' - ');
     const tareaARealizar = inf.descripcionTrabajo?.trim() || task.titulo?.trim() || '—';
-    const observaciones = inf.observaciones?.trim() || 'Sin observaciones';
+    const observaciones = observacionesInforme?.trim() || 'Sin observaciones';
 
     return [
       `🛠️ Presupuesto Asistencia ${asistenciaNombre}`,
@@ -117,7 +120,7 @@ const InformeSeguroQuickPanel: React.FC<InformeSeguroQuickPanelProps> = ({
     task.proveedor,
     task.cuentaCliente,
     inf.descripcionTrabajo,
-    inf.observaciones,
+    observacionesInforme,
     mo,
     mat,
     presupuesto,

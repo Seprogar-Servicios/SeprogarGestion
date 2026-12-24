@@ -25,7 +25,7 @@ import { format, subMonths, startOfMonth, endOfMonth } from 'date-fns';
 import type { TareaConsorcio, User } from '../../types';
 import AdminPageHeader from '../common/AdminPageHeader';
 import { isAdminRole } from '../../utils/roles';
-import api from '../../config/api';
+import { fetchTodasTareasConsorcio } from '../../utils/consorcioTareas';
 import { agingBuckets, buildConsorcioSummary, formatMoney } from '../../utils/analyticsHelpers';
 import { DATE_PRESETS } from '../../utils/analyticsPeriod';
 import { exportConsorcioCsv, exportKpisCsv } from '../../utils/analyticsExport';
@@ -125,38 +125,10 @@ const ConsorcioAnalytics: React.FC<Props> = ({
           setUsers(Array.isArray(loadedUsers) ? loadedUsers : []);
         }
 
-        const pageSize = 2000;
-        const maxPages = 5; // tope duro ~10k para no saturar el browser
-        let page = 1;
-        let all: TareaConsorcio[] = [];
-        let totalItems = 0;
-
-        while (page <= maxPages) {
-          const response = await api.get('/tareas-consorcio', {
-            params: { limit: pageSize, page },
-          });
-          if (cancelled) return;
-          const payload = response.data;
-          const chunk: TareaConsorcio[] = Array.isArray(payload?.tareas)
-            ? payload.tareas
-            : Array.isArray(payload?.data)
-              ? payload.data
-              : Array.isArray(payload)
-                ? payload
-                : [];
-          totalItems =
-            typeof payload?.pagination?.totalItems === 'number'
-              ? payload.pagination.totalItems
-              : totalItems;
-          all = all.concat(chunk);
-          if (chunk.length < pageSize) break;
-          if (totalItems > 0 && all.length >= totalItems) break;
-          page += 1;
-        }
-
+        const { tareas: todas, truncado } = await fetchTodasTareasConsorcio();
         if (cancelled) return;
-        setTruncated(totalItems > 0 ? all.length < totalItems : all.length >= pageSize * maxPages);
-        setTareas(all);
+        setTruncated(truncado);
+        setTareas(todas);
         hasLoadedRef.current = true;
       } catch (error) {
         if (!cancelled) {

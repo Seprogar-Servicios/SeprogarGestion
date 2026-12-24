@@ -14,5 +14,7 @@ const reciboSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 reciboSchema.index({ motivo: 1 });
+// Recibos de un técnico, del más nuevo al más viejo
+reciboSchema.index({ tecnico: 1, anio: -1, mes: -1 });
 
 module.exports = mongoose.model('Recibo', reciboSchema);

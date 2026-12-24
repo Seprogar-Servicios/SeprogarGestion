@@ -434,7 +434,7 @@ const Liquidaciones: React.FC = () => {
       'Ganancia Futurgas': Number(l.gananciaFuturgas || 0),
     }));
 
-    const sum = (fn: (l: TareaLiquidacion) => number) =>
+    const sum = (fn: (l: TareaLiquidacion) => number | undefined) =>
       items.reduce((acc, l) => acc + Number(fn(l) || 0), 0);
 
     rows.push({

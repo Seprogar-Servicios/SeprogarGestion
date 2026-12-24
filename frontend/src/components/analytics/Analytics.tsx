@@ -3,7 +3,6 @@ import { showError } from '../../utils/toastUtils';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { fetchUsers } from '../../store/slices/usersSlice';
-import { fetchLiquidaciones } from '../../store/slices/tareaLiquidacionSlice';
 import { fetchPagosManuales } from '../../store/slices/pagoManualSlice';
 import { fetchRecibos } from '../../store/slices/recibosSlice';
 import TasksByTimeChart from './TasksByTimeChart';
@@ -38,7 +37,6 @@ import {
 } from 'lucide-react';
 import { format, subMonths } from 'date-fns';
 import { useSearchParams } from 'react-router-dom';
-import AdminPageHeader from '../common/AdminPageHeader';
 import { isAdminRole } from '../../utils/roles';
 import {
   buildDataCoverage,
@@ -54,6 +52,25 @@ import { DATE_PRESETS, formatDelta, previousPeriod } from '../../utils/analytics
 import { exportKpisCsv, exportTasksCsv } from '../../utils/analyticsExport';
 import type { PagoManual, Reclamo, Recibo, TareaLiquidacion, Task, User } from '../../types';
 import api from '../../config/api';
+
+/** Tramo de fechas de tareas y liquidaciones. null = historial completo. */
+type Tramo = { desde: string; hasta: string } | null;
+
+const FECHA_YMD = /^\d{4}-\d{2}-\d{2}$/;
+
+const tramoCubre = (cargado: Tramo, necesario: Tramo) =>
+  cargado === null ||
+  (necesario !== null &&
+    cargado.desde <= necesario.desde &&
+    cargado.hasta >= necesario.hasta);
+
+const unirTramos = (a: Tramo, b: Tramo): Tramo =>
+  a === null || b === null
+    ? null
+    : {
+        desde: a.desde < b.desde ? a.desde : b.desde,
+        hasta: a.hasta > b.hasta ? a.hasta : b.hasta,
+      };
 
 type TabId = 'operativo' | 'financiero' | 'cierre' | 'consorcio';
 
@@ -93,6 +110,8 @@ const Analytics: React.FC = () => {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [refreshToken, setRefreshToken] = useState(0);
   const hasLoadedRef = useRef(false);
+  const catalogosCargadosRef = useRef('');
+  const [errorCarga, setErrorCarga] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
   const initialTab = TAB_FROM_QUERY[searchParams.get('tab') || ''] || 'operativo';
   const [tab, setTab] = useState<TabId>(initialTab);
@@ -125,12 +144,45 @@ const Analytics: React.FC = () => {
   ]);
   const [userFilter, setUserFilter] = useState<string[]>([]);
 
+  const prevRange = useMemo(() => previousPeriod(dateRange), [dateRange]);
+
+  // Se necesita el período elegido más el anterior (para las comparaciones)
+  const tramoNecesario = useMemo<Tramo>(
+    () =>
+      FECHA_YMD.test(dateRange.start) && FECHA_YMD.test(dateRange.end)
+        ? { desde: prevRange.start, hasta: dateRange.end }
+        : null,
+    [dateRange, prevRange]
+  );
+  const [tramoPedido, setTramoPedido] = useState<Tramo>(tramoNecesario);
+  const [tramoCargado, setTramoCargado] = useState<Tramo | undefined>(undefined);
+  const datosDelPeriodo = tramoCargado !== undefined && tramoCubre(tramoCargado, tramoNecesario);
+
+  // Ampliar lo cargado solo si las fechas elegidas quedan afuera. La espera evita pedir
+  // datos por cada valor intermedio mientras se escribe la fecha.
+  useEffect(() => {
+    if (tramoCubre(tramoPedido, tramoNecesario)) return;
+    const id = window.setTimeout(
+      () => setTramoPedido((actual) => unirTramos(actual, tramoNecesario)),
+      500
+    );
+    return () => window.clearTimeout(id);
+  }, [tramoPedido, tramoNecesario]);
+
   useEffect(() => {
     let cancelled = false;
 
     const loadData = async () => {
       if (!hasLoadedRef.current) setIsLoading(true);
       else setIsRefreshing(true);
+      setErrorCarga(false);
+
+      const paramsPeriodo = tramoPedido
+        ? { periodoDesde: tramoPedido.desde, periodoHasta: tramoPedido.hasta }
+        : {};
+      // Usuarios, pagos, recibos y reclamos no dependen del período: no se repiten al ampliar fechas
+      const claveCatalogos = `${user?.rol}|${refreshToken}`;
+      const faltanCatalogos = catalogosCargadosRef.current !== claveCatalogos;
 
       try {
         // Cargar tareas + catálogos admin en PARALELO para reducir casi a la mitad el tiempo de carga
@@ -145,7 +197,7 @@ const Analytics: React.FC = () => {
               data: Task[];
               meta?: { hasMore?: boolean };
             }>('/tareas', {
-              params: { ventana: 'none', limit: pageSize, page },
+              params: { ventana: 'none', limit: pageSize, page, ...paramsPeriodo },
             });
             if (cancelled) return [];
             const chunk = Array.isArray(res.data?.data) ? res.data.data : [];
@@ -156,10 +208,15 @@ const Analytics: React.FC = () => {
           return allTasks;
         };
 
-        const adminPromise = isAdminRole(user)
+        const liquidacionesPromise = isAdminRole(user)
+          ? api
+              .get<{ data: TareaLiquidacion[] }>('/liquidaciones', { params: paramsPeriodo })
+              .then((r) => (Array.isArray(r.data?.data) ? r.data.data : []))
+          : Promise.resolve(null);
+
+        const adminPromise = isAdminRole(user) && faltanCatalogos
           ? Promise.all([
               dispatch(fetchUsers({ force: true })).unwrap(),
-              dispatch(fetchLiquidaciones()).unwrap(),
               dispatch(fetchPagosManuales()).unwrap(),
               dispatch(fetchRecibos()).unwrap(),
               api
@@ -172,14 +229,19 @@ const Analytics: React.FC = () => {
             ])
           : Promise.resolve(null);
 
-        const [allTasks, adminResults] = await Promise.all([fetchAllTasks(), adminPromise]);
+        const [allTasks, loadedLiq, adminResults] = await Promise.all([
+          fetchAllTasks(),
+          liquidacionesPromise,
+          adminPromise,
+        ]);
         if (cancelled) return;
         setTasks(allTasks);
+        if (loadedLiq) setLiquidaciones(loadedLiq);
+        setTramoCargado(tramoPedido);
 
         if (adminResults) {
-          const [loadedUsers, loadedLiq, loadedPagos, loadedRecibos, reclamosRes] = adminResults;
+          const [loadedUsers, loadedPagos, loadedRecibos, reclamosRes] = adminResults;
           setUsers(Array.isArray(loadedUsers) ? loadedUsers : []);
-          setLiquidaciones(Array.isArray(loadedLiq) ? loadedLiq : []);
           setPagos(Array.isArray(loadedPagos) ? loadedPagos : []);
           setRecibos(Array.isArray(loadedRecibos) ? loadedRecibos : []);
           if (reclamosRes.ok) {
@@ -190,10 +252,12 @@ const Analytics: React.FC = () => {
             setReclamosError(reclamosRes.error);
           }
         }
-        if (!cancelled) hasLoadedRef.current = true;
+        catalogosCargadosRef.current = claveCatalogos;
+        hasLoadedRef.current = true;
       } catch (error) {
         if (!cancelled) {
           console.error('Error al cargar los datos:', error);
+          setErrorCarga(true);
           showError(getErrorMessage(error, 'Error al cargar los datos del análisis'));
         }
       } finally {
@@ -208,9 +272,9 @@ const Analytics: React.FC = () => {
     return () => {
       cancelled = true;
     };
-    // user se lee para isAdminRole; solo re-cargar si cambia el rol o Actualizar
+    // user se lee para isAdminRole; solo re-cargar si cambia el rol, el tramo o Actualizar
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dispatch, user?.rol, refreshToken]);
+  }, [dispatch, user?.rol, refreshToken, tramoPedido]);
 
   const tecnicos = useMemo(
     () => (Array.isArray(users) ? users.filter((u) => u.rol === 'usuario') : []),
@@ -232,8 +296,6 @@ const Analytics: React.FC = () => {
     () => buildOperationalSummary(filteredTasks, Array.isArray(users) ? users : []),
     [filteredTasks, users]
   );
-
-  const prevRange = useMemo(() => previousPeriod(dateRange), [dateRange]);
 
   const prevTasks = useMemo(
     () =>
@@ -452,7 +514,8 @@ const Analytics: React.FC = () => {
                 <button
                   type="button"
                   onClick={exportCurrent}
-                  className="inline-flex items-center px-3.5 py-2 text-sm font-medium rounded-xl bg-white/15 hover:bg-white/25 text-white border border-white/20 transition-colors"
+                  disabled={!datosDelPeriodo}
+                  className="inline-flex items-center px-3.5 py-2 text-sm font-medium rounded-xl bg-white/15 hover:bg-white/25 text-white border border-white/20 transition-colors disabled:opacity-60"
                 >
                   <Download className="h-4 w-4 mr-1.5" />
                   Exportar CSV
@@ -603,7 +666,30 @@ const Analytics: React.FC = () => {
           </div>
         )}
 
-        {tab === 'operativo' && (
+        {/* Sin los datos completos del período no se muestran números, para no exhibir totales parciales */}
+        {tab !== 'consorcio' && !datosDelPeriodo && (
+          <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800 h-64 text-sm text-slate-600 dark:text-slate-300">
+            {errorCarga && !isRefreshing ? (
+              <>
+                <p>No se pudieron cargar los datos de este período.</p>
+                <button
+                  type="button"
+                  onClick={() => setRefreshToken((n) => n + 1)}
+                  className="px-3.5 py-2 text-sm font-medium rounded-lg bg-blue-600 hover:bg-blue-700 text-white"
+                >
+                  Reintentar
+                </button>
+              </>
+            ) : (
+              <>
+                <RefreshCw className="h-6 w-6 animate-spin text-blue-600" />
+                <p>Cargando datos del período…</p>
+              </>
+            )}
+          </div>
+        )}
+
+        {tab === 'operativo' && datosDelPeriodo && (
           <>
             {coverage.gaps.length > 0 && (
               <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/50 px-4 py-3">
@@ -789,7 +875,7 @@ const Analytics: React.FC = () => {
           </>
         )}
 
-        {tab === 'financiero' && (
+        {tab === 'financiero' && datosDelPeriodo && (
           <>
             <p className="text-xs text-slate-500">
               Respeta fecha, estado y técnico. Canceladas excluidas del presupuesto activo.
@@ -830,7 +916,7 @@ const Analytics: React.FC = () => {
           <ConsorcioAnalytics embedded refreshToken={refreshToken} />
         )}
 
-        {tab === 'cierre' && (
+        {tab === 'cierre' && datosDelPeriodo && (
           <>
             {reclamosError && (
               <div className="rounded-xl border border-rose-200 bg-rose-50 dark:bg-rose-950/20 dark:border-rose-800 px-4 py-3 text-sm text-rose-800 dark:text-rose-200">

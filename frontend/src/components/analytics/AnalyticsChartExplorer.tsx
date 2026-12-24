@@ -417,11 +417,7 @@ const AnalyticsChartExplorer: React.FC<Props> = ({ tasks, users }) => {
         : 'Por técnico';
 
   const secondaryTitle =
-    secondaryFocus === 'time'
-      ? 'Detalle por período'
-      : secondaryFocus === 'status'
-        ? 'Detalle por estado'
-        : 'Detalle por técnico';
+    secondaryFocus === 'status' ? 'Detalle por estado' : 'Detalle por técnico';
 
   const focusSwitcher: { id: ExplorerView; label: string; icon: React.ReactNode }[] = [
     { id: 'time', label: 'Período', icon: <Calendar className="h-3.5 w-3.5" /> },

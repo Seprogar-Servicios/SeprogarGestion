@@ -19,6 +19,7 @@ const { generateInformeSeguroPdf } = require('../utils/informeSeguroPdf');
 const { registrarActividad } = require('../utils/actividadLogger');
 const { crearAvisoSistema } = require('./aviso.controller');
 const { getEspecialidadesMap, getProveedoresMap } = require('../utils/catalogCache');
+const { buildPeriodoTareaFilter } = require('../utils/periodoFilter');
 const {
   optimizeUploadedImage,
   getOrCreateThumbnail,
@@ -395,8 +396,13 @@ exports.getTareas = async (req, res) => {
       limit,
       page,
       ventana,
+      periodoDesde,
+      periodoHasta,
     } = req.query;
     const filtro = {};
+    // Período de Análisis: trae apenas más que lo pedido; el recorte exacto lo hace el frontend.
+    const periodo = buildPeriodoTareaFilter(periodoDesde, periodoHasta);
+    if (periodo) filtro.$and = [periodo];
 
     // No admin: solo tareas propias (asignadas). Impide IDOR vía ?usuario=
     const adminFilterByTech = isPrivilegedAdmin(req.user) && Boolean(usuario);
@@ -427,6 +433,7 @@ exports.getTareas = async (req, res) => {
     // Se omite con: búsqueda, fechas explícitas, filtro admin por técnico, o ventana=none (p. ej. Análisis).
     const skipOpsWindow =
       searching ||
+      Boolean(periodo) ||
       Boolean(fechaDesde || fechaHasta) ||
       adminFilterByTech ||
       String(ventana || '') === 'none';
@@ -467,7 +474,8 @@ exports.getTareas = async (req, res) => {
 
     const rawTareas = await Tarea.find(filtro)
       .select(listSelect)
-      .sort({ fechaEjecucion: 1 })
+      // Al recorrer varias páginas, el desempate por _id evita repetir o saltear tareas del mismo día.
+      .sort(periodo || ventana === 'none' ? { fechaEjecucion: 1, _id: 1 } : { fechaEjecucion: 1 })
       .skip(skip)
       .limit(parsedLimit)
       .lean();

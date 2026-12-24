@@ -34,6 +34,8 @@ export const DATE_PRESETS: { id: string; label: string; range: () => DateRangeYm
 export const previousPeriod = (range: DateRangeYmd): DateRangeYmd => {
   const start = parseLocalDayStart(range.start);
   const end = parseLocalDayStart(range.end);
+  // Fecha a medio escribir o borrada: sin período anterior calculable
+  if (isNaN(start.getTime()) || isNaN(end.getTime())) return range;
   const days = Math.max(0, differenceInCalendarDays(end, start));
   const prevEnd = addDays(start, -1);
   const prevStart = addDays(prevEnd, -days);

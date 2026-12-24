@@ -1,5 +1,5 @@
-import api, { API_BASE_URL } from '../../config/api';
-import { getResponseErrorMessage, getErrorMessage } from '../../utils/errorMessage';
+import api from '../../config/api';
+import { getErrorMessage } from '../../utils/errorMessage';
 import { compressImageFile } from '../../utils/imageCompression';
 import AuthFileImage, { openAuthenticatedFile } from '../common/AuthFileImage';
 import React, { useEffect, useState } from 'react';
@@ -40,7 +40,7 @@ const AdminConsorcioTareasManagement: React.FC = () => {
   // Estados para modales
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showDetailsModal, setShowDetailsModal] = useState(false);
-  const [selectedTask, setSelectedTask] = useState<any>(null);
+  const [selectedTask] = useState<any>(null);
   
   // Estados para notificaciones toast
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'info' } | null>(null);
@@ -82,6 +82,9 @@ const AdminConsorcioTareasManagement: React.FC = () => {
   // Definición de estados
   const estadoLabels: Record<string, string> = {
     'presupuesto': 'Presupuesto',
+    'confirmado': 'Confirmada',
+    'pendiente': 'Pendiente',
+    'completada': 'Finalizada',
     'pendiente_confirmacion': 'Pendiente de Confirmación',
     'confirmada': 'Confirmada',
     'en_progreso': 'En Progreso',
@@ -97,6 +100,9 @@ const AdminConsorcioTareasManagement: React.FC = () => {
 
   const estadoColors: Record<string, string> = {
     'presupuesto': 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-300',
+    'confirmado': 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300',
+    'pendiente': 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300',
+    'completada': 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-300',
     'pendiente_confirmacion': 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300',
     'confirmada': 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300',
     'en_progreso': 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300',

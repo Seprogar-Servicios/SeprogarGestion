@@ -15,7 +15,7 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
-import api, { API_BASE_URL } from '../../config/api';
+import api from '../../config/api';
 import { compressImageFile } from '../../utils/imageCompression';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { fetchUsers } from '../../store/slices/usersSlice';

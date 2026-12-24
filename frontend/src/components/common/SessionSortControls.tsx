@@ -1,4 +1,3 @@
-import React from 'react';
 import { ArrowDownAZ, ArrowUpAZ } from 'lucide-react';
 import type { SortDir } from '../../hooks/useSessionSort';
 

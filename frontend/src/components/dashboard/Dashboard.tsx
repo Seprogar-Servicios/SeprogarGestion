@@ -1,4 +1,4 @@
-import { API_BASE_URL } from '../../config/api';
+import api from '../../config/api';
 import React, { useEffect, useState } from 'react';
 import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '../../store';

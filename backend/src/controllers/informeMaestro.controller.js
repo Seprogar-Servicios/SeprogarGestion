@@ -1,5 +1,5 @@
-const TareaLiquidacion = require('../models/TareaLiquidacion');
 const GastoEmpresa = require('../models/GastoEmpresa');
+const { cargarLiquidaciones } = require('../utils/liquidacionesQuery');
 const { registrarActividad } = require('../utils/actividadLogger');
 
 /**
@@ -15,10 +15,11 @@ exports.getResumenMaestro = async (req, res) => {
       : null;
 
     const [liquidaciones, gastos] = await Promise.all([
-      TareaLiquidacion.find({}).populate({
-        path: 'tarea',
-        select: 'numero fechaEjecucion cliente tecnicos',
-        populate: { path: 'tecnicos', select: 'nombre porcentajeTecnico' },
+      // Solo tareas con mes válido (las demás no entran en el informe)
+      cargarLiquidaciones({
+        tareaFilter: { fechaEjecucion: { $regex: '^\\d{4}-\\d{2}' } },
+        tareaSelect: 'fechaEjecucion',
+        tecnicoSelect: 'nombre porcentajeTecnico',
       }),
       GastoEmpresa.find({}).lean(),
     ]);
@@ -38,9 +39,7 @@ exports.getResumenMaestro = async (req, res) => {
 
     const tecnicosMesMap = {};
 
-    for (const l of liquidaciones) {
-      if (!l.tarea) continue;
-      const obj = l.toObject({ virtuals: true });
+    for (const obj of liquidaciones) {
       const fecha = String(obj.tarea.fechaEjecucion || '');
       const mes = /^\d{4}-\d{2}/.test(fecha) ? fecha.slice(0, 7) : null;
       if (!mes) continue;

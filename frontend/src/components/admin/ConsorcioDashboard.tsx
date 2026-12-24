@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import api from '../../config/api';
+import { fetchTodasTareasConsorcio } from '../../utils/consorcioTareas';
 import { showError } from '../../utils/toastUtils';
 import { getErrorMessage } from '../../utils/errorMessage';
 import {
@@ -8,9 +8,6 @@ import {
   AlertCircle,
   ArrowRight,
   Building,
-  Calendar,
-  CheckCircle2,
-  Clock,
   DollarSign,
   ExternalLink,
   RefreshCw,
@@ -23,25 +20,30 @@ interface TareaConsorcioItem {
   direccion?: string;
   estado: string;
   fechaEjecucion?: string;
-  precioTotal?: number;
-  presupuesto?: number;
-  montoTotal?: number;
-  adminConsorcio?: { _id: string; nombre: string; email?: string } | string;
+  precio?: number;
+  administradorConsorcio?: { _id: string; nombre: string; email?: string } | string;
   tecnicos?: Array<{ _id: string; nombre: string } | string>;
   createdAt?: string;
 }
 
 const ESTADO_LABELS: Record<string, { label: string; cls: string }> = {
-  presupuesto: { label: 'Presupuesto', cls: 'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200' },
-  pendiente_confirmacion: { label: 'Pend. confirmación', cls: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200' },
-  confirmada: { label: 'Confirmada', cls: 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-200' },
+  presupuesto: { label: 'Pend. confirmación', cls: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200' },
+  confirmado: { label: 'Confirmada', cls: 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-200' },
+  pendiente: { label: 'Pendiente', cls: 'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200' },
   en_progreso: { label: 'En progreso', cls: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-200' },
-  finalizada: { label: 'Finalizada', cls: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200' },
-  pendiente_pago: { label: 'Pend. pago', cls: 'bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-200' },
-  facturada: { label: 'Facturada', cls: 'bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-200' },
-  pagada: { label: 'Pagada', cls: 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200' },
+  completada: { label: 'Finalizada', cls: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200' },
+  PENDIENTE_PAGO: { label: 'Pend. pago', cls: 'bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-200' },
+  FACTURADO: { label: 'Facturada', cls: 'bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-200' },
+  PAGADO: { label: 'Pagada', cls: 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200' },
   cancelada: { label: 'Cancelada', cls: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-200' },
 };
+
+// Estados reales de TareaConsorcio agrupados como los muestra el tablero
+const PEND_CONFIRMACION = ['presupuesto'];
+const ACTIVAS = ['confirmado', 'pendiente', 'en_progreso'];
+const FINALIZADAS = ['completada'];
+const PEND_PAGO = ['PENDIENTE_PAGO', 'FACTURADO'];
+const PAGADAS = ['PAGADO'];
 
 const formatARS = (n: number) =>
   new Intl.NumberFormat('es-AR', {
@@ -51,7 +53,7 @@ const formatARS = (n: number) =>
   }).format(n || 0);
 
 const getMonto = (t: TareaConsorcioItem): number =>
-  Number(t.precioTotal ?? t.montoTotal ?? t.presupuesto ?? 0) || 0;
+  Number(t.precio) || 0;
 
 const ConsorcioDashboard: React.FC = () => {
   const [tareas, setTareas] = useState<TareaConsorcioItem[]>([]);
@@ -61,9 +63,8 @@ const ConsorcioDashboard: React.FC = () => {
   const fetchTareas = async () => {
     try {
       setLoading(true);
-      const { data } = await api.get('/tareas-consorcio', { params: { limit: 500 } });
-      const list = Array.isArray(data) ? data : data?.tareas || data?.data || [];
-      setTareas(list);
+      const { tareas: todas } = await fetchTodasTareasConsorcio();
+      setTareas(todas);
     } catch (err) {
       showError(getErrorMessage(err, 'Error al cargar el dashboard de consorcio'));
     } finally {
@@ -83,20 +84,20 @@ const ConsorcioDashboard: React.FC = () => {
     >();
     for (const t of tareas) {
       const id =
-        typeof t.adminConsorcio === 'object' && t.adminConsorcio
-          ? t.adminConsorcio._id
-          : typeof t.adminConsorcio === 'string'
-          ? t.adminConsorcio
+        typeof t.administradorConsorcio === 'object' && t.administradorConsorcio
+          ? t.administradorConsorcio._id
+          : typeof t.administradorConsorcio === 'string'
+          ? t.administradorConsorcio
           : 'sin_asignar';
       const nombre =
-        typeof t.adminConsorcio === 'object' && t.adminConsorcio
-          ? t.adminConsorcio.nombre
+        typeof t.administradorConsorcio === 'object' && t.administradorConsorcio
+          ? t.administradorConsorcio.nombre
           : 'Sin admin consorcio';
       const entry = map.get(id) || { id, nombre, total: 0, pendConf: 0, activas: 0, pendPago: 0 };
       entry.total += 1;
-      if (t.estado === 'pendiente_confirmacion') entry.pendConf += 1;
-      if (t.estado === 'confirmada' || t.estado === 'en_progreso') entry.activas += 1;
-      if (t.estado === 'pendiente_pago' || t.estado === 'facturada') entry.pendPago += 1;
+      if (PEND_CONFIRMACION.includes(t.estado)) entry.pendConf += 1;
+      if (ACTIVAS.includes(t.estado)) entry.activas += 1;
+      if (PEND_PAGO.includes(t.estado)) entry.pendPago += 1;
       map.set(id, entry);
     }
     return Array.from(map.values()).sort((a, b) => b.total - a.total);
@@ -106,10 +107,10 @@ const ConsorcioDashboard: React.FC = () => {
     if (!selectedAdminId) return tareas;
     return tareas.filter((t) => {
       const id =
-        typeof t.adminConsorcio === 'object' && t.adminConsorcio
-          ? t.adminConsorcio._id
-          : typeof t.adminConsorcio === 'string'
-          ? t.adminConsorcio
+        typeof t.administradorConsorcio === 'object' && t.administradorConsorcio
+          ? t.administradorConsorcio._id
+          : typeof t.administradorConsorcio === 'string'
+          ? t.administradorConsorcio
           : 'sin_asignar';
       return id === selectedAdminId;
     });
@@ -121,35 +122,35 @@ const ConsorcioDashboard: React.FC = () => {
       filtered.filter((t) => estados.includes(t.estado)).reduce((acc, t) => acc + getMonto(t), 0);
     return {
       total: filtered.length,
-      pendConf: count(['pendiente_confirmacion']),
-      activas: count(['confirmada', 'en_progreso']),
-      finalizadas: count(['finalizada']),
-      pendPago: count(['pendiente_pago', 'facturada']),
-      pagadas: count(['pagada']),
-      montoPendPago: sum(['pendiente_pago', 'facturada']),
-      montoPagado: sum(['pagada']),
+      pendConf: count(PEND_CONFIRMACION),
+      activas: count(ACTIVAS),
+      finalizadas: count(FINALIZADAS),
+      pendPago: count(PEND_PAGO),
+      pagadas: count(PAGADAS),
+      montoPendPago: sum(PEND_PAGO),
+      montoPagado: sum(PAGADAS),
     };
   }, [filtered]);
 
   const urgentesConfirmacion = useMemo(
-    () => filtered.filter((t) => t.estado === 'pendiente_confirmacion').slice(0, 6),
+    () => filtered.filter((t) => PEND_CONFIRMACION.includes(t.estado)).slice(0, 6),
     [filtered]
   );
 
   const enCurso = useMemo(
-    () => filtered.filter((t) => t.estado === 'en_progreso' || t.estado === 'confirmada').slice(0, 6),
+    () => filtered.filter((t) => ACTIVAS.includes(t.estado)).slice(0, 6),
     [filtered]
   );
 
   const pendientesCobro = useMemo(
-    () => filtered.filter((t) => t.estado === 'pendiente_pago' || t.estado === 'facturada').slice(0, 6),
+    () => filtered.filter((t) => PEND_PAGO.includes(t.estado)).slice(0, 6),
     [filtered]
   );
 
   const renderTaskRow = (t: TareaConsorcioItem) => {
     const st = ESTADO_LABELS[t.estado] || { label: t.estado, cls: 'bg-gray-100 text-gray-700' };
     const adminName =
-      typeof t.adminConsorcio === 'object' && t.adminConsorcio ? t.adminConsorcio.nombre : '';
+      typeof t.administradorConsorcio === 'object' && t.administradorConsorcio ? t.administradorConsorcio.nombre : '';
     return (
       <li
         key={t._id}

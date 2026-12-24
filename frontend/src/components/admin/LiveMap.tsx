@@ -167,8 +167,16 @@ const LiveMap: React.FC = () => {
 
   useEffect(() => {
     loadMap();
-    const id = window.setInterval(() => loadMap(true), POLL_MS);
-    return () => window.clearInterval(id);
+    // Con la pestaña oculta no se consulta; al volver se actualiza en el momento.
+    const refrescar = () => {
+      if (document.visibilityState === 'visible') loadMap(true);
+    };
+    const id = window.setInterval(refrescar, POLL_MS);
+    document.addEventListener('visibilitychange', refrescar);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', refrescar);
+    };
   }, [loadMap]);
 
   const pins: LivePin[] = useMemo(() => {
@@ -237,7 +245,7 @@ const LiveMap: React.FC = () => {
 
   const defaultCenter: [number, number] = [-34.6037, -58.3816];
 
-  const fuenteLabel = (fuente?: string) => {
+  const fuenteLabel = (fuente?: string | null) => {
     switch (fuente) {
       case 'gps':
         return 'GPS en tiempo real';

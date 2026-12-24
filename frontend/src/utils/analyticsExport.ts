@@ -103,7 +103,7 @@ export const exportConsorcioCsv = (
     direccion?: string;
     administradorConsorcio?: { nombre?: string } | string | null;
     tecnicos?: Array<{ nombre?: string } | string>;
-    comprobantePago?: string | null;
+    comprobantePago?: unknown;
     fotos?: unknown[];
   }>,
   filename = 'analisis-consorcio.csv'

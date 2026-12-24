@@ -232,7 +232,7 @@ const TecnicoRecommendPage: React.FC = () => {
       } else if (
         typeof mapLat === 'number' &&
         typeof mapLng === 'number' &&
-        (mapFuente === 'direccion' || mapFuente == null || mapFuente === '')
+        (mapFuente === 'direccion' || !mapFuente)
       ) {
         setCoords({ lat: mapLat, lng: mapLng });
       } else {
