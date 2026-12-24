@@ -552,13 +552,23 @@ exports.getTareasResumen = async (req, res) => {
     const match = {};
     if (!isPrivilegedAdmin(req.user)) {
       match.tecnicos = req.user._id;
-    } else if (req.query.usuario) {
-      match.tecnicos = req.query.usuario;
+    } else if (req.query.usuario && mongoose.Types.ObjectId.isValid(String(req.query.usuario))) {
+      match.tecnicos = new mongoose.Types.ObjectId(String(req.query.usuario));
     }
 
-    const byEstado = await Tarea.aggregate([
-      { $match: match },
-      { $group: { _id: '$estado', count: { $sum: 1 } } },
+    const today = new Date();
+    const ymd = [
+      today.getFullYear(),
+      String(today.getMonth() + 1).padStart(2, '0'),
+      String(today.getDate()).padStart(2, '0'),
+    ].join('-');
+
+    const [byEstado, hoy] = await Promise.all([
+      Tarea.aggregate([
+        { $match: match },
+        { $group: { _id: '$estado', count: { $sum: 1 } } },
+      ]),
+      Tarea.countDocuments({ ...match, fechaEjecucion: ymd }),
     ]);
 
     const counts = {
@@ -574,21 +584,46 @@ exports.getTareasResumen = async (req, res) => {
       counts.total += row.count;
     }
 
-    // Hoy (fechaEjecucion YYYY-MM-DD local del servidor UTC; el front también calcula hoy)
-    const today = new Date();
-    const ymd = [
-      today.getFullYear(),
-      String(today.getMonth() + 1).padStart(2, '0'),
-      String(today.getDate()).padStart(2, '0'),
-    ].join('-');
-    const hoy = await Tarea.countDocuments({ ...match, fechaEjecucion: ymd });
-
     res.json({ success: true, data: { ...counts, hoy } });
   } catch (err) {
     console.error('Error en getTareasResumen:', err);
     res.status(500).json({ message: 'Error al obtener resumen', error: err.message });
   }
 };
+
+/**
+ * Helper compartido: busca 1 tarea con .lean() e hidrata especialidad/proveedor/tecnicos.especialidad
+ * desde catalogCache en memoria (evita 4-5 populates encadenados contra MongoDB Atlas).
+ */
+async function findAndHydrateTarea(filter) {
+  const [tareaRaw, espMap, provMap] = await Promise.all([
+    Tarea.findOne(filter)
+      .populate('tecnicos', 'nombre email telefono color especialidad porcentajeTecnico localidad')
+      .populate('creadoPor', 'nombre email')
+      .lean(),
+    getEspecialidadesMap(),
+    getProveedoresMap(),
+  ]);
+  if (!tareaRaw) return null;
+
+  const tarea = { ...tareaRaw };
+  if (Array.isArray(tarea.tecnicos)) {
+    tarea.tecnicos = tarea.tecnicos.map((t) => {
+      if (t && typeof t === 'object' && t.especialidad) {
+        const esp = espMap.get(String(t.especialidad));
+        return esp ? { ...t, especialidad: esp } : t;
+      }
+      return t;
+    });
+  }
+  if (tarea.especialidad) {
+    tarea.especialidad = espMap.get(String(tarea.especialidad)) || tarea.especialidad;
+  }
+  if (tarea.proveedor) {
+    tarea.proveedor = provMap.get(String(tarea.proveedor)) || tarea.proveedor;
+  }
+  return tarea;
+}
 
 // Obtener tarea individual (optimizado con .lean() + catálogos en caché para reducir round-trips en Atlas)
 exports.getTareaById = async (req, res) => {
@@ -954,11 +989,7 @@ exports.updateTarea = async (req, res) => {
       cambios: cambiosTarea,
     });
 
-    const populated = await Tarea.findById(tarea._id)
-      .populate('tecnicos', 'nombre telefono direccion')
-      .populate('especialidad', 'nombre')
-      .populate('proveedor', 'nombre')
-      .populate('creadoPor', 'nombre');
+    const populated = await findAndHydrateTarea({ _id: tarea._id });
 
     res.json({
       success: true,
@@ -1024,15 +1055,7 @@ exports.getTareaByNumero = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Número requerido' });
     }
 
-    const tarea = await Tarea.findOne({ numero })
-      .populate('especialidad', 'nombre')
-      .populate('proveedor', 'nombre')
-      .populate('creadoPor', 'nombre email')
-      .populate({
-        path: 'tecnicos',
-        select: 'nombre telefono color especialidad localidad',
-        populate: { path: 'especialidad', select: 'nombre' },
-      });
+    const tarea = await findAndHydrateTarea({ numero });
 
     if (!tarea) {
       return res.status(404).json({ success: false, message: 'Tarea no encontrada' });
@@ -1696,15 +1719,7 @@ exports.updateInformeSeguro = async (req, res) => {
       await liq.save();
     }
 
-    const populated = await Tarea.findById(tarea._id)
-      .populate({
-        path: 'tecnicos',
-        select: 'nombre email telefono color especialidad porcentajeTecnico localidad',
-        populate: { path: 'especialidad', select: 'nombre' },
-      })
-      .populate('especialidad', 'nombre')
-      .populate('proveedor', 'nombre')
-      .populate('creadoPor', 'nombre email');
+    const populated = await findAndHydrateTarea({ _id: tarea._id });
 
     res.json({
       success: true,
@@ -1893,15 +1908,7 @@ exports.resolverSeguro = async (req, res) => {
       });
     }
 
-    const populated = await Tarea.findById(tarea._id)
-      .populate({
-        path: 'tecnicos',
-        select: 'nombre email telefono color especialidad porcentajeTecnico localidad',
-        populate: { path: 'especialidad', select: 'nombre' },
-      })
-      .populate('especialidad', 'nombre')
-      .populate('proveedor', 'nombre')
-      .populate('creadoPor', 'nombre email');
+    const populated = await findAndHydrateTarea({ _id: tarea._id });
 
     const populatedLiq = await TareaLiquidacion.findById(liq._id).populate({
       path: 'tarea',
@@ -1978,15 +1985,7 @@ exports.uploadInformeSeguroFotos = async (req, res) => {
     await tarea.save();
     informePhotoAccessCache.invalidatePrefix(`${tarea._id}:`);
 
-    const populated = await Tarea.findById(tarea._id)
-      .populate({
-        path: 'tecnicos',
-        select: 'nombre email telefono color especialidad porcentajeTecnico localidad',
-        populate: { path: 'especialidad', select: 'nombre' },
-      })
-      .populate('especialidad', 'nombre')
-      .populate('proveedor', 'nombre')
-      .populate('creadoPor', 'nombre email');
+    const populated = await findAndHydrateTarea({ _id: tarea._id });
 
     res.json({
       success: true,
@@ -2081,15 +2080,7 @@ exports.deleteInformeSeguroFoto = async (req, res) => {
     await tarea.save();
     informePhotoAccessCache.invalidatePrefix(`${tarea._id}:`);
 
-    const populated = await Tarea.findById(tarea._id)
-      .populate({
-        path: 'tecnicos',
-        select: 'nombre email telefono color especialidad porcentajeTecnico localidad',
-        populate: { path: 'especialidad', select: 'nombre' },
-      })
-      .populate('especialidad', 'nombre')
-      .populate('proveedor', 'nombre')
-      .populate('creadoPor', 'nombre email');
+    const populated = await findAndHydrateTarea({ _id: tarea._id });
 
     res.json({
       success: true,
@@ -2183,15 +2174,7 @@ exports.uploadComprobanteMaterialReal = async (req, res) => {
     tarea.fechaModificacion = new Date();
     await tarea.save();
 
-    const populated = await Tarea.findById(tarea._id)
-      .populate({
-        path: 'tecnicos',
-        select: 'nombre email telefono color especialidad porcentajeTecnico localidad',
-        populate: { path: 'especialidad', select: 'nombre' },
-      })
-      .populate('especialidad', 'nombre')
-      .populate('proveedor', 'nombre')
-      .populate('creadoPor', 'nombre email');
+    const populated = await findAndHydrateTarea({ _id: tarea._id });
 
     res.json({
       success: true,
@@ -2282,15 +2265,7 @@ exports.deleteComprobanteMaterialReal = async (req, res) => {
       await liq.save();
     }
 
-    const populated = await Tarea.findById(tarea._id)
-      .populate({
-        path: 'tecnicos',
-        select: 'nombre email telefono color especialidad porcentajeTecnico localidad',
-        populate: { path: 'especialidad', select: 'nombre' },
-      })
-      .populate('especialidad', 'nombre')
-      .populate('proveedor', 'nombre')
-      .populate('creadoPor', 'nombre email');
+    const populated = await findAndHydrateTarea({ _id: tarea._id });
 
     res.json({
       success: true,
