@@ -27,6 +27,7 @@ import {
 import EmptyCrudState from '../common/EmptyCrudState';
 import AdminPageHeader from '../common/AdminPageHeader';
 import { preventEnterSubmit } from '../../utils/formGuards';
+import ListaBusqueda, { etiquetaPersona } from '../common/ListaBusqueda';
 
 type TareaSeleccionada = {
   _id: string;
@@ -412,25 +413,22 @@ const PagoManualManagement: React.FC<Props> = ({ embedded = false }) => {
                     <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                       Técnico *
                     </label>
-                    <select
-                      data-sepi-target="pagos-tecnico"
-                      required
+                    <ListaBusqueda
+                      sepiTarget="pagos-tecnico"
                       value={formData.tecnico}
-                      onChange={(e) => {
-                        setFormData({ ...formData, tecnico: e.target.value });
+                      onChange={(tecnicoId) => {
+                        setFormData({ ...formData, tecnico: tecnicoId });
                         setTareaSearch('');
                         setTareaSuggestions([]);
                         setShowSuggestions(false);
                       }}
-                      className="block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
-                    >
-                      <option value="">Seleccionar técnico</option>
-                      {tecnicos.map((t) => (
-                        <option key={t._id} value={t._id}>
-                          {t.nombre}
-                        </option>
-                      ))}
-                    </select>
+                      placeholder="Buscar técnico por nombre"
+                      emptyLabel="Seleccionar técnico"
+                      options={tecnicos.map((t) => ({
+                        value: t._id,
+                        label: etiquetaPersona(t) || t.nombre,
+                      }))}
+                    />
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">

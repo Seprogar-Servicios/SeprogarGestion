@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useAppSelector } from '../../store';
 import type { TaskFilters, User } from '../../types';
 import { isAdminRole } from '../../utils/roles';
+import ListaBusqueda from '../common/ListaBusqueda';
 
 interface TasksFilterProps {
   filters: TaskFilters;
@@ -80,14 +81,15 @@ const TasksFilter: React.FC<TasksFilterProps> = ({ filters, onFiltersChange }) =
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                 Técnico asignado
               </label>
-              <select
+              <ListaBusqueda
+                compact
                 value={tecnico}
-                onChange={(e) => {
-                  setTecnico(e.target.value);
+                onChange={(tecnicoId) => {
+                  setTecnico(tecnicoId);
                   // Técnico elegido → histórico de ese técnico (sin ventana de 3 semanas)
                   const newFilters: TaskFilters = { ...filters };
-                  if (e.target.value) {
-                    newFilters.tecnico = e.target.value;
+                  if (tecnicoId) {
+                    newFilters.tecnico = tecnicoId;
                     newFilters.ventana = 'none';
                     delete newFilters.fechaDesde;
                     delete newFilters.fechaHasta;
@@ -98,21 +100,19 @@ const TasksFilter: React.FC<TasksFilterProps> = ({ filters, onFiltersChange }) =
                     newFilters.upcomingFilter = 'day';
                   }
 
-                  if (fechaDesde && !e.target.value) {
+                  if (fechaDesde && !tecnicoId) {
                     newFilters.fechaDesde = fechaDesde;
                   }
 
                   onFiltersChange(newFilters);
                 }}
-                className="w-full border border-gray-300 dark:border-gray-600 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
-              >
-                <option value="">Todos los técnicos</option>
-                {tecnicos.map((tecnico) => (
-                  <option key={tecnico._id} value={tecnico._id}>
-                    {tecnico.nombre}
-                  </option>
-                ))}
-              </select>
+                placeholder="Buscar técnico por nombre"
+                emptyLabel="Todos los técnicos"
+                options={tecnicos.map((item) => ({
+                  value: item._id,
+                  label: item.nombre,
+                }))}
+              />
             </div>
           )}
 

@@ -8,6 +8,7 @@ import api from '../../config/api';
 import AdminPageHeader from '../common/AdminPageHeader';
 import { showError, showSuccess } from '../../utils/toastUtils';
 import InformeFinancieroMaestro from './InformeFinancieroMaestro';
+import ListaBusqueda from '../common/ListaBusqueda';
 
 const currencyFormatter = new Intl.NumberFormat('es-AR', {
   style: 'currency',
@@ -237,19 +238,11 @@ const Liquidaciones: React.FC = () => {
     [users]
   );
 
-  useEffect(() => {
-    if (!filterTecnico && tecnicos.length > 0) {
-      setFilterTecnico(tecnicos[0]);
-    }
-  }, [tecnicos, filterTecnico]);
-
   const handleResetFilters = () => {
     setFilterMes('');
     setFilterSeguro('');
     setShowCalculoMensual(false);
-    if (tecnicos.length > 0) {
-      setFilterTecnico(tecnicos[0]);
-    }
+    setFilterTecnico('');
   };
 
   const segurosDisponibles = useMemo(() => {
@@ -790,23 +783,17 @@ const Liquidaciones: React.FC = () => {
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
               Técnico
             </label>
-            <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                <Filter className="h-4 w-4 text-gray-400" />
-              </div>
-              <select
-                value={filterTecnico}
-                onChange={(e) => setFilterTecnico(e.target.value)}
-                className="block w-full pl-10 pr-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
-              >
-                <option value="">Todos los técnicos</option>
-                {tecnicos.map((tecnico) => (
-                  <option key={tecnico} value={tecnico}>
-                    {tecnico}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <ListaBusqueda
+              compact
+              value={filterTecnico}
+              onChange={setFilterTecnico}
+              placeholder="Buscar técnico por nombre"
+              emptyLabel="Todos los técnicos"
+              options={tecnicos.map((tecnico) => ({
+                value: tecnico,
+                label: tecnico,
+              }))}
+            />
           </div>
           <div className="flex-1 w-full">
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">

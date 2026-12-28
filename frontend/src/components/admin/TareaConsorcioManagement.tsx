@@ -14,6 +14,7 @@ import AddressAutocomplete from '../common/AddressAutocomplete';
 import AuthFileImage, { openAuthenticatedFile } from '../common/AuthFileImage';
 import { isAdminRole } from '../../utils/roles';
 import { detallePathForRole, formatPresupuesto } from '../../utils/consorcioBudget';
+import ListaBusqueda, { etiquetaPersona } from '../common/ListaBusqueda';
 
 type AdminConsorcioRef = TareaConsorcio['administradorConsorcio'] | string | null | undefined;
 
@@ -1797,37 +1798,20 @@ const TareaConsorcioManagement: React.FC = () => {
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
                   Seleccionar Técnicos
                 </label>
-                <div className="space-y-2 max-h-60 overflow-y-auto">
-                  {users
-                    .filter(user => user.rol === 'usuario')
-                    .map(technician => (
-                      <label
-                        key={technician._id}
-                        className="flex items-center p-3 border border-gray-200 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 cursor-pointer"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={selectedTechnicians.includes(technician._id)}
-                          onChange={(e) => {
-                            if (e.target.checked) {
-                              setSelectedTechnicians([...selectedTechnicians, technician._id]);
-                            } else {
-                              setSelectedTechnicians(selectedTechnicians.filter(id => id !== technician._id));
-                            }
-                          }}
-                          className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
-                        />
-                        <div className="ml-3">
-                          <p className="font-medium text-gray-900 dark:text-white">
-                            {technician.nombre} {technician.apellido}
-                          </p>
-                          <p className="text-sm text-gray-500 dark:text-gray-400">
-                            {technician.email}
-                          </p>
-                        </div>
-                      </label>
-                    ))}
-                </div>
+                <ListaBusqueda
+                  multiple
+                  value={selectedTechnicians}
+                  onChange={setSelectedTechnicians}
+                  placeholder="Buscar técnico por nombre"
+                  listClassName="max-h-60"
+                  options={users
+                    .filter((user) => user.rol === 'usuario')
+                    .map((technician) => ({
+                      value: technician._id,
+                      label: etiquetaPersona(technician) || technician.nombre,
+                      detalle: technician.email,
+                    }))}
+                />
               </div>
             </div>
             
@@ -1882,36 +1866,19 @@ const TareaConsorcioManagement: React.FC = () => {
                   <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                     Seleccionar Técnicos
                   </label>
-                  <div className="border border-gray-300 dark:border-gray-600 rounded-lg p-3 max-h-64 overflow-y-auto">
-                    {tecnicoUsers.length > 0 ? (
-                      tecnicoUsers.map(tecnico => (
-                        <label key={tecnico._id} className="flex items-center p-3 border border-gray-200 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={editTecnicosSelected.includes(tecnico._id)}
-                            onChange={(e) => {
-                              if (e.target.checked) {
-                                setEditTecnicosSelected([...editTecnicosSelected, tecnico._id]);
-                              } else {
-                                setEditTecnicosSelected(editTecnicosSelected.filter(id => id !== tecnico._id));
-                              }
-                            }}
-                            className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
-                          />
-                          <div className="ml-3">
-                            <p className="font-medium text-gray-900 dark:text-white">
-                              {tecnico.nombre}
-                            </p>
-                            <p className="text-sm text-gray-500 dark:text-gray-400">
-                              {tecnico.email}
-                            </p>
-                          </div>
-                        </label>
-                      ))
-                    ) : (
-                      <p className="text-sm text-gray-500">No hay técnicos disponibles</p>
-                    )}
-                  </div>
+                  <ListaBusqueda
+                    multiple
+                    value={editTecnicosSelected}
+                    onChange={setEditTecnicosSelected}
+                    placeholder="Buscar técnico por nombre"
+                    listClassName="max-h-64"
+                    emptyText="No hay técnicos disponibles"
+                    options={tecnicoUsers.map((tecnico) => ({
+                      value: tecnico._id,
+                      label: etiquetaPersona(tecnico) || tecnico.nombre,
+                      detalle: tecnico.email,
+                    }))}
+                  />
                 </div>
 
                 {editTecnicosSelected.length > 0 && (

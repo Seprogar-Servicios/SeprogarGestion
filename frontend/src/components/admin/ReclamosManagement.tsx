@@ -1,7 +1,7 @@
 import { getErrorMessage } from '../../utils/errorMessage';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AlertTriangle, CheckCircle2, Clock, Pencil, Plus, RefreshCw, Search, ShieldAlert, Trash2, X } from 'lucide-react';
-import { format, subMonths } from 'date-fns';
 import api from '../../config/api';
 import { preventEnterSubmit } from '../../utils/formGuards';
 import { showError, showSuccess } from '../../utils/toastUtils';
@@ -14,7 +14,11 @@ import {
 } from '../../utils/cuentaCliente';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { fetchUsers } from '../../store/slices/usersSlice';
-import { fetchTasks } from '../../store/slices/tasksSlice';
+
+const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const etiquetaTarea = (t: Pick<Task, 'numero' | 'titulo' | 'cliente'>) =>
+  `#${t.numero || ''} · ${t.titulo || 'Sin título'} · ${t.cliente || 's/cliente'}`;
 
 const emptyForm = {
   tarea: '',
@@ -33,7 +37,6 @@ type EstadoPantalla = ReclamoEstado | 'en_analisis' | 'cerrado';
 const ReclamosManagement: React.FC = () => {
   const dispatch = useAppDispatch();
   const { users } = useAppSelector((s) => s.users);
-  const { tasks } = useAppSelector((s) => s.tasks);
 
   const [reclamos, setReclamos] = useState<Reclamo[]>([]);
   const [loading, setLoading] = useState(true);
@@ -42,7 +45,12 @@ const ReclamosManagement: React.FC = () => {
   const [showModal, setShowModal] = useState(false);
   const [editing, setEditing] = useState<Reclamo | null>(null);
   const [form, setForm] = useState(emptyForm);
-  const [modalCatalogLoaded, setModalCatalogLoaded] = useState(false);
+  const [tareaQuery, setTareaQuery] = useState('');
+  const [tareaResults, setTareaResults] = useState<Task[]>([]);
+  const [tareaSearching, setTareaSearching] = useState(false);
+  const [tareaLabel, setTareaLabel] = useState('');
+  const [tecnicoQuery, setTecnicoQuery] = useState('');
+  const busquedaTareaRef = useRef(0);
 
   const tecnicos = useMemo(
     () =>
@@ -51,6 +59,14 @@ const ReclamosManagement: React.FC = () => {
       ),
     [users]
   );
+
+  const tecnicosVisibles = useMemo(() => {
+    const q = tecnicoQuery.trim().toLowerCase();
+    if (!q) return tecnicos;
+    return tecnicos.filter(
+      (u) => form.tecnicos.includes(u._id) || (u.nombre || '').toLowerCase().includes(q)
+    );
+  }, [tecnicos, tecnicoQuery, form.tecnicos]);
 
   const load = async () => {
     setLoading(true);
@@ -69,31 +85,60 @@ const ReclamosManagement: React.FC = () => {
     if (users.length === 0) dispatch(fetchUsers());
   }, [dispatch, users.length]);
 
-  // Cargar tareas solo cuando el usuario abre el modal (evita bajar 500 tareas al solo ver la lista)
-  const ensureModalTasks = () => {
-    if (modalCatalogLoaded) return;
-    setModalCatalogLoaded(true);
-    dispatch(
-      fetchTasks({
-        fechaDesde: format(subMonths(new Date(), 12), 'yyyy-MM-dd'),
-        fechaHasta: format(new Date(), 'yyyy-MM-dd'),
-        limit: 500,
-      })
-    );
+  useEffect(() => {
+    if (!showModal || form.tarea) return;
+    const term = tareaQuery.trim().replace(/^#+/, '').trim();
+    if (term.length < 1) {
+      setTareaResults([]);
+      setTareaSearching(false);
+      return;
+    }
+    const pedido = ++busquedaTareaRef.current;
+    setTareaSearching(true);
+    const timer = window.setTimeout(async () => {
+      const escaped = escapeRegex(term);
+      try {
+        const params: Record<string, string | number> = { limit: 12, page: 1 };
+        if (term.length >= 2) params.q = escaped;
+        else params.numero = escaped;
+        const res = await api.get<{ data: Task[] }>('/tareas', { params });
+        if (pedido !== busquedaTareaRef.current) return;
+        setTareaResults(Array.isArray(res.data?.data) ? res.data.data : []);
+      } catch {
+        if (pedido !== busquedaTareaRef.current) return;
+        setTareaResults([]);
+      } finally {
+        if (pedido === busquedaTareaRef.current) setTareaSearching(false);
+      }
+    }, 280);
+    return () => window.clearTimeout(timer);
+  }, [tareaQuery, showModal, form.tarea]);
+
+  const resetTareaBusqueda = () => {
+    setTareaQuery('');
+    setTareaResults([]);
+    setTareaSearching(false);
+    setTareaLabel('');
+    setTecnicoQuery('');
   };
 
   const openCreate = () => {
-    ensureModalTasks();
     setEditing(null);
     setForm(emptyForm);
+    resetTareaBusqueda();
     setShowModal(true);
   };
 
   const openEdit = (r: Reclamo) => {
-    ensureModalTasks();
     setEditing(r);
     const tareaId =
       typeof r.tarea === 'object' && r.tarea ? r.tarea._id : (r.tarea as string) || '';
+    resetTareaBusqueda();
+    if (typeof r.tarea === 'object' && r.tarea) {
+      setTareaLabel(etiquetaTarea(r.tarea));
+    } else if (tareaId) {
+      setTareaLabel('Tarea vinculada');
+    }
     setForm({
       tarea: tareaId,
       cliente: r.cliente || '',
@@ -109,15 +154,24 @@ const ReclamosManagement: React.FC = () => {
     setShowModal(true);
   };
 
-  const onSelectTarea = (taskId: string) => {
-    const task = (tasks as Task[]).find((t) => t._id === taskId);
+  const onSelectTarea = (task: Task) => {
     setForm((prev) => ({
       ...prev,
-      tarea: taskId,
-      cliente: task?.cliente || prev.cliente,
-      cuentaCliente: (task?.cuentaCliente as any) || prev.cuentaCliente,
-      tecnicos: task?.tecnicos?.map((t) => (typeof t === 'object' ? t._id : String(t))) || prev.tecnicos,
+      tarea: task._id,
+      cliente: task.cliente || prev.cliente,
+      cuentaCliente: (task.cuentaCliente as any) || prev.cuentaCliente,
+      tecnicos: task.tecnicos?.map((t) => (typeof t === 'object' ? t._id : String(t))) || prev.tecnicos,
     }));
+    setTareaLabel(etiquetaTarea(task));
+    setTareaQuery('');
+    setTareaResults([]);
+  };
+
+  const quitarTarea = () => {
+    setForm((prev) => ({ ...prev, tarea: '' }));
+    setTareaLabel('');
+    setTareaQuery('');
+    setTareaResults([]);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -382,32 +436,64 @@ const ReclamosManagement: React.FC = () => {
         )}
       </div>
 
-      {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-3 sm:p-6 bg-black/40">
-          <div className="w-full max-w-2xl lg:max-w-4xl xl:max-w-5xl 2xl:max-w-6xl bg-white dark:bg-gray-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xl">
-            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 dark:border-slate-700">
+      {showModal && createPortal(
+        <div className="fixed inset-0 z-[80] flex items-center justify-center p-3 sm:p-6 bg-black/50 backdrop-blur-sm">
+          <div className="w-full max-w-2xl max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-3rem)] flex flex-col overflow-hidden bg-white dark:bg-gray-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xl">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 dark:border-slate-700 shrink-0">
               <h3 className="font-semibold text-slate-900 dark:text-white">
                 {editing ? 'Editar reclamo' : 'Nuevo reclamo'}
               </h3>
-              <button type="button" onClick={() => setShowModal(false)}>
+              <button type="button" onClick={() => setShowModal(false)} aria-label="Cerrar">
                 <X className="h-5 w-5 text-slate-400" />
               </button>
             </div>
-            <form onSubmit={handleSubmit} onKeyDown={preventEnterSubmit} className="p-5 space-y-3">
+            <form onSubmit={handleSubmit} onKeyDown={preventEnterSubmit} className="flex min-h-0 flex-1 flex-col">
+              <div className="min-h-0 flex-1 overflow-y-auto p-5 space-y-3">
               <div>
                 <label className="text-xs text-slate-500">Tarea (opcional)</label>
-                <select
-                  value={form.tarea}
-                  onChange={(e) => onSelectTarea(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-600 dark:bg-gray-700 text-sm py-2 px-2"
-                >
-                  <option value="">Sin vincular</option>
-                  {(Array.isArray(tasks) ? tasks : []).slice(0, 400).map((t: Task) => (
-                    <option key={t._id} value={t._id}>
-                      #{t.numero} · {t.titulo} · {t.cliente || 's/cliente'}
-                    </option>
-                  ))}
-                </select>
+                {form.tarea ? (
+                  <div className="mt-1 flex items-center gap-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-gray-700/60 px-3 py-2">
+                    <span className="min-w-0 flex-1 truncate text-sm text-slate-800 dark:text-slate-100">{tareaLabel}</span>
+                    <button
+                      type="button"
+                      onClick={quitarTarea}
+                      className="shrink-0 text-xs font-medium text-slate-500 hover:text-slate-800 dark:hover:text-white"
+                    >
+                      Quitar
+                    </button>
+                  </div>
+                ) : (
+                  <div className="relative mt-1">
+                    <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                    <input
+                      value={tareaQuery}
+                      onChange={(e) => setTareaQuery(e.target.value)}
+                      placeholder="Buscar por número o título. Ej: 364707 o #364707"
+                      autoComplete="off"
+                      className="w-full rounded-lg border border-slate-300 dark:border-slate-600 dark:bg-gray-700 py-2 pl-9 pr-3 text-sm"
+                    />
+                    {tareaQuery.trim().replace(/^#+/, '').trim().length > 0 && (
+                      <div className="mt-1 max-h-48 overflow-y-auto rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-800 shadow-sm">
+                        {tareaSearching ? (
+                          <p className="px-3 py-2 text-xs text-slate-500">Buscando…</p>
+                        ) : tareaResults.length === 0 ? (
+                          <p className="px-3 py-2 text-xs text-slate-500">No hay tareas con ese número o título.</p>
+                        ) : (
+                          tareaResults.map((t) => (
+                            <button
+                              key={t._id}
+                              type="button"
+                              onClick={() => onSelectTarea(t)}
+                              className="block w-full px-3 py-2 text-left text-sm text-slate-800 hover:bg-sky-50 dark:text-slate-100 dark:hover:bg-slate-700"
+                            >
+                              {etiquetaTarea(t)}
+                            </button>
+                          ))
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
@@ -473,23 +559,57 @@ const ReclamosManagement: React.FC = () => {
               </div>
               <div>
                 <label className="text-xs text-slate-500">Técnicos (opcional)</label>
-                <select
-                  multiple
-                  value={form.tecnicos}
-                  onChange={(e) =>
-                    setForm({
-                      ...form,
-                      tecnicos: Array.from(e.target.selectedOptions, (o) => o.value),
+                <div className="relative mt-1">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <input
+                    value={tecnicoQuery}
+                    onChange={(e) => setTecnicoQuery(e.target.value)}
+                    placeholder="Buscar técnico por nombre"
+                    autoComplete="off"
+                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 dark:bg-gray-700 py-2 pl-9 pr-3 text-sm"
+                  />
+                </div>
+                <div className="mt-2 max-h-40 overflow-y-auto rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-gray-700/40">
+                  {tecnicosVisibles.length === 0 ? (
+                    <p className="px-3 py-3 text-xs text-slate-500">
+                      {tecnicos.length === 0 ? 'No hay técnicos cargados.' : 'No hay técnicos con ese nombre.'}
+                    </p>
+                  ) : (
+                    tecnicosVisibles.map((u: User) => {
+                      const marcado = form.tecnicos.includes(u._id);
+                      return (
+                        <label
+                          key={u._id}
+                          className={`flex cursor-pointer items-center gap-3 px-3 py-2 text-sm ${
+                            marcado
+                              ? 'bg-sky-50 text-sky-900 dark:bg-sky-900/30 dark:text-sky-100'
+                              : 'text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-700'
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={marcado}
+                            onChange={() =>
+                              setForm((prev) => ({
+                                ...prev,
+                                tecnicos: marcado
+                                  ? prev.tecnicos.filter((id) => id !== u._id)
+                                  : [...prev.tecnicos, u._id],
+                              }))
+                            }
+                            className="h-4 w-4 shrink-0 rounded border-slate-300 text-blue-600"
+                          />
+                          <span className="min-w-0 truncate">{u.nombre}</span>
+                        </label>
+                      );
                     })
-                  }
-                  className="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-600 dark:bg-gray-700 text-sm py-1.5 min-h-[80px]"
-                >
-                  {tecnicos.map((u: User) => (
-                    <option key={u._id} value={u._id}>
-                      {u.nombre}
-                    </option>
-                  ))}
-                </select>
+                  )}
+                </div>
+                {form.tecnicos.length > 0 && (
+                  <p className="mt-1 text-[11px] text-slate-500">
+                    {form.tecnicos.length} seleccionado{form.tecnicos.length === 1 ? '' : 's'}
+                  </p>
+                )}
               </div>
               <div>
                 <label className="text-xs text-slate-500">Fecha</label>
@@ -509,7 +629,8 @@ const ReclamosManagement: React.FC = () => {
                   className="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-600 dark:bg-gray-700 text-sm py-2 px-2"
                 />
               </div>
-              <div className="flex justify-end gap-2 pt-2">
+              </div>
+              <div className="flex shrink-0 justify-end gap-2 border-t border-slate-200 dark:border-slate-700 px-5 py-3">
                 <button
                   type="button"
                   onClick={() => setShowModal(false)}
@@ -526,7 +647,8 @@ const ReclamosManagement: React.FC = () => {
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

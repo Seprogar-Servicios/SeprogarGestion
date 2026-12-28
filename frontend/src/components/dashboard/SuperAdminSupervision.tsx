@@ -19,6 +19,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import { showError } from '../../utils/toastUtils';
+import ListaBusqueda from '../common/ListaBusqueda';
 
 interface ActividadItem {
   _id: string;
@@ -502,21 +503,21 @@ const SuperAdminSupervision: React.FC<Props> = ({ categoria }) => {
 
       {/* Barra de filtros limpia */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-        <select
+        <ListaBusqueda
+          compact
           value={actorId}
-          onChange={(e) => {
-            setActorId(e.target.value);
+          onChange={(id) => {
+            setActorId(id);
             setPage(1);
           }}
-          className="px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800 text-sm text-slate-900 dark:text-white shadow-sm"
-        >
-          <option value="">{isAdminView ? 'Todos los admins' : 'Todos los técnicos'}</option>
-          {actores.map((a) => (
-            <option key={a._id} value={a._id}>
-              {a.nombre}
-            </option>
-          ))}
-        </select>
+          placeholder={isAdminView ? 'Buscar admin por nombre' : 'Buscar técnico por nombre'}
+          emptyLabel={isAdminView ? 'Todos los admins' : 'Todos los técnicos'}
+          inputClassName="rounded-xl py-2.5 shadow-sm border-slate-200 dark:border-slate-700"
+          options={actores.map((a) => ({
+            value: a._id,
+            label: a.nombre,
+          }))}
+        />
 
         <select
           value={modulo}

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { FileText, Plus, X, User, Calendar } from 'lucide-react';
+import { FileText, Plus, X, Calendar } from 'lucide-react';
 import { useSelector } from 'react-redux';
 import ReciboForm from './ReciboForm';
 import RecibosList from './RecibosList';
@@ -8,6 +8,7 @@ import { fetchRecibos } from '../../../store/slices/recibosSlice';
 import { fetchUsers } from '../../../store/slices/usersSlice';
 import type { RootState } from '../../../store';
 import AdminPageHeader from '../../common/AdminPageHeader';
+import ListaBusqueda from '../../common/ListaBusqueda';
 
 const RecibosAdmin: React.FC = () => {
   const [selectedTecnico, setSelectedTecnico] = useState('');
@@ -59,22 +60,18 @@ const RecibosAdmin: React.FC = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <label htmlFor="tecnico-filter" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Filtrar por Técnico</label>
-            <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                <User className="h-4 w-4 text-gray-400" />
-              </div>
-              <select
-                id="tecnico-filter"
-                value={selectedTecnico}
-                onChange={(e) => setSelectedTecnico(e.target.value)}
-                className="block w-full pl-10 pr-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
-              >
-                <option value="">Todos los técnicos</option>
-                {tecnicos.map(tecnico => (
-                  <option key={tecnico._id} value={tecnico._id}>{tecnico.nombre}</option>
-                ))}
-              </select>
-            </div>
+            <ListaBusqueda
+              compact
+              id="tecnico-filter"
+              value={selectedTecnico}
+              onChange={setSelectedTecnico}
+              placeholder="Buscar técnico por nombre"
+              emptyLabel="Todos los técnicos"
+              options={tecnicos.map((tecnico) => ({
+                value: tecnico._id,
+                label: tecnico.nombre,
+              }))}
+            />
           </div>
           <div>
             <label htmlFor="periodo-filter" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Filtrar por Mes</label>

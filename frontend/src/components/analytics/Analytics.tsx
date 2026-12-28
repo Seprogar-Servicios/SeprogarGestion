@@ -38,6 +38,7 @@ import {
 import { format, subMonths } from 'date-fns';
 import { useSearchParams } from 'react-router-dom';
 import { isAdminRole } from '../../utils/roles';
+import ListaBusqueda from '../common/ListaBusqueda';
 import {
   buildDataCoverage,
   buildFinancialSummary,
@@ -647,20 +648,17 @@ const Analytics: React.FC = () => {
               </div>
               <div>
                 <label className="text-xs text-slate-500 mb-2 block">Técnicos</label>
-                <select
+                <ListaBusqueda
+                  compact
                   multiple
                   value={userFilter}
-                  onChange={(e) =>
-                    setUserFilter(Array.from(e.target.selectedOptions, (o) => o.value))
-                  }
-                  className="w-full rounded-lg border border-slate-300 dark:border-slate-600 dark:bg-gray-700 text-sm py-1.5 min-h-[72px]"
-                >
-                  {tecnicos.map((u) => (
-                    <option key={u._id} value={u._id}>
-                      {u.nombre}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setUserFilter}
+                  placeholder="Buscar técnico por nombre"
+                  options={tecnicos.map((u) => ({
+                    value: u._id,
+                    label: u.nombre,
+                  }))}
+                />
               </div>
             </div>
           </div>

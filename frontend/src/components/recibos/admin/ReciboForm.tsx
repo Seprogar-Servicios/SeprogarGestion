@@ -7,8 +7,9 @@ import { fetchMotivosPago } from '../../../store/slices/motivoPagoSlice';
 import { createRecibo } from '../../../store/slices/recibosSlice';
 import { useAppDispatch } from '../../../store';
 import { showSuccess, showError } from '../../../utils/toastUtils';
-import { Upload, User, Calendar, FileText, X, Loader2, Tag } from 'lucide-react';
+import { Upload, Calendar, FileText, X, Loader2, Tag } from 'lucide-react';
 import { preventEnterSubmit } from '../../../utils/formGuards';
+import ListaBusqueda, { etiquetaPersona } from '../../common/ListaBusqueda';
 
 interface ReciboFormProps {
   onSuccess: () => void;
@@ -101,26 +102,18 @@ const ReciboForm: React.FC<ReciboFormProps> = ({ onSuccess }) => {
           <label htmlFor="tecnico" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
             Técnico
           </label>
-          <div className="relative rounded-md shadow-sm">
-            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-              <User className="h-5 w-5 text-gray-400" />
-            </div>
-            <select
-              data-sepi-target="recibos-tecnico"
-              id="tecnico"
-              value={tecnico}
-              onChange={(e) => setTecnico(e.target.value)}
-              className="block w-full pl-10 pr-3 py-2 text-base border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm dark:bg-gray-700 dark:text-white"
-              required
-            >
-              <option value="">Seleccionar técnico</option>
-              {tecnicos.map((t: any) => (
-                <option key={t._id} value={t._id}>
-                  {t.nombre} {t.apellido}
-                </option>
-              ))}
-            </select>
-          </div>
+          <ListaBusqueda
+            id="tecnico"
+            sepiTarget="recibos-tecnico"
+            value={tecnico}
+            onChange={setTecnico}
+            placeholder="Buscar técnico por nombre"
+            emptyLabel="Seleccionar técnico"
+            options={tecnicos.map((t: any) => ({
+              value: t._id,
+              label: etiquetaPersona(t) || t.nombre,
+            }))}
+          />
         </div>
 
         <div>

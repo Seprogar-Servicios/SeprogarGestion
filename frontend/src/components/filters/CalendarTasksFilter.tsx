@@ -4,6 +4,7 @@ import type { TaskFilters } from '../../types';
 import { useAppSelector, useAppDispatch } from '../../store';
 import { fetchUsers } from '../../store/slices/usersSlice';
 import { isAdminRole } from '../../utils/roles';
+import ListaBusqueda from '../common/ListaBusqueda';
 
 interface CalendarTasksFilterProps {
   filters: TaskFilters;
@@ -127,18 +128,18 @@ const CalendarTasksFilter: React.FC<CalendarTasksFilterProps> = ({
                 <User className="h-3 w-3" />
                 Técnico
               </label>
-              <select
+              <ListaBusqueda
+                compact
                 value={selectedTecnico}
-                onChange={(e) => setSelectedTecnico(e.target.value)}
-                className="w-full rounded-md border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 py-1 px-2 text-xs text-slate-900 dark:text-white focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
-              >
-                <option value="">{tecnicos.length > 0 ? 'Todos' : 'Sin técnicos'}</option>
-                {tecnicos.map((tecnico: any) => (
-                  <option key={tecnico._id} value={tecnico._id}>
-                    {tecnico.nombre}
-                  </option>
-                ))}
-              </select>
+                onChange={setSelectedTecnico}
+                placeholder="Buscar técnico por nombre"
+                emptyLabel={tecnicos.length > 0 ? 'Todos' : 'Sin técnicos'}
+                listClassName="max-h-32"
+                options={tecnicos.map((tecnico: any) => ({
+                  value: tecnico._id,
+                  label: tecnico.nombre,
+                }))}
+              />
             </div>
           )}
 
