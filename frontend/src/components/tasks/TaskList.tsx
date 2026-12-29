@@ -17,9 +17,12 @@ import { showSuccess, showError } from '../../utils/toastUtils';
 import { getErrorMessage } from '../../utils/errorMessage';
 import { preventEnterSubmit } from '../../utils/formGuards';
 import AdminPageHeader from '../common/AdminPageHeader';
+import ListaVistaToggle from '../common/ListaVistaToggle';
+import { claseContenedorLista, clasePaginacionLista, useListaVista } from '../../hooks/useListaVista';
 import AddressAutocomplete from '../common/AddressAutocomplete';
 import TecnicoMultiSelect from '../common/TecnicoMultiSelect';
 import { isAdminRole } from '../../utils/roles';
+import { taskStatusBadgeClass, taskStatusBorder, taskStatusLabel } from '../../utils/taskStatus';
 import { compareTasksBySchedule, parseFranjaHoraria } from '../../utils/franjaHoraria';
 import {
   formatTaskLocationWhatsApp,
@@ -59,7 +62,7 @@ const TaskList: React.FC = () => {
   const [showStatusChangeModal, setShowStatusChangeModal] = useState(false);
   const [showWhatsAppPanel, setShowWhatsAppPanel] = useState(false);
   // Define the Status type for better type safety
-  type Status = 'pendiente' | 'en progreso' | 'completada' | 'cancelada';
+  type Status = 'pendiente' | 'en progreso' | 'reprogramada' | 'completada' | 'cancelada';
   
   // State for the new status with explicit type
   const [newStatus, setNewStatus] = useState<Status>('pendiente');
@@ -68,6 +71,7 @@ const TaskList: React.FC = () => {
   const [whatsAppTechQuery, setWhatsAppTechQuery] = useState('');
   const [initialFiltersLoaded, setInitialFiltersLoaded] = useState(false);
   const [showTextExportModal, setShowTextExportModal] = useState(false);
+  const [vistaLista, setVistaLista] = useListaVista('tareas');
   
   // Estados para paginación
   const [currentPage, setCurrentPage] = useState(1);
@@ -77,7 +81,7 @@ const TaskList: React.FC = () => {
   // Helper function to ensure status is in the correct format
   const formatStatusForBackend = (status: string): Status => {
     const lowerStatus = status.toLowerCase();
-    if (['pendiente', 'en progreso', 'completada', 'cancelada'].includes(lowerStatus)) {
+    if (['pendiente', 'en progreso', 'reprogramada', 'completada', 'cancelada'].includes(lowerStatus)) {
       return lowerStatus as Status;
     }
     return 'pendiente'; // Default fallback
@@ -154,7 +158,7 @@ const TaskList: React.FC = () => {
     horaFin: '',
     franja_horaria: '',
     tecnicos: [] as string[],
-    estado: 'pendiente' as 'pendiente' | 'en progreso' | 'completada' | 'cancelada'
+    estado: 'pendiente' as 'pendiente' | 'en progreso' | 'reprogramada' | 'completada' | 'cancelada'
   });
   const [ubicacionCoords, setUbicacionCoords] = useState<{
     lat: number;
@@ -461,7 +465,7 @@ const TaskList: React.FC = () => {
       horaFin,
       franja_horaria: task.franja_horaria || '',
       tecnicos: task.tecnicos ? task.tecnicos.map(t => t._id) : [],
-      estado: task.estado as 'pendiente' | 'en progreso' | 'completada'
+      estado: task.estado
     });
     setUbicacionCoords(
       task.ubicacionDireccion?.lat != null && task.ubicacionDireccion?.lng != null
@@ -1002,6 +1006,7 @@ const TaskList: React.FC = () => {
                 </span>
               )}
             </button>
+            <ListaVistaToggle vista={vistaLista} onChange={setVistaLista} />
           </div>
         </div>
       </div>
@@ -1053,6 +1058,7 @@ const TaskList: React.FC = () => {
                   >
                     <option value="pendiente">Pendiente</option>
                     <option value="en progreso">En progreso</option>
+                    <option value="reprogramada">Reprogramada</option>
                     <option value="completada">Completada</option>
                     <option value="cancelada">Cancelada</option>
                   </select>
@@ -1371,28 +1377,81 @@ const TaskList: React.FC = () => {
         </div>
       ) : (
         // List View — Cards individuales elevadas alineadas al nuevo sistema visual
-        <div className="space-y-3">
-          {currentTasks.map((task) => (
+        <div className={claseContenedorLista(vistaLista)}>
+          {currentTasks.map((task) => vistaLista === 'compacta' ? (
+            <div
+              key={task._id}
+              className="flex items-center gap-2 px-3 py-2 hover:bg-slate-50 dark:hover:bg-slate-700/40"
+              style={{
+                borderLeft: taskStatusBorder(task.estado),
+                opacity: task.estado === 'cancelada' ? 0.78 : 1
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => handleSelectTask(task._id)}
+                className="text-slate-400 hover:text-blue-600 dark:text-slate-400 dark:hover:text-blue-400 p-1 rounded-md cursor-pointer shrink-0"
+                aria-label="Seleccionar tarea"
+              >
+                {selectedTasks.includes(task._id) ? (
+                  <CheckSquare className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                ) : (
+                  <Square className="h-4 w-4" />
+                )}
+              </button>
+              <Link to={`/tasks/${task._id}`} className="flex-1 min-w-0 flex items-center gap-2 sm:gap-3">
+                <span className="text-[11px] font-mono font-semibold px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 whitespace-nowrap">
+                  #{task.numero}
+                </span>
+                <span className="text-sm font-semibold text-slate-900 dark:text-white truncate">{task.titulo}</span>
+                {task.vip ? (
+                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">VIP</span>
+                ) : null}
+                <span className="hidden md:inline text-xs text-slate-500 dark:text-slate-400 truncate max-w-[140px]">{task.cliente || 'Sin cliente'}</span>
+                <span className="hidden lg:inline text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                  {task.fechaEjecucion
+                    ? (() => {
+                        const fecha = new Date(task.fechaEjecucion);
+                        const fechaAjustada = new Date(fecha);
+                        fechaAjustada.setDate(fecha.getDate() + 1);
+                        return fechaAjustada.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+                      })()
+                    : 'Sin fecha'}
+                </span>
+                <span className={`ml-auto inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium whitespace-nowrap ${taskStatusBadgeClass(task.estado)}`}>
+                  {taskStatusLabel(task.estado)}
+                </span>
+              </Link>
+              {isAdminRole(user) && (
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => openEditModal(task)}
+                    className="p-1.5 bg-blue-50 hover:bg-blue-100 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400 rounded-md"
+                    aria-label="Editar tarea"
+                  >
+                    <Edit className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteTask(task._id)}
+                    className="p-1.5 bg-red-50 hover:bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400 rounded-md"
+                    aria-label="Eliminar tarea"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : (
             <div 
               key={task._id} 
-              className="group bg-white dark:bg-gray-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-4 sm:p-5 hover:-translate-y-0.5 hover:border-sky-400/50 transition-all duration-200 relative animate-fadeIn overflow-hidden"
+              className={`group bg-white dark:bg-gray-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-4 sm:p-5 hover:-translate-y-0.5 hover:border-sky-400/50 transition-all duration-200 relative animate-fadeIn overflow-hidden ${vistaLista === 'tarjetas' ? 'h-full flex flex-col' : ''}`}
               id={`task-${task._id}`}
               style={{
                 animationDelay: `${Math.min(currentTasks.indexOf(task) * 30, 240)}ms`,
-                borderLeft: (() => {
-                  const status = String(task.estado || '').toLowerCase().trim();
-                  
-                  if (status.includes('completad')) {
-                    return '4px solid #22c55e'; 
-                  } else if (status.includes('progreso')) {
-                    return '4px solid #3b82f6'; 
-                  } else if (status.includes('cancelad')) {
-                    return '4px solid #ef4444'; 
-                  } else {
-                    return '4px solid #f59e0b'; 
-                  }
-                })(),
-                opacity: String(task.estado || '').toLowerCase().includes('cancelad') ? 0.78 : 1
+                borderLeft: taskStatusBorder(task.estado),
+                opacity: task.estado === 'cancelada' ? 0.78 : 1
               }}
             >
               {/* Checkbox para seleccionar tarea */}
@@ -1413,10 +1472,10 @@ const TaskList: React.FC = () => {
               </div>
               <Link 
                 to={`/tasks/${task._id}`} 
-                className="flex-1 min-w-0 mb-2 md:mb-0 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors cursor-pointer block"
+                className={`flex-1 min-w-0 mb-2 md:mb-0 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors cursor-pointer block ${vistaLista === 'tarjetas' ? 'flex flex-col flex-1' : ''}`}
               >
                 <div className="flex flex-col w-full">
-                  <div className="flex items-start w-full">
+                  <div className={`flex w-full ${vistaLista === 'tarjetas' ? 'flex-col items-stretch' : 'items-start'}`}>
                     {/* Left side - Task info */}
                     <div className="flex-1 min-w-0 pr-8">
                       <div className="flex flex-wrap items-center gap-2 mb-2.5">
@@ -1434,20 +1493,11 @@ const TaskList: React.FC = () => {
                           {task.titulo}
                         </h3>
                         <span
-                          className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium shadow-sm whitespace-nowrap ${
-                            task.estado === 'pendiente'
-                              ? 'bg-gradient-to-r from-yellow-100 to-yellow-200 text-yellow-800 dark:from-yellow-900/70 dark:to-yellow-800/70 dark:text-yellow-200'
-                              : task.estado === 'en progreso'
-                              ? 'bg-gradient-to-r from-blue-100 to-blue-200 text-blue-800 dark:from-blue-900/70 dark:to-blue-800/70 dark:text-blue-200'
-                              : task.estado === 'cancelada'
-                              ? 'bg-gradient-to-r from-red-100 to-red-200 text-red-800 dark:from-red-900/70 dark:to-red-800/70 dark:text-red-200'
-                              : 'bg-gradient-to-r from-green-100 to-green-200 text-green-800 dark:from-green-900/70 dark:to-green-800/70 dark:text-green-200'
-                          }`}
+                          className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium shadow-sm whitespace-nowrap ${taskStatusBadgeClass(task.estado)}`}
                         >
-                          {task.estado === 'pendiente' && 'Pendiente'}
-                          {task.estado === 'en progreso' && 'En Progreso'}
                           {task.estado === 'completada' && <CheckCircle className="h-3 w-3 mr-1" />}
                           {task.estado === 'cancelada' && <XCircle className="h-3 w-3 mr-1" />}
+                          {taskStatusLabel(task.estado)}
                         </span>
                       </div>
                       
@@ -1511,7 +1561,7 @@ const TaskList: React.FC = () => {
                     
                     {/* Right side - Action buttons */}
                     {isAdminRole(user) && (
-                      <div className="flex items-start space-x-2 ml-4 pt-9 flex-shrink-0">
+                      <div className={`flex items-start space-x-2 flex-shrink-0 ${vistaLista === 'tarjetas' ? 'mt-3 ml-0 pt-0' : 'ml-4 pt-9'}`}>
                         <button
                           onClick={(e) => {
                             e.preventDefault();
@@ -1542,7 +1592,7 @@ const TaskList: React.FC = () => {
             </div>
           ))}
           {/* Controles de paginación */}
-          <div className="flex justify-between items-center p-4 border-t border-gray-200 dark:border-gray-700">
+          <div className={`flex justify-between items-center p-4 border-t border-gray-200 dark:border-gray-700 ${clasePaginacionLista(vistaLista)}`}>
             <div className="flex items-center space-x-2">
               <span className="text-sm text-gray-600 dark:text-gray-400">
                 Página {currentPage} de {Math.max(1, Math.ceil(filteredTasks.length / tasksPerPage))}
@@ -1936,6 +1986,7 @@ const TaskList: React.FC = () => {
                     >
                       <option value="pendiente">Pendiente</option>
                       <option value="en progreso">En Progreso</option>
+                      <option value="reprogramada">Reprogramada</option>
                       <option value="completada">Completada</option>
                       <option value="cancelada">Cancelada</option>
                     </select>

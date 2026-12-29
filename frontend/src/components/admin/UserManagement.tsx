@@ -30,6 +30,8 @@ import { preventEnterSubmit } from '../../utils/formGuards';
 import { sortItemsBy, useSessionSort } from '../../hooks/useSessionSort';
 import { isAdminRole, isSuperAdmin, roleLabel } from '../../utils/roles';
 import AddressAutocomplete from '../common/AddressAutocomplete';
+import ListaVistaToggle from '../common/ListaVistaToggle';
+import { claseContenedorLista, useListaVista } from '../../hooks/useListaVista';
 
 type UserSortKey = 'nombre' | 'email' | 'rol' | 'createdAt';
 
@@ -113,6 +115,7 @@ const UserManagement: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [filterRole, setFilterRole] = useState<'all' | 'super_admin' | 'admin' | 'usuario' | 'adminConsorcio'>('all');
   const [activeTab, setActiveTab] = useState<'approved' | 'pending'>('approved');
+  const [vistaLista, setVistaLista] = useListaVista('usuarios', 'tarjetas');
   const [editingUser, setEditingUser] = useState<User | null>(null);
   const [showEditModal, setShowEditModal] = useState(false);
   const [showRoleChanger, setShowRoleChanger] = useState(false);
@@ -708,6 +711,7 @@ const UserManagement: React.FC = () => {
             onSortKeyChange={setSortKey}
             onToggleDir={toggleDir}
           />
+          <ListaVistaToggle vista={vistaLista} onChange={setVistaLista} />
         </div>
       </div>
 
@@ -716,9 +720,40 @@ const UserManagement: React.FC = () => {
       {activeTab === 'pending' && (
         <div className="space-y-4">
           {pendingUsers && pendingUsers.length > 0 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {sortedPendingUsers.map((pendingUser) => (
-                <div key={pendingUser._id} className="bg-white dark:bg-gray-800 rounded-xl shadow-md overflow-hidden border border-gray-200 dark:border-gray-700 hover:shadow-lg hover:scale-[1.02] transition-all duration-300 transform">
+            <div className={claseContenedorLista(vistaLista)}>
+              {sortedPendingUsers.map((pendingUser) => vistaLista === 'compacta' ? (
+                <div key={pendingUser._id} className="flex flex-col sm:flex-row sm:items-center gap-2 px-3 py-2 hover:bg-slate-50 dark:hover:bg-slate-700/40">
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">{pendingUser.nombre}</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{pendingUser.email}</p>
+                  </div>
+                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300">Pendiente</span>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      onClick={async () => {
+                        try {
+                          await dispatch(approveUser(pendingUser._id)).unwrap();
+                          showSuccess('Usuario aprobado exitosamente');
+                        } catch (error) {
+                          showError(getErrorMessage(error, 'Error al aprobar el usuario'));
+                        }
+                      }}
+                      className="p-1.5 text-slate-400 hover:text-green-500 cursor-pointer"
+                      title="Aprobar usuario"
+                    >
+                      <CheckCircle className="h-4 w-4" />
+                    </button>
+                    <button
+                      onClick={() => handleDeleteUser(pendingUser._id, pendingUser.nombre)}
+                      className="p-1.5 text-slate-400 hover:text-red-500 cursor-pointer"
+                      title="Rechazar usuario"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div key={pendingUser._id} className={`bg-white dark:bg-gray-800 rounded-xl shadow-md overflow-hidden border border-gray-200 dark:border-gray-700 hover:shadow-lg hover:scale-[1.02] transition-all duration-300 transform ${vistaLista === 'tarjetas' ? 'h-full' : ''}`}>
                   <div className="bg-yellow-50 dark:bg-yellow-900/20 px-4 py-3 border-b border-yellow-100 dark:border-yellow-900/30">
                     <div className="flex items-center justify-between">
                       <h3 className="text-sm font-medium text-yellow-800 dark:text-yellow-300">Solicitud Pendiente</h3>
@@ -800,7 +835,7 @@ const UserManagement: React.FC = () => {
       {activeTab === 'approved' && (
         <div className="space-y-4">
           {loading ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className={claseContenedorLista(vistaLista)}>
               {[...Array(6)].map((_, i) => (
                 <div key={i} className="bg-white dark:bg-gray-800 rounded-xl shadow-md overflow-hidden border border-gray-200 dark:border-gray-700">
                   <div className="bg-gray-50 dark:bg-gray-700/30 px-4 py-3 border-b border-gray-100 dark:border-gray-700">
@@ -820,9 +855,46 @@ const UserManagement: React.FC = () => {
               ))}
             </div>
           ) : sortedUsers && sortedUsers.length > 0 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {sortedUsers.map((user) => (
-                <div key={user._id} className="bg-white dark:bg-gray-800 rounded-xl shadow-md overflow-hidden border border-gray-200 dark:border-gray-700 hover:shadow-lg hover:scale-[1.02] transition-all duration-300 transform">
+            <div className={claseContenedorLista(vistaLista)}>
+              {sortedUsers.map((user) => vistaLista === 'compacta' ? (
+                <div key={user._id} className="flex flex-col sm:flex-row sm:items-center gap-2 px-3 py-2 hover:bg-slate-50 dark:hover:bg-slate-700/40">
+                  <div className="flex-1 min-w-0 flex items-center gap-2">
+                    <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">{user.nombre}</p>
+                    {user.rol === 'usuario' && user.color && (
+                      <span className="inline-block h-3 w-3 rounded-full border border-white shadow ring-1 ring-black/10 shrink-0" style={{ backgroundColor: user.color }} title={`Color calendario: ${user.color}`} />
+                    )}
+                    <span className="hidden md:inline text-xs text-slate-500 dark:text-slate-400 truncate">{user.email}</span>
+                  </div>
+                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200 whitespace-nowrap">{roleLabel(user.rol)}</span>
+                  <div className="flex items-center gap-1 shrink-0">
+                    {canManageUser(user) ? (
+                      <>
+                        <button
+                          onClick={() => {
+                            setResetPasswordUserId(user._id);
+                            setShowResetPasswordModal(true);
+                          }}
+                          className="p-1.5 text-slate-400 hover:text-orange-500 cursor-pointer"
+                          title="Blanquear contraseña"
+                        >
+                          <Key className="h-4 w-4" />
+                        </button>
+                        <button onClick={() => openEditModal(user)} className="p-1.5 text-slate-400 hover:text-blue-500 cursor-pointer" title="Editar usuario">
+                          <Edit className="h-4 w-4" />
+                        </button>
+                        {!isProtectedSuperAdmin(user) && (
+                          <button onClick={() => handleDeleteUser(user._id, user.nombre)} className="p-1.5 text-slate-400 hover:text-red-500 cursor-pointer" title="Eliminar usuario">
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        )}
+                      </>
+                    ) : (
+                      <span className="text-xs text-purple-600 dark:text-purple-300 font-medium">Protegido</span>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <div key={user._id} className={`bg-white dark:bg-gray-800 rounded-xl shadow-md overflow-hidden border border-gray-200 dark:border-gray-700 hover:shadow-lg hover:scale-[1.02] transition-all duration-300 transform ${vistaLista === 'tarjetas' ? 'h-full' : ''}`}>
                   <div className={`px-4 py-3 border-b ${
                     user.rol === 'super_admin'
                       ? 'bg-purple-50 dark:bg-purple-900/20 border-purple-100 dark:border-purple-900/30'

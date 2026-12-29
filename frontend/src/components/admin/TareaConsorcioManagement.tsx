@@ -5,7 +5,7 @@ import React, { useEffect, useState, useRef, useCallback, memo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAppSelector, useAppDispatch } from '../../store';
 import { fetchUsers } from '../../store/slices/usersSlice';
-import { Plus, Search, Edit, Trash2, FileText, User, DollarSign, Image, CreditCard, RefreshCw, Users, Eye, X } from 'lucide-react';
+import { Plus, Search, Edit, Trash2, FileText, User, DollarSign, Image, CreditCard, RefreshCw, Users, Eye, X, Calendar, MapPin } from 'lucide-react';
 import type { TareaConsorcio } from '../../types';
 import { showError, showSuccess } from '../../utils/toastUtils';
 import { preventEnterSubmit } from '../../utils/formGuards';
@@ -13,7 +13,9 @@ import AdminPageHeader from '../common/AdminPageHeader';
 import AddressAutocomplete from '../common/AddressAutocomplete';
 import AuthFileImage, { openAuthenticatedFile } from '../common/AuthFileImage';
 import { isAdminRole } from '../../utils/roles';
-import { detallePathForRole, formatPresupuesto } from '../../utils/consorcioBudget';
+import { bordeEstadoConsorcio, detallePathForRole, fechaConsorcioCorta, formatPresupuesto } from '../../utils/consorcioBudget';
+import ListaVistaToggle from '../common/ListaVistaToggle';
+import { claseContenedorLista, useListaVista } from '../../hooks/useListaVista';
 import ListaBusqueda, { etiquetaPersona } from '../common/ListaBusqueda';
 
 type AdminConsorcioRef = TareaConsorcio['administradorConsorcio'] | string | null | undefined;
@@ -125,6 +127,7 @@ const TareaConsorcioManagement: React.FC = () => {
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [tasksPerPage] = useState(10);
+  const [vistaLista, setVistaLista] = useListaVista('consorcio-admin');
   
   // Estados para modales de confirmación y asignación
   const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -713,146 +716,191 @@ const TareaConsorcioManagement: React.FC = () => {
               />
             </div>
           </div>
+          <div className="flex items-end">
+            <ListaVistaToggle vista={vistaLista} onChange={setVistaLista} />
+          </div>
         </div>
       </div>
 
       {/* Lista de Tareas */}
-      <div className="bg-white dark:bg-gray-800 rounded-lg shadow-md overflow-hidden">
-        {loading ? (
-          <div className="p-8 text-center">
-            <RefreshCw className="h-8 w-8 animate-spin mx-auto text-blue-600" />
-            <p className="mt-2 text-gray-600 dark:text-gray-300">Cargando tareas...</p>
-          </div>
-        ) : tasks.length === 0 ? (
-          <div className="p-8 text-center">
-            <FileText className="h-12 w-12 mx-auto text-gray-400 mb-4" />
-            <p className="text-gray-600 dark:text-gray-300">No se encontraron tareas de consorcio</p>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-slate-200 dark:border-slate-700">
-                  <th className="px-4 py-3.5 text-left">Tarea / Dirección</th>
-                  <th className="px-4 py-3.5 text-left">Cliente</th>
-                  <th className="px-4 py-3.5 text-left">Fecha</th>
-                  <th className="px-4 py-3.5 text-left">Presupuesto</th>
-                  <th className="px-4 py-3.5 text-left">Estado</th>
-                  <th className="px-4 py-3.5 text-center">Fotos</th>
-                  <th className="px-4 py-3.5 text-center">Comprobante</th>
-                  <th className="px-4 py-3.5 text-right">Acciones</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-700/70">
-                {tasks.map((task, index) => (
-                  <tr key={task._id || `task-${index}`} className="transition-colors">
-                    <td className="px-4 py-3.5">
-                      <div className="flex items-center gap-2">
-                        {task.numero && (
-                          <span className="text-[11px] font-mono font-semibold px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300">
-                            #{task.numero}
-                          </span>
-                        )}
-                        <span className="font-semibold text-slate-900 dark:text-white">{task.titulo}</span>
-                      </div>
-                      {task.direccion && (
-                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate max-w-xs">
-                          {task.direccion}
-                        </p>
-                      )}
-                    </td>
-                    <td className="px-4 py-3.5 text-slate-700 dark:text-slate-200 font-medium">
-                      {task.cliente || 'Sin cliente'}
-                    </td>
-                    <td className="px-4 py-3.5 whitespace-nowrap text-slate-600 dark:text-slate-300">
-                      {task.fechaEjecucion
-                        ? (() => {
-                            const m = String(task.fechaEjecucion).match(/^(\d{4})-(\d{2})-(\d{2})/);
-                            return m ? `${m[3]}/${m[2]}/${m[1]}` : task.fechaEjecucion;
-                          })()
-                        : <span className="text-slate-400">Sin fecha</span>}
-                    </td>
-                    <td className="px-4 py-3.5 whitespace-nowrap">
-                      {Number(task.precio) > 0 ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-900/25 text-emerald-700 dark:text-emerald-300 font-bold text-xs border border-emerald-200/70 dark:border-emerald-800">
-                          <DollarSign className="h-3.5 w-3.5" />
-                          {formatPresupuesto(task.precio)}
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-900/25 text-amber-700 dark:text-amber-300 font-medium text-xs border border-amber-200/70 dark:border-amber-800">
-                          Sin presupuesto
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3.5 whitespace-nowrap">
-                      <span className={`inline-flex items-center px-2.5 py-1 text-xs font-semibold rounded-full ${estadoColors[task.estado] || 'bg-slate-100 text-slate-800'}`}>
-                        {estadoLabels[task.estado] || task.estado}
+      {loading ? (
+        <div className="bg-white dark:bg-gray-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-8 text-center">
+          <RefreshCw className="h-8 w-8 animate-spin mx-auto text-blue-600" />
+          <p className="mt-2 text-gray-600 dark:text-gray-300">Cargando tareas...</p>
+        </div>
+      ) : tasks.length === 0 ? (
+        <div className="bg-white dark:bg-gray-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-8 text-center">
+          <FileText className="h-12 w-12 mx-auto text-gray-400 mb-4" />
+          <p className="text-gray-600 dark:text-gray-300">No se encontraron tareas de consorcio</p>
+        </div>
+      ) : (
+        <div className={claseContenedorLista(vistaLista)}>
+          {tasks.map((task, index) => vistaLista === 'compacta' ? (
+            <div
+              key={task._id || `task-${index}`}
+              className="flex flex-col sm:flex-row sm:items-center gap-2 px-3 py-2 hover:bg-slate-50 dark:hover:bg-slate-700/40"
+              style={{
+                borderLeft: bordeEstadoConsorcio(task.estado),
+                opacity: task.estado === 'cancelada' ? 0.78 : 1
+              }}
+            >
+              <div className="flex-1 min-w-0 flex items-center gap-2">
+                {task.numero && (
+                  <span className="text-[11px] font-mono font-semibold px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 whitespace-nowrap">
+                    #{task.numero}
+                  </span>
+                )}
+                <span className="text-sm font-semibold text-slate-900 dark:text-white truncate">{task.titulo}</span>
+                <span className="hidden md:inline text-xs text-slate-500 dark:text-slate-400 truncate max-w-[140px]">{task.cliente || 'Sin cliente'}</span>
+                <span className="hidden lg:inline text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">{fechaConsorcioCorta(task.fechaEjecucion)}</span>
+                <span className={`ml-auto inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium whitespace-nowrap ${estadoColors[task.estado] || 'bg-slate-100 text-slate-800'}`}>
+                  {estadoLabels[task.estado] || task.estado}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                <button onClick={() => handleViewTask(task)} className="inline-flex items-center px-2 py-1 text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 rounded-lg">
+                  <Eye className="h-3.5 w-3.5 mr-1" />Ver
+                </button>
+                <button onClick={() => handleEditTask(task)} className="inline-flex items-center px-2 py-1 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg">
+                  <Edit className="h-3.5 w-3.5 mr-1" />Editar
+                </button>
+                {(task.estado === 'pendiente' || task.estado === 'confirmado') && (
+                  <button
+                    onClick={() => handleAssignTechnician(task)}
+                    disabled={users.filter(user => user.rol === 'usuario').length === 0}
+                    className="inline-flex items-center px-2 py-1 text-xs font-medium text-orange-700 bg-orange-100 border border-orange-300 rounded-lg disabled:opacity-50"
+                  >
+                    <Users className="h-3 w-3 mr-1" />Asignar
+                  </button>
+                )}
+                {isAdminRole(user) && !['completada', 'PENDIENTE_PAGO', 'FACTURADO', 'PAGADO'].includes(task.estado) && (
+                  <button onClick={() => handleDeleteTask(task)} className="inline-flex items-center px-2 py-1 text-xs font-medium text-red-700 bg-red-100 border border-red-300 rounded-lg">
+                    <Trash2 className="h-3 w-3 mr-1" />Eliminar
+                  </button>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div
+              key={task._id || `task-${index}`}
+              className={`group bg-white dark:bg-gray-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-4 sm:p-5 hover:-translate-y-0.5 hover:border-sky-400/50 transition-all duration-200 relative ${vistaLista === 'tarjetas' ? 'h-full flex flex-col' : ''}`}
+              style={{
+                borderLeft: bordeEstadoConsorcio(task.estado),
+                opacity: task.estado === 'cancelada' ? 0.78 : 1
+              }}
+            >
+              <div className={`flex gap-3 ${vistaLista === 'tarjetas' ? 'flex-col flex-1' : 'flex-col lg:flex-row lg:items-start'}`}>
+                <div className="flex-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2 mb-2.5">
+                    {task.numero && (
+                      <span className="text-xs font-mono font-semibold px-2.5 py-0.5 rounded-md bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 border border-blue-200/70 dark:border-blue-800 whitespace-nowrap">
+                        #{task.numero}
                       </span>
-                    </td>
-                    <td className="px-4 py-3.5 text-center whitespace-nowrap">
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-700/80 text-slate-700 dark:text-slate-200">
-                        <Image className="h-3.5 w-3.5 text-slate-400" />
-                        {task.fotos?.length || 0}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3.5 text-center whitespace-nowrap">
-                      {task.comprobantePago && task.comprobantePago.filename ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800">
-                          <CreditCard className="h-3 w-3" />
-                          Sí
-                        </span>
-                      ) : (
-                        <span className="text-slate-400 text-xs">No</span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3.5 text-right whitespace-nowrap">
-                      <div className="inline-flex items-center justify-end gap-1.5">
-                        <button
-                          onClick={() => handleViewTask(task)}
-                          className="inline-flex items-center px-2.5 py-1.5 text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 dark:bg-blue-900/30 dark:text-blue-300 dark:border-blue-800 dark:hover:bg-blue-900/50 transition-colors cursor-pointer"
-                        >
-                          <Eye className="h-3.5 w-3.5 mr-1" />
-                          Ver
-                        </button>
-                        <button
-                          onClick={() => handleEditTask(task)}
-                          className="inline-flex items-center px-2.5 py-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg hover:bg-emerald-100 dark:bg-emerald-900/30 dark:text-emerald-300 dark:border-emerald-800 dark:hover:bg-emerald-900/50 transition-colors cursor-pointer"
-                        >
-                          <Edit className="h-3.5 w-3.5 mr-1" />
-                          Editar
-                        </button>
-                        {(task.estado === 'pendiente' || task.estado === 'confirmado') && (
-                          <button
-                            onClick={() => handleAssignTechnician(task)}
-                            disabled={users.filter(user => user.rol === 'usuario').length === 0}
-                            className={`inline-flex items-center px-3 py-1 text-xs font-medium rounded-md ${
-                              users.filter(user => user.rol === 'usuario').length === 0
-                                ? 'text-gray-400 bg-gray-100 border border-gray-300 cursor-not-allowed dark:bg-gray-700 dark:border-gray-600'
-                                : 'text-orange-700 bg-orange-100 border border-orange-300 hover:bg-orange-200 dark:bg-orange-900/30 dark:text-orange-300 dark:border-orange-600 dark:hover:bg-orange-900/50'
-                            }`}
-                          >
-                            <Users className="h-3 w-3 mr-1" />
-                            Asignar
-                          </button>
-                        )}
-                        {isAdminRole(user) && !['completada', 'PENDIENTE_PAGO', 'FACTURADO', 'PAGADO'].includes(task.estado) && (
-                          <button
-                            onClick={() => handleDeleteTask(task)}
-                            className="inline-flex items-center px-3 py-1 text-xs font-medium text-red-700 bg-red-100 border border-red-300 rounded-md hover:bg-red-200 dark:bg-red-900/30 dark:text-red-300 dark:border-red-600 dark:hover:bg-red-900/50"
-                          >
-                            <Trash2 className="h-3 w-3 mr-1" />
-                            Eliminar
-                          </button>
-                        )}
+                    )}
+                    <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white truncate">
+                      {task.titulo}
+                    </h3>
+                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium shadow-sm whitespace-nowrap ${estadoColors[task.estado] || 'bg-slate-100 text-slate-800'}`}>
+                      {estadoLabels[task.estado] || task.estado}
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
+                    <div className="flex items-center px-2 py-1 bg-gray-50 dark:bg-gray-700/50 rounded-md shadow-sm">
+                      <User className="h-3 w-3 mr-1.5 text-blue-500 dark:text-blue-400" />
+                      <span className="font-medium truncate max-w-[160px]">{task.cliente || 'Sin cliente'}</span>
+                    </div>
+                    {task.direccion && (
+                      <div className="flex items-center px-2 py-1 bg-gray-50 dark:bg-gray-700/50 rounded-md shadow-sm">
+                        <MapPin className="h-3 w-3 mr-1.5 text-red-500 dark:text-red-400" />
+                        <span className="truncate max-w-[180px]">{task.direccion}</span>
                       </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+                    )}
+                    <div className="flex items-center px-2 py-1 bg-gray-50 dark:bg-gray-700/50 rounded-md shadow-sm">
+                      <Calendar className="h-3 w-3 mr-1.5 text-orange-500 dark:text-orange-400" />
+                      <span className="whitespace-nowrap">{fechaConsorcioCorta(task.fechaEjecucion)}</span>
+                    </div>
+                    {Number(task.precio) > 0 ? (
+                      <div className="flex items-center px-2 py-1 bg-emerald-50 dark:bg-emerald-900/25 rounded-md shadow-sm text-emerald-700 dark:text-emerald-300 font-semibold">
+                        <DollarSign className="h-3 w-3 mr-1.5" />
+                        <span className="whitespace-nowrap">{formatPresupuesto(task.precio)}</span>
+                      </div>
+                    ) : (
+                      <div className="flex items-center px-2 py-1 bg-amber-50 dark:bg-amber-900/25 rounded-md shadow-sm text-amber-700 dark:text-amber-300">
+                        <span>Sin presupuesto</span>
+                      </div>
+                    )}
+                    <div className="flex items-center px-2 py-1 bg-gray-50 dark:bg-gray-700/50 rounded-md shadow-sm">
+                      <Image className="h-3 w-3 mr-1.5 text-slate-400" />
+                      <span>{task.fotos?.length || 0} fotos</span>
+                    </div>
+                    <div className="flex items-center px-2 py-1 bg-gray-50 dark:bg-gray-700/50 rounded-md shadow-sm">
+                      <CreditCard className="h-3 w-3 mr-1.5 text-slate-400" />
+                      <span>{task.comprobantePago && task.comprobantePago.filename ? 'Comprobante: Sí' : 'Comprobante: No'}</span>
+                    </div>
+                    {(() => {
+                      const nombres = (task.tecnicos || [])
+                        .map((t: any) => {
+                          if (t && typeof t === 'object' && t.nombre) return t.nombre;
+                          const id = typeof t === 'string' ? t : t?._id;
+                          return users.find((u) => u._id === id)?.nombre || '';
+                        })
+                        .filter(Boolean);
+                      if (nombres.length === 0) return null;
+                      return (
+                        <div className="flex items-center px-2 py-1 bg-gray-50 dark:bg-gray-700/50 rounded-md shadow-sm">
+                          <Users className="h-3 w-3 mr-1.5 text-slate-400" />
+                          <span className="truncate max-w-[180px]">{nombres.join(', ')}</span>
+                        </div>
+                      );
+                    })()}
+                  </div>
+                </div>
+
+                <div className={`flex flex-wrap items-center gap-1.5 flex-shrink-0 ${vistaLista === 'tarjetas' ? 'mt-auto pt-2' : 'lg:ml-2 lg:pt-1'}`}>
+                  <button
+                    onClick={() => handleViewTask(task)}
+                    className="inline-flex items-center px-2.5 py-1.5 text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 dark:bg-blue-900/30 dark:text-blue-300 dark:border-blue-800 dark:hover:bg-blue-900/50 transition-colors cursor-pointer"
+                  >
+                    <Eye className="h-3.5 w-3.5 mr-1" />
+                    Ver
+                  </button>
+                  <button
+                    onClick={() => handleEditTask(task)}
+                    className="inline-flex items-center px-2.5 py-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg hover:bg-emerald-100 dark:bg-emerald-900/30 dark:text-emerald-300 dark:border-emerald-800 dark:hover:bg-emerald-900/50 transition-colors cursor-pointer"
+                  >
+                    <Edit className="h-3.5 w-3.5 mr-1" />
+                    Editar
+                  </button>
+                  {(task.estado === 'pendiente' || task.estado === 'confirmado') && (
+                    <button
+                      onClick={() => handleAssignTechnician(task)}
+                      disabled={users.filter(user => user.rol === 'usuario').length === 0}
+                      className={`inline-flex items-center px-3 py-1.5 text-xs font-medium rounded-lg ${
+                        users.filter(user => user.rol === 'usuario').length === 0
+                          ? 'text-gray-400 bg-gray-100 border border-gray-300 cursor-not-allowed dark:bg-gray-700 dark:border-gray-600'
+                          : 'text-orange-700 bg-orange-100 border border-orange-300 hover:bg-orange-200 dark:bg-orange-900/30 dark:text-orange-300 dark:border-orange-600 dark:hover:bg-orange-900/50'
+                      }`}
+                    >
+                      <Users className="h-3 w-3 mr-1" />
+                      Asignar
+                    </button>
+                  )}
+                  {isAdminRole(user) && !['completada', 'PENDIENTE_PAGO', 'FACTURADO', 'PAGADO'].includes(task.estado) && (
+                    <button
+                      onClick={() => handleDeleteTask(task)}
+                      className="inline-flex items-center px-3 py-1.5 text-xs font-medium text-red-700 bg-red-100 border border-red-300 rounded-lg hover:bg-red-200 dark:bg-red-900/30 dark:text-red-300 dark:border-red-600 dark:hover:bg-red-900/50"
+                    >
+                      <Trash2 className="h-3 w-3 mr-1" />
+                      Eliminar
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* Paginación */}
       {totalTasks > tasksPerPage && (

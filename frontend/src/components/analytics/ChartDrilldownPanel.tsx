@@ -21,6 +21,8 @@ const estadoClass = (estado: string) => {
       return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300';
     case 'en progreso':
       return 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300';
+    case 'reprogramada':
+      return 'bg-orange-100 text-orange-900 dark:bg-orange-900/40 dark:text-orange-200';
     case 'cancelada':
       return 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200';
     default:

@@ -479,6 +479,11 @@
   opacity: 0.88;
 }
 
+.task-calendar-shell .fc-event.is-rescheduled .fc-event-flag-estado {
+  background: #ffedd5;
+  color: #9a3412;
+}
+
 .task-calendar-shell .fc-event-tech-list .fc-event-tech-task {
   font-weight: 500;
   overflow: hidden;

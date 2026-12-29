@@ -32,6 +32,7 @@ router.get('/:id/informe-seguro/comprobante-material-real', tareaCtrl.getComprob
 router.delete('/:id/informe-seguro/comprobante-material-real', tareaCtrl.deleteComprobanteMaterialReal);
 router.get('/:id/informe-seguro/pdf', authorizeRoles('admin'), tareaCtrl.exportInformeSeguroPdf);
 
+router.get('/:id/actividad', authorizeRoles('admin'), tareaCtrl.getTareaActividad);
 router.get('/:id', tareaCtrl.getTareaById);
 router.put('/:id', tareaCtrl.updateTarea);
 router.delete('/:id', authorizeRoles('admin'), tareaCtrl.deleteTarea);

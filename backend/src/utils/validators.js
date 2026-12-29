@@ -75,10 +75,10 @@ const tareaSchema = Joi.object({
   }),
   descripcion: Joi.string().allow('').optional(),
   estado: Joi.string()
-    .valid('pendiente', 'en progreso', 'completada', 'cancelada')
+    .valid('pendiente', 'en progreso', 'reprogramada', 'completada', 'cancelada')
     .default('pendiente')
     .messages({
-      'any.only': 'Estado inválido (pendiente, en progreso, completada o cancelada)',
+      'any.only': 'Estado inválido (pendiente, en progreso, reprogramada, completada o cancelada)',
     }),
   /** 0, 1 o N técnicos — nunca obligatorio */
   tecnicos: Joi.array().items(Joi.string().hex().length(24)).default([]).messages({

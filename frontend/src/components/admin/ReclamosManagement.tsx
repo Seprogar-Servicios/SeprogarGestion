@@ -14,6 +14,8 @@ import {
 } from '../../utils/cuentaCliente';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { fetchUsers } from '../../store/slices/usersSlice';
+import ListaVistaToggle from '../common/ListaVistaToggle';
+import { claseContenedorLista, useListaVista } from '../../hooks/useListaVista';
 
 const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -42,6 +44,7 @@ const ReclamosManagement: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [estadoFilter, setEstadoFilter] = useState<'todos' | EstadoPantalla>('todos');
+  const [vistaLista, setVistaLista] = useListaVista('reclamos', 'compacta');
   const [showModal, setShowModal] = useState(false);
   const [editing, setEditing] = useState<Reclamo | null>(null);
   const [form, setForm] = useState(emptyForm);
@@ -342,11 +345,50 @@ const ReclamosManagement: React.FC = () => {
             className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800 text-sm shadow-sm focus:ring-2 focus:ring-[#00a4eb]/30 focus:border-[#00a4eb] outline-none"
           />
         </div>
-        <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">
-          Mostrando <span className="text-slate-900 dark:text-white font-semibold">{filtered.length}</span> de {reclamos.length} reclamos
+        <div className="flex items-center gap-3">
+          <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+            Mostrando <span className="text-slate-900 dark:text-white font-semibold">{filtered.length}</span> de {reclamos.length} reclamos
+          </div>
+          <ListaVistaToggle vista={vistaLista} onChange={setVistaLista} />
         </div>
       </div>
 
+      {vistaLista !== 'compacta' && !loading && filtered.length > 0 ? (
+        <div className={claseContenedorLista(vistaLista)}>
+          {filtered.map((r) => (
+            <div key={r._id} className={`bg-white dark:bg-gray-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-4 ${vistaLista === 'tarjetas' ? 'h-full' : ''}`}>
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-slate-900 dark:text-white truncate">{r.cliente || 'Sin cliente'}</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">{r.cuentaCliente || 'Sin cuenta'} · {new Date(r.fechaReclamo).toLocaleDateString()}</p>
+                  <p className="text-sm text-slate-700 dark:text-slate-200 mt-2">{RECLAMO_MOTIVO_LABELS[r.motivo] || r.motivo}</p>
+                  {r.descripcion && <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">{r.descripcion}</p>}
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${estadoBadgeClass(r.estado)}`}>
+                      {RECLAMO_ESTADO_LABELS[r.estado] || r.estado}
+                    </span>
+                    {typeof r.tarea === 'object' && r.tarea && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-700 text-xs font-medium">
+                        #{r.tarea.numero || ''} {r.tarea.titulo || ''}
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button type="button" onClick={() => openEdit(r)} className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200/80 cursor-pointer">
+                    <Pencil className="h-3.5 w-3.5" />
+                    Editar
+                  </button>
+                  <button type="button" onClick={() => handleDelete(r._id)} className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200/80 cursor-pointer">
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Borrar
+                  </button>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
       <div className="bg-white dark:bg-gray-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
         {loading ? (
           <div className="p-10 flex items-center justify-center gap-2 text-sm text-slate-500">
@@ -435,6 +477,7 @@ const ReclamosManagement: React.FC = () => {
           </div>
         )}
       </div>
+      )}
 
       {showModal && createPortal(
         <div className="fixed inset-0 z-[80] flex items-center justify-center p-3 sm:p-6 bg-black/50 backdrop-blur-sm">

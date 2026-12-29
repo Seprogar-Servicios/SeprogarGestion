@@ -25,6 +25,7 @@ import {
   Trash2,
   MessageSquare,
   Clock,
+  Activity,
   FileText,
   Eye,
   Package,
@@ -33,6 +34,8 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { lazyWithRetry } from '../../utils/lazyWithRetry';
+import TaskActivity from './TaskActivity';
+import { taskStatusBadgeClass, taskStatusLabel } from '../../utils/taskStatus';
 const ObservationsList = lazyWithRetry(() => import('../observations/ObservationsList'));
 const TaskMaterials = lazyWithRetry(() => import('./TaskMaterials'));
 const TaskLiquidacion = lazyWithRetry(() => import('./TaskLiquidacion'));
@@ -119,7 +122,7 @@ const TaskDetails: React.FC = () => {
     horaFin: '',
     franja_horaria: '',
     tecnicos: [] as UserType[],
-    estado: 'pendiente' as 'pendiente' | 'en progreso' | 'completada' | 'cancelada',
+    estado: 'pendiente' as 'pendiente' | 'en progreso' | 'reprogramada' | 'completada' | 'cancelada',
     origen: 'manual' as 'manual' | 'whatsapp' | string,
     ubicacionMapa: null as null | { lat: number; lng: number; fuente?: string },
   });
@@ -265,39 +268,14 @@ const TaskDetails: React.FC = () => {
 
   const renderStatusBadge = (estado?: string): JSX.Element | null => {
     if (!estado) return null;
-    
     const baseClasses = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium shadow-sm';
-    
-    switch (estado.toLowerCase()) {
-      case 'pendiente':
-        return (
-          <span className={`${baseClasses} bg-gradient-to-r from-yellow-100 to-yellow-200 text-yellow-800 dark:from-yellow-900/70 dark:to-yellow-800/70 dark:text-yellow-200`}>
-            Pendiente
-          </span>
-        );
-      case 'en progreso':
-        return (
-          <span className={`${baseClasses} bg-gradient-to-r from-blue-100 to-blue-200 text-blue-800 dark:from-blue-900/70 dark:to-blue-800/70 dark:text-blue-200`}>
-            En progreso
-          </span>
-        );
-      case 'completada':
-        return (
-          <span className={`${baseClasses} bg-gradient-to-r from-green-100 to-green-200 text-green-800 dark:from-green-900/70 dark:to-green-800/70 dark:text-green-200`}>
-            <CheckCircle className="h-3 w-3 mr-1" />
-            Completada
-          </span>
-        );
-      case 'cancelada':
-        return (
-          <span className={`${baseClasses} bg-gradient-to-r from-red-100 to-red-200 text-red-800 dark:from-red-900/70 dark:to-red-800/70 dark:text-red-200`}>
-            <XCircle className="h-3 w-3 mr-1" />
-            Cancelada
-          </span>
-        );
-      default:
-        return <span className={`${baseClasses} bg-gray-100 text-gray-800 dark:bg-gray-700/50 dark:text-gray-300`}>{estado}</span>;
-    }
+    return (
+      <span className={`${baseClasses} ${taskStatusBadgeClass(estado)}`}>
+        {estado === 'completada' && <CheckCircle className="h-3 w-3 mr-1" />}
+        {estado === 'cancelada' && <XCircle className="h-3 w-3 mr-1" />}
+        {taskStatusLabel(estado)}
+      </span>
+    );
   };
 
   const formatDate = (dateString: string | undefined): string => {
@@ -560,6 +538,20 @@ const TaskDetails: React.FC = () => {
 
       {/* Main Content */}
       <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-5 sm:p-6 animate-fadeIn" style={{ animationDelay: '60ms' }}>
+        {(currentTask.estado === 'cancelada' || currentTask.estado === 'reprogramada') && (
+          <div
+            className={`mb-4 rounded-xl border px-4 py-3 text-sm font-medium ${
+              currentTask.estado === 'cancelada'
+                ? 'border-red-200 bg-red-50 text-red-800 dark:border-red-800 dark:bg-red-900/25 dark:text-red-200'
+                : 'border-orange-200 bg-orange-50 text-orange-900 dark:border-orange-800 dark:bg-orange-900/25 dark:text-orange-100'
+            }`}
+          >
+            {currentTask.estado === 'cancelada'
+              ? 'Esta tarea está cancelada.'
+              : 'Esta tarea fue reprogramada: cambió la fecha de ejecución.'}
+          </div>
+        )}
+
         {/* Task Header */}
         <div className="flex justify-between items-start mb-5">
           <div className="flex items-center gap-2.5 flex-wrap">
@@ -632,6 +624,17 @@ const TaskDetails: React.FC = () => {
                   <DollarSign className="h-4 w-4 mr-2" />
                   Liquidación
                 </button>
+                <button
+                  onClick={() => setActiveTab('actividad')}
+                  className={`my-2 inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-sm font-semibold transition-colors ${
+                    activeTab === 'actividad'
+                      ? 'bg-amber-500 text-white shadow-sm'
+                      : 'bg-amber-100 text-amber-900 hover:bg-amber-200 dark:bg-amber-900/40 dark:text-amber-100 dark:hover:bg-amber-900/60'
+                  }`}
+                >
+                  <Activity className="h-4 w-4" />
+                  Actividad
+                </button>
               </>
             )}
           </nav>
@@ -658,6 +661,8 @@ const TaskDetails: React.FC = () => {
             taskId={currentTask._id}
             userRole={user?.rol || ''}
           />
+        ) : activeTab === 'actividad' && isAdminRole(user) ? (
+          <TaskActivity taskId={currentTask._id} />
         ) : (
           <>
             {/* Acceso rápido para Admin/Super Admin: Presupuesto del técnico, texto para seguro y resolución */}
@@ -1090,6 +1095,7 @@ const TaskDetails: React.FC = () => {
                     >
                       <option value="pendiente">Pendiente</option>
                       <option value="en progreso">En Progreso</option>
+                      <option value="reprogramada">Reprogramada</option>
                       <option value="completada">Completada</option>
                       <option value="cancelada">Cancelada</option>
                     </select>

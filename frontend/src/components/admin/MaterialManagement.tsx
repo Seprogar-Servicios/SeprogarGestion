@@ -24,6 +24,8 @@ import SessionSortControls from '../common/SessionSortControls';
 import { useSessionSort } from '../../hooks/useSessionSort';
 import { preventEnterSubmit } from '../../utils/formGuards';
 import { showSuccess, showError } from '../../utils/toastUtils';
+import ListaVistaToggle from '../common/ListaVistaToggle';
+import { claseContenedorLista, useListaVista } from '../../hooks/useListaVista';
 
 type MaterialSortKey = 'nombre' | 'codigo' | 'precio' | 'categoria' | 'createdAt';
 
@@ -37,6 +39,7 @@ const MaterialManagement: React.FC<Props> = ({ embedded = false }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [editingMaterial, setEditingMaterial] = useState<Material | null>(null);
+  const [vistaLista, setVistaLista] = useListaVista('materiales', 'tarjetas');
 
   const [formData, setFormData] = useState({
     nombre: '',
@@ -497,11 +500,12 @@ const MaterialManagement: React.FC<Props> = ({ embedded = false }) => {
             onSortKeyChange={setSortKey}
             onToggleDir={toggleDir}
           />
+          <ListaVistaToggle vista={vistaLista} onChange={setVistaLista} />
         </div>
       </div>
 
       {/* Materials Grid */}
-      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      <div className={claseContenedorLista(vistaLista)}>
         {loading ? (
           [...Array(6)].map((_, i) => (
             <div key={i} className="bg-white dark:bg-gray-800 rounded-xl shadow-md overflow-hidden border border-gray-200 dark:border-gray-700">
@@ -515,10 +519,33 @@ const MaterialManagement: React.FC<Props> = ({ embedded = false }) => {
             </div>
           ))
         ) : sortedMaterials.length > 0 ? (
-          sortedMaterials.map((material) => (
+          sortedMaterials.map((material) => vistaLista === 'compacta' ? (
+            <div key={material._id} className="flex flex-col sm:flex-row sm:items-center gap-2 px-3 py-2 hover:bg-slate-50 dark:hover:bg-slate-700/40">
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2 min-w-0">
+                  <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">{material.nombre}</p>
+                  {material.codigo && (
+                    <span className="text-[11px] font-mono font-semibold text-blue-700 dark:text-blue-300 whitespace-nowrap">{material.codigo}</span>
+                  )}
+                </div>
+                <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                  {material.cantidad} {material.unidad}
+                  {material.precio && material.precio > 0 ? ` · $${material.precio.toFixed(2)}` : ''}
+                </p>
+              </div>
+              <div className="flex items-center gap-1 shrink-0">
+                <button onClick={() => openEditModal(material)} className="p-1.5 text-slate-400 hover:text-blue-600 rounded-lg cursor-pointer" title="Editar material">
+                  <Edit className="h-4 w-4" />
+                </button>
+                <button onClick={() => handleDeleteMaterial(material._id)} className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg cursor-pointer" title="Eliminar material">
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          ) : (
             <div
               key={material._id}
-              className="relative overflow-hidden bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 hover:shadow-md hover:-translate-y-0.5 transition-all duration-200"
+              className={`relative overflow-hidden bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 ${vistaLista === 'tarjetas' ? 'h-full' : ''}`}
             >
               <div className="h-1 bg-gradient-to-r from-blue-500 via-sky-500 to-indigo-500" />
               <div className="p-5">

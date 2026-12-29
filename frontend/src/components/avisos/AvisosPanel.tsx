@@ -20,6 +20,8 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
+import ListaVistaToggle from '../common/ListaVistaToggle';
+import { claseContenedorLista, useListaVista } from '../../hooks/useListaVista';
 
 interface AvisoRecord {
   _id: string;
@@ -89,6 +91,7 @@ const AvisosPanel: React.FC = () => {
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<'todos' | 'no_leidos' | 'presupuestos' | 'manuales'>('todos');
+  const [vistaLista, setVistaLista] = useListaVista('avisos', 'lista');
 
   const [showCreate, setShowCreate] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -277,6 +280,7 @@ const AvisosPanel: React.FC = () => {
       </div>
 
       {/* Filtros */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
       <div className="flex flex-wrap items-center gap-2">
         {(
           [
@@ -304,25 +308,57 @@ const AvisosPanel: React.FC = () => {
           </button>
         ))}
       </div>
+        <ListaVistaToggle vista={vistaLista} onChange={setVistaLista} />
+      </div>
 
       {/* Lista de avisos */}
-      <div className="bg-white dark:bg-gray-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
-        {loading ? (
-          <div className="p-10 text-center text-sm text-slate-500 dark:text-slate-400">
-            Cargando avisos...
-          </div>
-        ) : filtered.length === 0 ? (
-          <div className="p-10 text-center text-sm text-slate-500 dark:text-slate-400">
-            No hay avisos para mostrar en esta vista.
-          </div>
-        ) : (
-          <ul className="divide-y divide-slate-100 dark:divide-slate-700/60">
+      {loading ? (
+        <div className="bg-white dark:bg-gray-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-10 text-center text-sm text-slate-500 dark:text-slate-400">
+          Cargando avisos...
+        </div>
+      ) : filtered.length === 0 ? (
+        <div className="bg-white dark:bg-gray-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-10 text-center text-sm text-slate-500 dark:text-slate-400">
+          No hay avisos para mostrar en esta vista.
+        </div>
+      ) : vistaLista === 'compacta' ? (
+        <div className={claseContenedorLista('compacta')}>
+          {filtered.map((a) => (
+            <div key={a._id} className={`flex flex-col sm:flex-row sm:items-center gap-2 px-3 py-2 ${!a.leido ? 'bg-blue-50/40 dark:bg-blue-900/15' : 'hover:bg-slate-50 dark:hover:bg-slate-700/40'}`}>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">{a.titulo}</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{a.mensaje}</p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                {!a.leido && (
+                  <button type="button" onClick={() => handleMarkRead(a._id)} className="px-2 py-1 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-700">
+                    Marcar leído
+                  </button>
+                )}
+                {a.url && (
+                  <Link to={a.url} onClick={() => { if (!a.leido) handleMarkRead(a._id); }} className="text-xs font-semibold text-blue-600">
+                    Ver tarea
+                  </Link>
+                )}
+                {canCreate && (
+                  <button type="button" onClick={() => handleDelete(a._id)} className="p-1.5 text-red-500" title="Eliminar aviso">
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+      <div className={vistaLista === 'tarjetas' ? claseContenedorLista('tarjetas') : 'bg-white dark:bg-gray-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden'}>
+          <ul className={vistaLista === 'tarjetas' ? 'contents' : 'divide-y divide-slate-100 dark:divide-slate-700/60'}>
             {filtered.map((a) => {
               const meta = TIPO_META[a.tipo || 'manual'] || TIPO_META.manual;
               return (
                 <li
                   key={a._id}
                   className={`px-4 sm:px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 transition-colors ${
+                    vistaLista === 'tarjetas' ? 'rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800 h-full' : ''
+                  } ${
                     !a.leido
                       ? 'bg-blue-50/40 dark:bg-blue-900/15'
                       : 'hover:bg-slate-50 dark:hover:bg-slate-700/30'
@@ -393,8 +429,8 @@ const AvisosPanel: React.FC = () => {
               );
             })}
           </ul>
-        )}
       </div>
+      )}
 
       {/* Modal crear aviso (solo admin/super_admin) */}
       {showCreate && canCreate && (

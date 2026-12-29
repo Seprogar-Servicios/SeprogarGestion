@@ -8,6 +8,8 @@ import { Download, FileText, Search, CheckCircle, Clock, AlertCircle } from 'luc
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import AdminPageHeader from '../../common/AdminPageHeader';
+import ListaVistaToggle from '../../common/ListaVistaToggle';
+import { claseContenedorLista, useListaVista } from '../../../hooks/useListaVista';
 
 type Props = { embedded?: boolean };
 
@@ -16,6 +18,7 @@ const MisRecibos: React.FC<Props> = ({ embedded = false }) => {
   const { recibos, loading, error } = useAppSelector((state) => state.recibos);
   const [selectedRecibo, setSelectedRecibo] = useState<Recibo | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
+  const [vistaLista, setVistaLista] = useListaVista('tecnico-recibos', 'tarjetas');
 
   useEffect(() => {
     dispatch(fetchMisRecibos());
@@ -72,17 +75,20 @@ const MisRecibos: React.FC<Props> = ({ embedded = false }) => {
       )}
 
       <div className="bg-white dark:bg-gray-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6">
-        <div className="relative max-w-md">
-          <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-            <Search className="h-4 w-4 text-gray-400" />
+        <div className="flex flex-col sm:flex-row sm:items-end gap-3">
+          <div className="relative max-w-md flex-1">
+            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+              <Search className="h-4 w-4 text-gray-400" />
+            </div>
+            <input
+              type="text"
+              placeholder="Buscar por motivo, mes, año o estado..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="block w-full pl-10 pr-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            />
           </div>
-          <input
-            type="text"
-            placeholder="Buscar por motivo, mes, año o estado..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="block w-full pl-10 pr-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-          />
+          <ListaVistaToggle vista={vistaLista} onChange={setVistaLista} />
         </div>
       </div>
 
@@ -97,11 +103,30 @@ const MisRecibos: React.FC<Props> = ({ embedded = false }) => {
           </p>
         </div>
       ) : (
-        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {filteredRecibos.map((recibo) => (
+        <div className={claseContenedorLista(vistaLista)}>
+          {filteredRecibos.map((recibo) => vistaLista === 'compacta' ? (
+            <div key={recibo._id} className="flex flex-col sm:flex-row sm:items-center gap-2 px-3 py-2 hover:bg-slate-50 dark:hover:bg-slate-700/40">
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                  {getMonthName(recibo.mes).charAt(0).toUpperCase() + getMonthName(recibo.mes).slice(1)} {recibo.anio}
+                </p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">{recibo.motivo?.nombre || 'Sin motivo'} · {recibo.estadoFirma === 'firmado' ? 'Firmado' : 'Pendiente de firma'}</p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button type="button" onClick={() => openAuthenticatedFile(`/recibos/${recibo._id}/pdf`)} className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-blue-600 text-white">
+                  Descargar
+                </button>
+                {recibo.estadoFirma === 'no firmado' && (
+                  <button onClick={() => setSelectedRecibo(recibo)} className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-green-600 text-white">
+                    Firmar
+                  </button>
+                )}
+              </div>
+            </div>
+          ) : (
             <div 
               key={recibo._id} 
-              className="bg-white dark:bg-gray-800 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-700 hover:border-blue-300 dark:hover:border-blue-500 transition-colors"
+              className={`bg-white dark:bg-gray-800 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-700 hover:border-blue-300 dark:hover:border-blue-500 transition-colors ${vistaLista === 'tarjetas' ? 'h-full' : ''}`}
             >
               <div className="p-6">
                 <div className="flex items-center justify-between">

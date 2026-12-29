@@ -225,6 +225,7 @@ const CONSORCIO_LIST_SELECT = [
   'numero',
   'titulo',
   'cliente',
+  'direccion',
   'precio',
   'estado',
   'fechaEjecucion',

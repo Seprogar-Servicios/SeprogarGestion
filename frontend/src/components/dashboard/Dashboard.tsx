@@ -35,6 +35,7 @@ type TasksResumen = {
   total: number;
   pendiente: number;
   'en progreso': number;
+  reprogramada: number;
   completada: number;
   cancelada: number;
   hoy: number;
@@ -150,6 +151,7 @@ const Dashboard: React.FC = () => {
   const pendingTasks = resumen?.pendiente ?? (tasks?.filter(task => task.estado === 'pendiente').length || 0);
   const inProgressTasks = resumen?.['en progreso'] ?? (tasks?.filter(task => task.estado === 'en progreso').length || 0);
   const canceledTasks = resumen?.cancelada ?? (tasks?.filter(task => task.estado === 'cancelada').length || 0);
+  const rescheduledTasks = resumen?.reprogramada ?? (tasks?.filter(task => task.estado === 'reprogramada').length || 0);
   const myTasks = tasks?.filter(task => 
     task.creadoPor?._id === user?._id || 
     task.tecnicos?.some(tecnico => tecnico._id === user?._id)
@@ -162,6 +164,7 @@ const Dashboard: React.FC = () => {
   const progressRate = totalTasks > 0 ? Math.round((inProgressTasks / totalTasks) * 100) : 0;
   const pendingRate = totalTasks > 0 ? Math.round((pendingTasks / totalTasks) * 100) : 0;
   const canceledRate = totalTasks > 0 ? Math.round((canceledTasks / totalTasks) * 100) : 0;
+  const rescheduledRate = totalTasks > 0 ? Math.round((rescheduledTasks / totalTasks) * 100) : 0;
 
   const totalConsorcioTasks = consorcioResumen?.total ?? 0;
   const consorcioPendientesConfirmacion = consorcioResumen?.pendiente_confirmacion ?? 0;
@@ -210,6 +213,16 @@ const Dashboard: React.FC = () => {
       change: `${canceledRate}% del total`,
       changeType: 'neutral',
       description: 'Tareas que han sido canceladas',
+      showDescription: false
+    },
+    {
+      name: 'Reprogramadas',
+      value: rescheduledTasks,
+      icon: Clock,
+      color: 'bg-orange-500',
+      change: `${rescheduledRate}% del total`,
+      changeType: 'neutral',
+      description: 'Tareas cuya fecha de ejecución cambió',
       showDescription: false
     }
   ];

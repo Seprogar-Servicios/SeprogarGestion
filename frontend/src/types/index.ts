@@ -43,7 +43,7 @@ export interface Task {
   numero: string;
   titulo: string;
   descripcion?: string;
-  estado: 'pendiente' | 'en progreso' | 'completada' | 'cancelada';
+  estado: 'pendiente' | 'en progreso' | 'reprogramada' | 'completada' | 'cancelada';
   tecnicos: User[];
   tecnicoAsignado?: User | string;
   fechaCreacion: string;

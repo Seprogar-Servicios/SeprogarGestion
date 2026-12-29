@@ -3,6 +3,8 @@ import { useAppDispatch, useAppSelector } from '../../store';
 import { fetchMisPagosManuales } from '../../store/slices/pagoManualSlice';
 import { DollarSign, Search, AlertCircle, Calendar, Tag, ListTodo } from 'lucide-react';
 import AdminPageHeader from '../common/AdminPageHeader';
+import ListaVistaToggle from '../common/ListaVistaToggle';
+import { claseContenedorLista, useListaVista } from '../../hooks/useListaVista';
 
 type Props = { embedded?: boolean };
 
@@ -10,6 +12,7 @@ const MisPagosManuales: React.FC<Props> = ({ embedded = false }) => {
   const dispatch = useAppDispatch();
   const { pagos, loading, error } = useAppSelector((state) => state.pagoManual);
   const [searchTerm, setSearchTerm] = useState('');
+  const [vistaLista, setVistaLista] = useListaVista('tecnico-pagos', 'tarjetas');
 
   useEffect(() => {
     dispatch(fetchMisPagosManuales());
@@ -59,15 +62,18 @@ const MisPagosManuales: React.FC<Props> = ({ embedded = false }) => {
       )}
 
       <div className="bg-white dark:bg-gray-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6">
-        <div className="relative max-w-md">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-          <input
-            type="text"
-            placeholder="Buscar por motivo o monto..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="block w-full pl-10 pr-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
-          />
+        <div className="flex flex-col sm:flex-row sm:items-end gap-3">
+          <div className="relative max-w-md flex-1">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+            <input
+              type="text"
+              placeholder="Buscar por motivo o monto..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="block w-full pl-10 pr-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+            />
+          </div>
+          <ListaVistaToggle vista={vistaLista} onChange={setVistaLista} />
         </div>
       </div>
 
@@ -80,11 +86,19 @@ const MisPagosManuales: React.FC<Props> = ({ embedded = false }) => {
           </p>
         </div>
       ) : (
-        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {filteredPagos.map((pago) => (
+        <div className={claseContenedorLista(vistaLista)}>
+          {filteredPagos.map((pago) => vistaLista === 'compacta' ? (
+            <div key={pago._id} className="flex flex-col sm:flex-row sm:items-center gap-2 px-3 py-2 hover:bg-slate-50 dark:hover:bg-slate-700/40">
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-semibold text-slate-900 dark:text-white">{formatCurrency(pago.monto)}</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{pago.motivo?.nombre || 'Sin motivo'} · {new Date(pago.fechaEmision).toLocaleDateString('es-AR')}</p>
+              </div>
+              <span className="text-xs text-slate-500 dark:text-slate-400">{(pago.tareas || []).length} tarea(s)</span>
+            </div>
+          ) : (
             <div
               key={pago._id}
-              className="bg-white dark:bg-gray-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6"
+              className={`bg-white dark:bg-gray-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 ${vistaLista === 'tarjetas' ? 'h-full' : ''}`}
             >
               <div className="flex items-start justify-between mb-4">
                 <div>

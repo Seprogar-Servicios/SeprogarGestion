@@ -41,6 +41,7 @@ const CalendarTasksFilter: React.FC<CalendarTasksFilterProps> = ({
     { value: '', label: 'Todos los estados' },
     { value: 'pendiente', label: 'Pendiente' },
     { value: 'en progreso', label: 'En progreso' },
+    { value: 'reprogramada', label: 'Reprogramada' },
     { value: 'completada', label: 'Completada' },
     { value: 'cancelada', label: 'Cancelada' },
   ];

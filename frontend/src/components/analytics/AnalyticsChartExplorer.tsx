@@ -50,16 +50,18 @@ interface Props {
   users: User[];
 }
 
-const STATUS_ORDER = ['pendiente', 'en progreso', 'completada', 'cancelada'] as const;
+const STATUS_ORDER = ['pendiente', 'en progreso', 'reprogramada', 'completada', 'cancelada'] as const;
 const STATUS_LABEL: Record<string, string> = {
   pendiente: 'Pendiente',
   'en progreso': 'En progreso',
+  reprogramada: 'Reprogramada',
   completada: 'Completada',
   cancelada: 'Cancelada',
 };
 const STATUS_COLOR: Record<string, string> = {
   pendiente: '#FF6B6B',
   'en progreso': '#F9AB00',
+  reprogramada: '#f97316',
   completada: '#1e8e3e',
   cancelada: '#94A3B8',
 };

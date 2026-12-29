@@ -35,7 +35,7 @@ const tareaSchema = new mongoose.Schema({
   numero: { type: String, required: true, unique: true },
   titulo: { type: String, required: true },
   descripcion: { type: String, default: '' },
-  estado: { type: String, enum: ['pendiente', 'en progreso', 'completada', 'cancelada'], default: 'pendiente' },
+  estado: { type: String, enum: ['pendiente', 'en progreso', 'reprogramada', 'completada', 'cancelada'], default: 'pendiente' },
   tecnicos: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Usuario' }],
   fechaCreacion: { type: Date, default: Date.now },
   fechaModificacion: { type: Date, default: Date.now },

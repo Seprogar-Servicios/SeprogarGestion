@@ -1,4 +1,5 @@
 const Tarea = require('../models/Tarea');
+const ActividadLog = require('../models/ActividadLog');
 const TareaLiquidacion = require('../models/TareaLiquidacion');
 const Usuario = require('../models/User');
 const Material = require('../models/Material');
@@ -583,6 +584,7 @@ exports.getTareasResumen = async (req, res) => {
       total: 0,
       pendiente: 0,
       'en progreso': 0,
+      reprogramada: 0,
       completada: 0,
       cancelada: 0,
     };
@@ -843,6 +845,30 @@ exports.updateTarea = async (req, res) => {
       }
     }
 
+    const fechaAnterior = tarea.fechaEjecucion || '';
+    const fechaNueva = Object.prototype.hasOwnProperty.call(datosActualizados, 'fechaEjecucion')
+      ? String(datosActualizados.fechaEjecucion || '')
+      : fechaAnterior;
+    const fechaCambio = fechaNueva !== fechaAnterior;
+    const creadaEn = tarea.fechaCreacion || tarea.createdAt;
+    const horasDesdeCreacion = creadaEn
+      ? (Date.now() - new Date(creadaEn).getTime()) / (60 * 60 * 1000)
+      : 0;
+    const estadoPedido = datosActualizados.estado || tarea.estado;
+    const estadoCambiadoAMano = Boolean(datosActualizados.estado) && datosActualizados.estado !== tarea.estado;
+    // Corrección dentro de las 2 horas posteriores a la creación: no marca reprogramada.
+    if (
+      fechaCambio &&
+      horasDesdeCreacion >= 2 &&
+      !estadoCambiadoAMano &&
+      tarea.estado !== 'completada' &&
+      tarea.estado !== 'cancelada' &&
+      estadoPedido !== 'completada' &&
+      estadoPedido !== 'cancelada'
+    ) {
+      datosActualizados.estado = 'reprogramada';
+    }
+
     const estadoAnterior = tarea.estado;
     const estadoNuevo = datosActualizados.estado || estadoAnterior;
 
@@ -976,24 +1002,42 @@ exports.updateTarea = async (req, res) => {
     if (estadoNuevo !== estadoAnterior) {
       cambiosTarea.push({ campo: 'estado', antes: estadoAnterior, despues: estadoNuevo });
     }
+    if (fechaCambio) {
+      cambiosTarea.push({ campo: 'fechaEjecucion', antes: fechaAnterior || null, despues: fechaNueva || null });
+    }
     const prevIds = tecnicosPrevios.map((t) => String(t?._id || t)).sort().join(',');
     const nextIds = (tarea.tecnicos || []).map((t) => String(t?._id || t)).sort().join(',');
     if (prevIds !== nextIds) {
       cambiosTarea.push({ campo: 'tecnicos', antes: tecnicosPrevios.length, despues: (tarea.tecnicos || []).length });
     }
+    const canceladaAhora = estadoNuevo === 'cancelada' && estadoAnterior !== 'cancelada';
+    const reprogramadaAhora = estadoNuevo === 'reprogramada' && (estadoAnterior !== 'reprogramada' || fechaCambio);
     registrarActividad({
       req,
       modulo: 'tarea',
-      accion: estadoNuevo !== estadoAnterior ? 'cambio_estado' : prevIds !== nextIds ? 'asignar_tecnico' : 'editar',
-      sensible: estadoNuevo === 'cancelada' && estadoAnterior !== 'cancelada',
+      accion: canceladaAhora
+        ? 'cancelar'
+        : reprogramadaAhora
+        ? 'reprogramar'
+        : estadoNuevo !== estadoAnterior
+        ? 'cambio_estado'
+        : prevIds !== nextIds
+        ? 'asignar_tecnico'
+        : 'editar',
+      sensible: canceladaAhora || reprogramadaAhora,
       entidadId: tarea._id,
       entidadLabel: `${tarea.numero || ''} · ${tarea.titulo}`.trim(),
-      resumen:
-        estadoNuevo !== estadoAnterior
-          ? `Cambió estado de "${estadoAnterior}" → "${estadoNuevo}" en "${tarea.titulo}"`
-          : prevIds !== nextIds
-          ? `Actualizó técnicos asignados en "${tarea.titulo}"`
-          : `Editó la tarea "${tarea.titulo}"`,
+      resumen: canceladaAhora
+        ? `Canceló la tarea "${tarea.titulo}"`
+        : reprogramadaAhora
+        ? `Reprogramó "${tarea.titulo}" de ${fechaAnterior || 'sin fecha'} a ${fechaNueva || 'sin fecha'}`
+        : estadoNuevo !== estadoAnterior
+        ? `Cambió estado de "${estadoAnterior}" → "${estadoNuevo}" en "${tarea.titulo}"`
+        : fechaCambio
+        ? `Cambió la fecha de "${tarea.titulo}" de ${fechaAnterior || 'sin fecha'} a ${fechaNueva || 'sin fecha'}`
+        : prevIds !== nextIds
+        ? `Actualizó técnicos asignados en "${tarea.titulo}"`
+        : `Editó la tarea "${tarea.titulo}"`,
       cambios: cambiosTarea,
     });
 
@@ -2283,5 +2327,35 @@ exports.deleteComprobanteMaterialReal = async (req, res) => {
   } catch (err) {
     console.error('Error al eliminar comprobante de material real:', err);
     res.status(500).json({ message: 'Error al eliminar comprobante', error: err.message });
+  }
+};
+
+/**
+ * Historial breve de una tarea. Solo admin y super admin.
+ */
+exports.getTareaActividad = async (req, res) => {
+  try {
+    if (!isPrivilegedAdmin(req.user)) {
+      return res.status(403).json({ message: 'Solo administradores' });
+    }
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ message: 'Tarea inválida' });
+    }
+    const tarea = await Tarea.findById(req.params.id).select('_id numero titulo').lean();
+    if (!tarea) return res.status(404).json({ message: 'Tarea no encontrada' });
+
+    const items = await ActividadLog.find({
+      modulo: 'tarea',
+      entidadId: String(tarea._id),
+    })
+      .sort({ createdAt: -1 })
+      .limit(40)
+      .select('actorNombre actorRol accion resumen sensible cambios createdAt')
+      .lean();
+
+    res.json({ success: true, data: items });
+  } catch (err) {
+    console.error('Error al obtener actividad de la tarea:', err);
+    res.status(500).json({ message: 'Error al obtener la actividad', error: err.message });
   }
 };

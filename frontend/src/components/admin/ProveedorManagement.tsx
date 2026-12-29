@@ -15,6 +15,8 @@ import AdminPageHeader from '../common/AdminPageHeader';
 import SessionSortControls from '../common/SessionSortControls';
 import { useSessionSort } from '../../hooks/useSessionSort';
 import { preventEnterSubmit } from '../../utils/formGuards';
+import ListaVistaToggle from '../common/ListaVistaToggle';
+import { claseContenedorLista, useListaVista } from '../../hooks/useListaVista';
 
 type ProveedorSortKey = 'nombre' | 'activo' | 'createdAt';
 
@@ -25,6 +27,7 @@ const ProveedorManagement: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [editing, setEditing] = useState<Proveedor | null>(null);
+  const [vistaLista, setVistaLista] = useListaVista('proveedores', 'tarjetas');
   const [formData, setFormData] = useState({
     nombre: '',
     descripcion: '',
@@ -160,10 +163,11 @@ const ProveedorManagement: React.FC = () => {
             onSortKeyChange={setSortKey}
             onToggleDir={toggleDir}
           />
+          <ListaVistaToggle vista={vistaLista} onChange={setVistaLista} />
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className={claseContenedorLista(vistaLista)}>
         {loading
           ? [...Array(3)].map((_, i) => (
               <div
@@ -171,10 +175,28 @@ const ProveedorManagement: React.FC = () => {
                 className="h-32 animate-pulse rounded-xl bg-gray-100 dark:bg-gray-700"
               />
             ))
-          : sortedProveedores.map((p) => (
+          : sortedProveedores.map((p) => vistaLista === 'compacta' ? (
+              <div key={p._id} className="flex flex-col sm:flex-row sm:items-center gap-2 px-3 py-2 hover:bg-slate-50 dark:hover:bg-slate-700/40">
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">{p.nombre}</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{p.descripcion || 'Sin descripción'}</p>
+                </div>
+                <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${p.activo !== false ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300'}`}>
+                  {p.activo !== false ? 'Activo' : 'Inactivo'}
+                </span>
+                <div className="flex gap-1 shrink-0">
+                  <button type="button" onClick={() => openEdit(p)} className="p-1.5 text-slate-400 hover:text-blue-600 rounded-lg cursor-pointer" title="Editar">
+                    <Edit className="h-4 w-4" />
+                  </button>
+                  <button type="button" onClick={() => handleDelete(p._id)} className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg cursor-pointer" title="Eliminar">
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            ) : (
               <div
                 key={p._id}
-                className="relative overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200"
+                className={`relative overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 ${vistaLista === 'tarjetas' ? 'h-full' : ''}`}
               >
                 <div className={`h-1 ${p.activo !== false ? 'bg-gradient-to-r from-emerald-500 to-teal-500' : 'bg-slate-300 dark:bg-slate-600'}`} />
                 <div className="p-5">

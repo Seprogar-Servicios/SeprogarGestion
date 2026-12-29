@@ -43,5 +43,6 @@ actividadLogSchema.index({ categoria: 1, createdAt: -1 });
 actividadLogSchema.index({ actor: 1, createdAt: -1 });
 actividadLogSchema.index({ modulo: 1, createdAt: -1 });
 actividadLogSchema.index({ sensible: 1, createdAt: -1 });
+actividadLogSchema.index({ modulo: 1, entidadId: 1, createdAt: -1 });
 
 module.exports = mongoose.model('ActividadLog', actividadLogSchema);

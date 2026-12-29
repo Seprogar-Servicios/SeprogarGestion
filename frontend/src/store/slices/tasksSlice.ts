@@ -264,6 +264,7 @@ export const fetchTasksResumen = createAsyncThunk(
           total: number;
           pendiente: number;
           'en progreso': number;
+          reprogramada: number;
           completada: number;
           cancelada: number;
           hoy: number;

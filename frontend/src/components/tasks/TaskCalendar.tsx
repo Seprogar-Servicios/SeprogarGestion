@@ -38,6 +38,7 @@ const TECH_NO_COLOR = { bg: '#78909C', border: '#607D8B', text: '#ffffff' };
 const STATUS_LABELS: Record<string, string> = {
   pendiente: 'Pendiente',
   'en progreso': 'En progreso',
+  reprogramada: 'Reprogramada',
   completada: 'Completada',
   cancelada: 'Cancelada',
 };
@@ -119,6 +120,7 @@ const taskToEvent = (task: Task, opts?: { includeProveedor?: boolean }): EventIn
     textColor: colors.text,
     classNames: [
       task.estado === 'cancelada' ? 'is-cancelled' : '',
+      task.estado === 'reprogramada' ? 'is-rescheduled' : '',
       isVip ? 'is-vip' : '',
       `estado-${String(task.estado || '').replace(/\s+/g, '-')}`,
     ].filter(Boolean),

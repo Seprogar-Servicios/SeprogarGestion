@@ -9,12 +9,16 @@ import {
   RefreshCw,
   Eye,
   Calendar,
-  MapPin
+  MapPin,
+  User
 } from 'lucide-react';
 import type { TareaConsorcio } from '../../types';
 import { showSuccess, showError } from '../../utils/toastUtils';
 import AuthFileImage from '../common/AuthFileImage';
 import AdminPageHeader from '../common/AdminPageHeader';
+import { bordeEstadoConsorcio } from '../../utils/consorcioBudget';
+import ListaVistaToggle from '../common/ListaVistaToggle';
+import { claseContenedorLista, useListaVista } from '../../hooks/useListaVista';
 
 const TecnicoTareasConsorcio: React.FC = () => {
   
@@ -26,6 +30,7 @@ const TecnicoTareasConsorcio: React.FC = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const [totalTasks, setTotalTasks] = useState(0);
   const tasksPerPage = 10;
+  const [vistaLista, setVistaLista] = useListaVista('consorcio-tecnico');
 
   // Estados para modales
   const [showDetailsModal, setShowDetailsModal] = useState(false);
@@ -176,23 +181,23 @@ const TecnicoTareasConsorcio: React.FC = () => {
 
       {/* Filtros */}
       <div className="bg-white dark:bg-gray-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-4">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="relative">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+          <div className="relative flex-1 min-w-0">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
             <input
               type="text"
               placeholder="Buscar tareas..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-10 pr-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white"
+              className="w-full pl-10 pr-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white"
             />
           </div>
-          <div className="relative">
+          <div className="relative sm:w-52 shrink-0">
             <Filter className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
             <select
               value={estadoFilter}
               onChange={(e) => setEstadoFilter(e.target.value)}
-              className="pl-10 pr-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white appearance-none"
+              className="w-full pl-10 pr-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white appearance-none"
             >
               <option value="">Todos los estados</option>
               <option value="presupuesto">Presupuesto</option>
@@ -206,121 +211,158 @@ const TecnicoTareasConsorcio: React.FC = () => {
               <option value="PAGADO">Pagado</option>
             </select>
           </div>
+          <ListaVistaToggle vista={vistaLista} onChange={setVistaLista} />
         </div>
       </div>
 
       {/* Lista de Tareas */}
-      <div className="bg-white dark:bg-gray-800 rounded-2xl border border-slate-200 dark:border-slate-700 overflow-hidden">
-        {loading ? (
-          <div className="p-8 text-center">
-            <RefreshCw className="h-8 w-8 animate-spin mx-auto text-blue-600 mb-4" />
-            <p className="text-gray-600 dark:text-gray-400">Cargando tareas...</p>
-          </div>
-        ) : tareas.length === 0 ? (
-          <div className="p-8 text-center">
-            <Building className="h-12 w-12 mx-auto text-gray-400 mb-4" />
-            <p className="text-gray-600 dark:text-gray-400">
-              {searchTerm || estadoFilter ? 'No hay tareas que coincidan con los filtros' : 'No tienes tareas asignadas'}
-            </p>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="bg-gray-50 dark:bg-gray-700">
-                <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
-                    Título
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
-                    Cliente
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
-                    Dirección
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
-                    Fecha
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
-                    Estado
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
-                    Acciones
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
-                {tareas.map((task) => (
-                  <tr key={task._id}>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="text-sm font-medium text-gray-900 dark:text-white">
-                        {task.titulo}
-                      </div>
-                      <div className="text-sm text-gray-500 dark:text-gray-400">
-                        {task.descripcion}
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">
-                      {task.cliente}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">
-                      <div className="flex items-center">
-                        <MapPin className="h-4 w-4 mr-1 text-gray-400" />
-                        {task.direccion}
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">
-                      <div className="flex items-center">
-                        <Calendar className="h-4 w-4 mr-1 text-gray-400" />
-                        {formatDate(task.fechaEjecucion)}
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <span className={`inline-flex items-center px-2 py-1 text-xs font-medium rounded-full ${getEstadoColor(task.estado)}`}>
-                        {getEstadoTexto(task.estado)}
+      {loading ? (
+        <div className="bg-white dark:bg-gray-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-8 text-center">
+          <RefreshCw className="h-8 w-8 animate-spin mx-auto text-blue-600 mb-4" />
+          <p className="text-gray-600 dark:text-gray-400">Cargando tareas...</p>
+        </div>
+      ) : tareas.length === 0 ? (
+        <div className="bg-white dark:bg-gray-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-8 text-center">
+          <Building className="h-12 w-12 mx-auto text-gray-400 mb-4" />
+          <p className="text-gray-600 dark:text-gray-400">
+            {searchTerm || estadoFilter ? 'No hay tareas que coincidan con los filtros' : 'No tienes tareas asignadas'}
+          </p>
+        </div>
+      ) : (
+        <div className={claseContenedorLista(vistaLista)}>
+          {tareas.map((task) => vistaLista === 'compacta' ? (
+            <div
+              key={task._id}
+              className="flex flex-col sm:flex-row sm:items-center gap-2 px-3 py-2 hover:bg-slate-50 dark:hover:bg-slate-700/40"
+              style={{
+                borderLeft: bordeEstadoConsorcio(task.estado),
+                opacity: task.estado === 'cancelada' ? 0.78 : 1
+              }}
+            >
+              <div className="flex-1 min-w-0 flex items-center gap-2">
+                {task.numero && (
+                  <span className="text-[11px] font-mono font-semibold px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 whitespace-nowrap">
+                    #{task.numero}
+                  </span>
+                )}
+                <span className="text-sm font-semibold text-slate-900 dark:text-white truncate">{task.titulo}</span>
+                <span className="hidden md:inline text-xs text-slate-500 dark:text-slate-400 truncate max-w-[140px]">{task.cliente || 'Sin cliente'}</span>
+                <span className="hidden lg:inline text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">{task.fechaEjecucion ? formatDate(task.fechaEjecucion) : 'Sin fecha'}</span>
+                <span className={`ml-auto inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium whitespace-nowrap ${getEstadoColor(task.estado)}`}>
+                  {getEstadoTexto(task.estado)}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                <button
+                  onClick={() => handleViewDetails(task)}
+                  className="flex items-center space-x-1 px-2 py-1 text-xs bg-blue-50 text-blue-700 rounded-lg"
+                >
+                  <Eye className="h-3 w-3" />
+                  <span>Ver</span>
+                </button>
+                {task.estado === 'pendiente' && (
+                  <button
+                    onClick={() => handleChangeState(task._id, 'en_progreso', 'Iniciar tarea')}
+                    className="flex items-center space-x-1 px-2 py-1 text-xs bg-green-50 text-green-700 rounded-lg"
+                  >
+                    <CheckCircle className="h-3 w-3" />
+                    <span>Iniciar</span>
+                  </button>
+                )}
+                {task.estado === 'en_progreso' && (
+                  <button
+                    onClick={() => handleChangeState(task._id, 'completada', 'Completar tarea')}
+                    className="flex items-center space-x-1 px-2 py-1 text-xs bg-green-50 text-green-700 rounded-lg"
+                  >
+                    <CheckCircle className="h-3 w-3" />
+                    <span>Completar</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div
+              key={task._id}
+              className={`group bg-white dark:bg-gray-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-4 sm:p-5 hover:-translate-y-0.5 hover:border-sky-400/50 transition-all duration-200 relative ${vistaLista === 'tarjetas' ? 'h-full flex flex-col' : ''}`}
+              style={{
+                borderLeft: bordeEstadoConsorcio(task.estado),
+                opacity: task.estado === 'cancelada' ? 0.78 : 1
+              }}
+            >
+              <div className={`flex gap-3 ${vistaLista === 'tarjetas' ? 'flex-col flex-1' : 'flex-col lg:flex-row lg:items-start'}`}>
+                <div className="flex-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2 mb-2.5">
+                    {task.numero && (
+                      <span className="text-xs font-mono font-semibold px-2.5 py-0.5 rounded-md bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 border border-blue-200/70 dark:border-blue-800 whitespace-nowrap">
+                        #{task.numero}
                       </span>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm">
-                      <div className="flex items-center space-x-2">
-                        <button
-                          onClick={() => handleViewDetails(task)}
-                          className="flex items-center space-x-1 px-2 py-1 text-xs bg-blue-50 text-blue-700 rounded-md hover:bg-blue-100 dark:bg-blue-900/30 dark:text-blue-300 dark:hover:bg-blue-900/50 transition-colors cursor-pointer"
-                          title="Ver detalles"
-                        >
-                          <Eye className="h-3 w-3" />
-                          <span>Ver</span>
-                        </button>
-                        
-                        {/* Botones de acción según el estado */}
-                        {task.estado === 'pendiente' && (
-                          <button
-                            onClick={() => handleChangeState(task._id, 'en_progreso', 'Iniciar tarea')}
-                            className="flex items-center space-x-1 px-2 py-1 text-xs bg-green-50 text-green-700 rounded-md hover:bg-green-100 dark:bg-green-900/30 dark:text-green-300 dark:hover:bg-green-900/50 transition-colors cursor-pointer"
-                            title="Iniciar tarea"
-                          >
-                            <CheckCircle className="h-3 w-3" />
-                            <span>Iniciar</span>
-                          </button>
-                        )}
-                        
-                        {task.estado === 'en_progreso' && (
-                          <button
-                            onClick={() => handleChangeState(task._id, 'completada', 'Completar tarea')}
-                            className="flex items-center space-x-1 px-2 py-1 text-xs bg-green-50 text-green-700 rounded-md hover:bg-green-100 dark:bg-green-900/30 dark:text-green-300 dark:hover:bg-green-900/50 transition-colors cursor-pointer"
-                            title="Completar tarea"
-                          >
-                            <CheckCircle className="h-3 w-3" />
-                            <span>Completar</span>
-                          </button>
-                        )}
+                    )}
+                    <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white truncate">
+                      {task.titulo}
+                    </h3>
+                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium shadow-sm whitespace-nowrap ${getEstadoColor(task.estado)}`}>
+                      {getEstadoTexto(task.estado)}
+                    </span>
+                  </div>
+                  {task.descripcion && (
+                    <p className="text-sm text-gray-500 dark:text-gray-400 mb-2.5 line-clamp-2">{task.descripcion}</p>
+                  )}
+
+                  <div className="flex flex-wrap items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
+                    <div className="flex items-center px-2 py-1 bg-gray-50 dark:bg-gray-700/50 rounded-md shadow-sm">
+                      <User className="h-3 w-3 mr-1.5 text-blue-500 dark:text-blue-400" />
+                      <span className="font-medium truncate max-w-[160px]">{task.cliente || 'Sin cliente'}</span>
+                    </div>
+                    {task.direccion && (
+                      <div className="flex items-center px-2 py-1 bg-gray-50 dark:bg-gray-700/50 rounded-md shadow-sm">
+                        <MapPin className="h-3 w-3 mr-1.5 text-red-500 dark:text-red-400" />
+                        <span className="truncate max-w-[180px]">{task.direccion}</span>
                       </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+                    )}
+                    <div className="flex items-center px-2 py-1 bg-gray-50 dark:bg-gray-700/50 rounded-md shadow-sm">
+                      <Calendar className="h-3 w-3 mr-1.5 text-orange-500 dark:text-orange-400" />
+                      <span className="whitespace-nowrap">{task.fechaEjecucion ? formatDate(task.fechaEjecucion) : 'Sin fecha'}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className={`flex flex-wrap items-center gap-1.5 flex-shrink-0 ${vistaLista === 'tarjetas' ? 'mt-auto pt-2' : 'lg:ml-2 lg:pt-1'}`}>
+                  <button
+                    onClick={() => handleViewDetails(task)}
+                    className="flex items-center space-x-1 px-2.5 py-1.5 text-xs bg-blue-50 text-blue-700 rounded-lg hover:bg-blue-100 dark:bg-blue-900/30 dark:text-blue-300 dark:hover:bg-blue-900/50 transition-colors cursor-pointer"
+                    title="Ver detalles"
+                  >
+                    <Eye className="h-3 w-3" />
+                    <span>Ver</span>
+                  </button>
+
+                  {task.estado === 'pendiente' && (
+                    <button
+                      onClick={() => handleChangeState(task._id, 'en_progreso', 'Iniciar tarea')}
+                      className="flex items-center space-x-1 px-2.5 py-1.5 text-xs bg-green-50 text-green-700 rounded-lg hover:bg-green-100 dark:bg-green-900/30 dark:text-green-300 dark:hover:bg-green-900/50 transition-colors cursor-pointer"
+                      title="Iniciar tarea"
+                    >
+                      <CheckCircle className="h-3 w-3" />
+                      <span>Iniciar</span>
+                    </button>
+                  )}
+
+                  {task.estado === 'en_progreso' && (
+                    <button
+                      onClick={() => handleChangeState(task._id, 'completada', 'Completar tarea')}
+                      className="flex items-center space-x-1 px-2.5 py-1.5 text-xs bg-green-50 text-green-700 rounded-lg hover:bg-green-100 dark:bg-green-900/30 dark:text-green-300 dark:hover:bg-green-900/50 transition-colors cursor-pointer"
+                      title="Completar tarea"
+                    >
+                      <CheckCircle className="h-3 w-3" />
+                      <span>Completar</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* Paginación */}
       {!loading && tareas.length > 0 && (

@@ -90,6 +90,9 @@ const statusChip = (estado: string) => {
   if (estado === 'en progreso') {
     return 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-200';
   }
+  if (estado === 'reprogramada') {
+    return 'bg-orange-100 text-orange-900 dark:bg-orange-900/40 dark:text-orange-200';
+  }
   if (estado === 'cancelada') {
     return 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-200';
   }
@@ -99,6 +102,7 @@ const statusChip = (estado: string) => {
 const borderColorForEstado = (estado: string) => {
   if (estado === 'completada') return '#22c55e';
   if (estado === 'en progreso') return '#3b82f6';
+  if (estado === 'reprogramada') return '#f97316';
   if (estado === 'cancelada') return '#ef4444';
   return '#f59e0b';
 };
@@ -235,7 +239,7 @@ const TaskCard: React.FC<{
             className="flex flex-wrap gap-1.5 sm:justify-end sm:max-w-[14rem] shrink-0"
             onClick={(e) => e.preventDefault()}
           >
-            {task.estado === 'pendiente' ? (
+            {task.estado === 'pendiente' || task.estado === 'reprogramada' ? (
               <>
                 <button
                   type="button"
@@ -536,6 +540,7 @@ const TecnicoTasksPage: React.FC = () => {
       total: tasks.length,
       pendiente: 0,
       'en progreso': 0,
+      reprogramada: 0,
       completada: 0,
       cancelada: 0,
       atrasadas: 0,
@@ -889,6 +894,7 @@ const TecnicoTasksPage: React.FC = () => {
                     <option value="">Todos los estados</option>
                     <option value="pendiente">Pendiente</option>
                     <option value="en progreso">En progreso</option>
+                    <option value="reprogramada">Reprogramada</option>
                     <option value="completada">Completada</option>
                     <option value="cancelada">Cancelada</option>
                   </select>

@@ -129,6 +129,7 @@ const TasksFilter: React.FC<TasksFilterProps> = ({ filters, onFiltersChange }) =
               <option value="">Todos los estados</option>
               <option value="pendiente">Pendiente</option>
               <option value="en progreso">En progreso</option>
+              <option value="reprogramada">Reprogramada</option>
               <option value="completada">Completada</option>
               <option value="cancelada">Cancelada</option>
             </select>

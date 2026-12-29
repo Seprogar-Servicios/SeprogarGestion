@@ -9,6 +9,8 @@ import { fetchRecibos, deleteRecibo } from '../../../store/slices/recibosSlice';
 import { openAuthenticatedFile } from '../../common/AuthFileImage';
 import { FileText } from 'lucide-react';
 import EmptyCrudState from '../../common/EmptyCrudState';
+import ListaVistaToggle from '../../common/ListaVistaToggle';
+import { claseContenedorLista, useListaVista } from '../../../hooks/useListaVista';
 
 interface RecibosListProps {
   selectedTecnico: string;
@@ -34,6 +36,7 @@ interface Recibo {
 
 const RecibosList: React.FC<RecibosListProps> = ({ selectedTecnico, selectedPeriodo, onCreateClick }) => {
   const dispatch = useAppDispatch();
+  const [vistaLista, setVistaLista] = useListaVista('recibos-admin', 'compacta');
   const { recibos, loading: isLoading, error } = useSelector((state: RootState) => state.recibos);
 
   const typedRecibos: Recibo[] = recibos || [];
@@ -121,7 +124,54 @@ const RecibosList: React.FC<RecibosListProps> = ({ selectedTecnico, selectedPeri
     );
   }
 
+  const recibosVisibles = filteredRecibos.filter(Boolean);
+  const periodoLabel = (recibo: Recibo) =>
+    `${new Date(2000, (recibo?.mes || 1) - 1, 1).toLocaleString('es-AR', { month: 'long' })} ${recibo?.anio || ''}`.trim();
+
   return (
+    <div className="space-y-3">
+      <div className="flex justify-end">
+        <ListaVistaToggle vista={vistaLista} onChange={setVistaLista} />
+      </div>
+      {vistaLista !== 'compacta' ? (
+        <div className={claseContenedorLista(vistaLista)}>
+          {recibosVisibles.map((recibo) => (
+            <div key={recibo._id} className={`bg-white dark:bg-gray-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-4 ${vistaLista === 'tarjetas' ? 'h-full' : ''}`}>
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-slate-900 dark:text-white truncate">{recibo?.tecnico?.nombre || 'Técnico no disponible'}</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{recibo?.motivo?.nombre || 'Sin motivo'}</p>
+                  <p className="text-sm text-slate-700 dark:text-slate-200 mt-2 capitalize">{periodoLabel(recibo)}</p>
+                  <span className={`mt-2 inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                    recibo?.estadoFirma === 'firmado'
+                      ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300'
+                      : 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300'
+                  }`}>
+                    {recibo?.estadoFirma === 'firmado' ? 'Firmado' : 'Pendiente'}
+                  </span>
+                </div>
+                <div className="flex flex-col gap-2 shrink-0">
+                  {recibo?.url && recibo?._id && (
+                    <button
+                      type="button"
+                      onClick={() => openAuthenticatedFile(`/recibos/${recibo._id}/pdf`)}
+                      className="inline-flex items-center px-3 py-1.5 text-xs font-medium rounded-full text-white bg-blue-600 hover:bg-blue-700"
+                    >
+                      Ver PDF
+                    </button>
+                  )}
+                  <button
+                    onClick={() => recibo?._id && handleDelete(recibo._id)}
+                    className="inline-flex items-center px-3 py-1.5 text-xs font-medium rounded-full text-white bg-red-600 hover:bg-red-700"
+                  >
+                    Eliminar
+                  </button>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
     <div className="overflow-hidden shadow ring-1 ring-black ring-opacity-5 rounded-lg">
       <div className="overflow-x-auto">
         <table className="min-w-full divide-y divide-gray-300 dark:divide-gray-600">
@@ -246,6 +296,8 @@ const RecibosList: React.FC<RecibosListProps> = ({ selectedTecnico, selectedPeri
           </tbody>
         </table>
       </div>
+    </div>
+      )}
     </div>
   );
 };

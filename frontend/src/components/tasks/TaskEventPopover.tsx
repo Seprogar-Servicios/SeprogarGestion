@@ -44,6 +44,8 @@ const estadoBadgeClass = (estado: string) => {
       return 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300';
     case 'en progreso':
       return 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300';
+    case 'reprogramada':
+      return 'bg-orange-100 text-orange-900 dark:bg-orange-900/40 dark:text-orange-200';
     case 'cancelada':
       return 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300';
     default:
@@ -256,7 +258,7 @@ const TaskEventPopover: React.FC<TaskEventPopoverProps> = ({ task, onClose, onUp
               Estado rápido
             </p>
             <div className="flex flex-wrap gap-2">
-              {current.estado === 'pendiente' && (
+              {(current.estado === 'pendiente' || current.estado === 'reprogramada') && (
                 <>
                   <button
                     type="button"

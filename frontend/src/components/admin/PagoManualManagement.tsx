@@ -28,6 +28,8 @@ import EmptyCrudState from '../common/EmptyCrudState';
 import AdminPageHeader from '../common/AdminPageHeader';
 import { preventEnterSubmit } from '../../utils/formGuards';
 import ListaBusqueda, { etiquetaPersona } from '../common/ListaBusqueda';
+import ListaVistaToggle from '../common/ListaVistaToggle';
+import { claseContenedorLista, useListaVista } from '../../hooks/useListaVista';
 
 type TareaSeleccionada = {
   _id: string;
@@ -52,6 +54,7 @@ const PagoManualManagement: React.FC<Props> = ({ embedded = false }) => {
   const { users } = useAppSelector((state) => state.users);
 
   const [searchTerm, setSearchTerm] = useState('');
+  const [vistaLista, setVistaLista] = useListaVista('pagos-manuales', 'compacta');
   const [showModal, setShowModal] = useState(false);
   const [editingPago, setEditingPago] = useState<PagoManual | null>(null);
   const [formData, setFormData] = useState(emptyForm);
@@ -285,18 +288,70 @@ const PagoManualManagement: React.FC<Props> = ({ embedded = false }) => {
       )}
 
       <div className="bg-white dark:bg-gray-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-none p-6">
-        <div className="relative max-w-md">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-          <input
-            type="text"
-            placeholder="Buscar por técnico, motivo o monto..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="block w-full pl-10 pr-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
-          />
+        <div className="flex flex-col sm:flex-row sm:items-end gap-3">
+          <div className="relative max-w-md flex-1">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+            <input
+              type="text"
+              placeholder="Buscar por técnico, motivo o monto..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="block w-full pl-10 pr-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+            />
+          </div>
+          <ListaVistaToggle vista={vistaLista} onChange={setVistaLista} />
         </div>
       </div>
 
+      {vistaLista !== 'compacta' ? (
+        loading ? (
+          <div className="bg-white dark:bg-gray-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-8 text-center text-sm text-slate-500">Cargando...</div>
+        ) : filteredPagos.length === 0 ? (
+          <EmptyCrudState
+            title={searchTerm ? 'No se encontraron pagos' : 'No hay pagos manuales'}
+            description={
+              searchTerm
+                ? 'Probá con otros filtros de búsqueda.'
+                : 'Aún no cargaste pagos. Sepi puede explicarte cómo crear el primero y generar el PDF.'
+            }
+            tutorialId="pagos"
+            showTutorial={!searchTerm && !loading && (pagos || []).length === 0}
+            icon={<DollarSign className="h-8 w-8" />}
+            onCreateClick={openCreate}
+            createLabel="Nuevo pago"
+          />
+        ) : (
+          <div className={claseContenedorLista(vistaLista)}>
+            {filteredPagos.map((pago) => (
+              <div key={pago._id} className={`bg-white dark:bg-gray-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-4 ${vistaLista === 'tarjetas' ? 'h-full' : ''}`}>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-lg font-bold text-slate-900 dark:text-white">{formatCurrency(pago.monto)}</p>
+                    <p className="text-sm text-slate-600 dark:text-slate-300">{pago.tecnico?.nombre || 'Sin técnico'}</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                      {new Date(pago.fechaEmision).toLocaleDateString('es-AR')} · {pago.motivo?.nombre || 'Sin motivo'}
+                    </p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                      {(pago.tareas || []).length === 0 ? 'Sin tareas' : `${pago.tareas.length} tarea(s)`}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button onClick={() => handleDownloadPdf(pago._id)} className="p-1.5 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-md" title="Descargar PDF para Recibos">
+                      <Download className="h-4 w-4" />
+                    </button>
+                    <button onClick={() => openEdit(pago)} className="p-1.5 text-gray-600 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md" title="Editar">
+                      <Edit className="h-4 w-4" />
+                    </button>
+                    <button onClick={() => handleDelete(pago._id)} className="p-1.5 text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-md" title="Eliminar">
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )
+      ) : (
       <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg overflow-hidden border border-gray-200 dark:border-gray-700">
         <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
@@ -385,6 +440,7 @@ const PagoManualManagement: React.FC<Props> = ({ embedded = false }) => {
           </table>
         </div>
       </div>
+      )}
 
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-3 sm:p-6 bg-black/50 backdrop-blur-sm">

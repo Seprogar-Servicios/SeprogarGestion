@@ -18,6 +18,8 @@ import AdminPageHeader from '../common/AdminPageHeader';
 import SessionSortControls from '../common/SessionSortControls';
 import { useSessionSort } from '../../hooks/useSessionSort';
 import { preventEnterSubmit } from '../../utils/formGuards';
+import ListaVistaToggle from '../common/ListaVistaToggle';
+import { claseContenedorLista, useListaVista } from '../../hooks/useListaVista';
 
 type SpecialtySortKey = 'nombre' | 'createdAt';
 
@@ -28,6 +30,7 @@ const SpecialtyManagement: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [editingEspecialidad, setEditingEspecialidad] = useState<Especialidad | null>(null);
+  const [vistaLista, setVistaLista] = useListaVista('especialidades', 'tarjetas');
 
   const [formData, setFormData] = useState({
     nombre: '',
@@ -231,11 +234,12 @@ const SpecialtyManagement: React.FC = () => {
             onSortKeyChange={setSortKey}
             onToggleDir={toggleDir}
           />
+          <ListaVistaToggle vista={vistaLista} onChange={setVistaLista} />
         </div>
       </div>
 
       {/* Especialidades Grid */}
-      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      <div className={claseContenedorLista(vistaLista)}>
         {loading ? (
           [...Array(6)].map((_, i) => (
             <div key={i} className="bg-white dark:bg-gray-800 rounded-xl shadow-md overflow-hidden border border-gray-200 dark:border-gray-700">
@@ -249,10 +253,25 @@ const SpecialtyManagement: React.FC = () => {
             </div>
           ))
         ) : sortedEspecialidades.length > 0 ? (
-          sortedEspecialidades.map((especialidad) => (
+          sortedEspecialidades.map((especialidad) => vistaLista === 'compacta' ? (
+            <div key={especialidad._id} className="flex flex-col sm:flex-row sm:items-center gap-2 px-3 py-2 hover:bg-slate-50 dark:hover:bg-slate-700/40">
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">{especialidad.nombre}</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{especialidad.descripcion || 'Sin descripción'}</p>
+              </div>
+              <div className="flex items-center gap-1 shrink-0">
+                <button onClick={() => openEditModal(especialidad)} className="p-1.5 text-slate-400 hover:text-blue-600 rounded-lg cursor-pointer" title="Editar especialidad">
+                  <Edit className="h-4 w-4" />
+                </button>
+                <button onClick={() => handleDeleteEspecialidad(especialidad._id)} className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg cursor-pointer" title="Eliminar especialidad">
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          ) : (
             <div
               key={especialidad._id}
-              className="relative overflow-hidden bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 hover:shadow-md hover:-translate-y-0.5 transition-all duration-200"
+              className={`relative overflow-hidden bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 ${vistaLista === 'tarjetas' ? 'h-full' : ''}`}
             >
               <div className="h-1 bg-gradient-to-r from-blue-500 via-sky-500 to-indigo-500" />
               <div className="p-5">

@@ -5,6 +5,23 @@ import type {
   TareaConsorcio,
 } from '../types';
 
+export const bordeEstadoConsorcio = (estado: string) => {
+  if (estado === 'completada' || estado === 'PAGADO' || estado === 'FACTURADO') return '4px solid #22c55e';
+  if (estado === 'en_progreso') return '4px solid #3b82f6';
+  if (estado === 'cancelada') return '4px solid #ef4444';
+  if (estado === 'PENDIENTE_PAGO' || estado === 'pendiente_pago') return '4px solid #a855f7';
+  return '4px solid #f59e0b';
+};
+
+export const fechaConsorcioCorta = (fecha?: string | null) => {
+  if (!fecha) return 'Sin fecha';
+  const m = String(fecha).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) return `${m[3]}/${m[2]}/${m[1]}`;
+  const d = new Date(fecha);
+  if (Number.isNaN(d.getTime())) return String(fecha);
+  return d.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+};
+
 export const formatPresupuesto = (value?: number | null) => {
   const n = Number(value);
   if (!Number.isFinite(n)) return '$0,00';

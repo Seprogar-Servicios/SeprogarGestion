@@ -7,8 +7,8 @@ import type { ChartDrilldown } from './ChartDrilldownPanel';
 
 ChartJS.register(ArcElement, Tooltip, Legend, Title);
 
-const STATUS_KEYS = ['pendiente', 'en progreso', 'completada', 'cancelada'] as const;
-const STATUS_LABELS = ['Pendiente', 'En progreso', 'Completada', 'Cancelada'];
+const STATUS_KEYS = ['pendiente', 'en progreso', 'reprogramada', 'completada', 'cancelada'] as const;
+const STATUS_LABELS = ['Pendiente', 'En progreso', 'Reprogramada', 'Completada', 'Cancelada'];
 
 interface TasksByStatusChartProps {
   tasks: Task[];
@@ -26,6 +26,7 @@ const TasksByStatusChart: React.FC<TasksByStatusChartProps> = ({ tasks, onSegmen
 
   const pendingColor = '#FF6B6B';
   const inProgressColor = '#4ECDC4';
+  const rescheduledColor = '#f97316';
   const completedColor = '#59CD90';
   const cancelledColor = '#94A3B8';
 
@@ -35,11 +36,11 @@ const TasksByStatusChart: React.FC<TasksByStatusChartProps> = ({ tasks, onSegmen
       {
         data: counts,
         backgroundColor: isDarkMode
-          ? ['#FF8080CC', '#5DDFDFCC', '#6EE7A0CC', '#CBD5E1CC']
-          : [pendingColor + 'CC', inProgressColor + 'CC', completedColor + 'CC', cancelledColor + 'CC'],
+          ? ['#FF8080CC', '#5DDFDFCC', '#FDBA74CC', '#6EE7A0CC', '#CBD5E1CC']
+          : [pendingColor + 'CC', inProgressColor + 'CC', rescheduledColor + 'CC', completedColor + 'CC', cancelledColor + 'CC'],
         borderColor: isDarkMode
-          ? ['#FF8080', '#5DDFDF', '#6EE7A0', '#CBD5E1']
-          : [pendingColor, inProgressColor, completedColor, cancelledColor],
+          ? ['#FF8080', '#5DDFDF', '#FDBA74', '#6EE7A0', '#CBD5E1']
+          : [pendingColor, inProgressColor, rescheduledColor, completedColor, cancelledColor],
         borderWidth: 2,
         hoverBorderWidth: 0,
         borderRadius: 5,

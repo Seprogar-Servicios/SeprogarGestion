@@ -43,6 +43,7 @@ interface TecnicoTaskViewProps {
 const ESTADO_LABELS: Record<string, string> = {
   pendiente: 'Pendiente',
   'en progreso': 'En Progreso',
+  reprogramada: 'Reprogramada',
   completada: 'Completada',
   cancelada: 'Cancelada',
 };
@@ -50,6 +51,7 @@ const ESTADO_LABELS: Record<string, string> = {
 const ESTADO_BADGE: Record<string, string> = {
   pendiente: 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300',
   'en progreso': 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300',
+  reprogramada: 'bg-orange-100 text-orange-900 dark:bg-orange-900/30 dark:text-orange-200',
   completada: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300',
   cancelada: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300',
 };
@@ -371,6 +373,20 @@ const TecnicoTaskView: React.FC<TecnicoTaskViewProps> = ({
         </h1>
       </div>
 
+      {(task.estado === 'cancelada' || task.estado === 'reprogramada') && (
+        <div
+          className={`rounded-xl border px-4 py-3 text-sm font-medium ${
+            task.estado === 'cancelada'
+              ? 'border-red-200 bg-red-50 text-red-800 dark:border-red-800 dark:bg-red-900/25 dark:text-red-200'
+              : 'border-orange-200 bg-orange-50 text-orange-900 dark:border-orange-800 dark:bg-orange-900/25 dark:text-orange-100'
+          }`}
+        >
+          {task.estado === 'cancelada'
+            ? 'Esta tarea está cancelada.'
+            : 'Esta tarea fue reprogramada: cambió la fecha de ejecución.'}
+        </div>
+      )}
+
       {/* Tarjeta resumen de la tarea (sin proveedor ni datos comerciales/financieros) */}
       <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-4 sm:p-5 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
@@ -399,9 +415,9 @@ const TecnicoTaskView: React.FC<TecnicoTaskViewProps> = ({
           </div>
 
           {/* Acciones rápidas de estado: primero Iniciar; Completar solo cuando ya está en progreso y con confirmación */}
-          {(task.estado === 'pendiente' || task.estado === 'en progreso') && (
+          {(task.estado === 'pendiente' || task.estado === 'reprogramada' || task.estado === 'en progreso') && (
             <div className="flex gap-2 w-full sm:w-auto">
-              {task.estado === 'pendiente' ? (
+              {task.estado === 'pendiente' || task.estado === 'reprogramada' ? (
                 <button
                   type="button"
                   disabled={updatingEstado}

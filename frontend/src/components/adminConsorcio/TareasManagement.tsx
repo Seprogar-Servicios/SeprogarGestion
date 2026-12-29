@@ -16,12 +16,17 @@ import {
   Filter,
   RefreshCw,
   Eye,
-  CreditCard
+  CreditCard,
+  Calendar,
+  MapPin,
+  User
 } from 'lucide-react';
 import { preventEnterSubmit } from '../../utils/formGuards';
 import AdminPageHeader from '../common/AdminPageHeader';
 import AddressAutocomplete from '../common/AddressAutocomplete';
-import { detallePathForRole, formatPresupuesto } from '../../utils/consorcioBudget';
+import { bordeEstadoConsorcio, detallePathForRole, fechaConsorcioCorta, formatPresupuesto } from '../../utils/consorcioBudget';
+import ListaVistaToggle from '../common/ListaVistaToggle';
+import { claseContenedorLista, useListaVista } from '../../hooks/useListaVista';
 
 const AdminConsorcioTareasManagement: React.FC = () => {
   const navigate = useNavigate();
@@ -36,6 +41,7 @@ const AdminConsorcioTareasManagement: React.FC = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const [totalTasks, setTotalTasks] = useState(0);
   const tasksPerPage = 10;
+  const [vistaLista, setVistaLista] = useListaVista('consorcio-admin-consorcio');
 
   // Estados para modales
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -336,131 +342,185 @@ const AdminConsorcioTareasManagement: React.FC = () => {
 
       {/* Filters */}
       <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-4">
-        <div className="flex flex-col md:flex-row gap-4">
-          <div className="flex-1">
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
-              <input
-                type="text"
-                placeholder="Buscar tareas..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white"
-              />
-            </div>
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+          <div className="relative flex-1 min-w-0">
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+            <input
+              type="text"
+              placeholder="Buscar tareas..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="w-full pl-10 pr-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white"
+            />
           </div>
-          <div className="flex items-center space-x-2">
+          <div className="flex items-center gap-2 shrink-0">
             <Filter className="h-4 w-4 text-gray-400" />
             <select
               value={estadoFilter}
               onChange={(e) => setEstadoFilter(e.target.value)}
-              className="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white"
+              className="w-full sm:w-52 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white"
             >
               <option value="">Todos los estados</option>
               {Object.entries(estadoLabels).map(([value, label]) => (
                 <option key={value} value={value}>{label}</option>
               ))}
             </select>
+            <ListaVistaToggle vista={vistaLista} onChange={setVistaLista} />
           </div>
         </div>
       </div>
 
       {/* Tasks List */}
-      <div className="bg-white dark:bg-slate-800 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-700">
-        {tareas.length === 0 ? (
-          <div className="p-8 text-center">
-            <Building className="h-12 w-12 mx-auto text-gray-400 mb-4" />
-            <p className="text-gray-600 dark:text-gray-300">No se encontraron tareas de consorcio</p>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="bg-gray-50 dark:bg-gray-700">
-                <tr>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Título</th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Cliente</th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Presupuesto</th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Fecha</th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Estado</th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Comprobante</th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Acciones</th>
-                </tr>
-              </thead>
-              <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
-                {tareas.map((task: any, index: number) => (
-                  <tr key={task._id || `task-${index}`} className="hover:bg-gray-50 dark:hover:bg-gray-700">
-                    <td className="px-4 py-3">
-                      <div className="font-medium text-gray-900 dark:text-white">{task.titulo}</div>
-                    </td>
-                    <td className="px-4 py-3 text-sm text-gray-600 dark:text-gray-300">
-                      {task.cliente || 'Sin cliente'}
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-2">
-                        <DollarSign className="h-4 w-4 text-green-600" />
-                        <span className="font-medium">{formatPresupuesto(task.precio)}</span>
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 text-sm text-gray-600 dark:text-gray-300">
-                      {task.fechaEjecucion || 'Sin fecha'}
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className={`px-2 py-1 text-xs font-medium rounded-full ${estadoColors[task.estado] || 'bg-gray-100 text-gray-800'}`}>
-                        {estadoLabels[task.estado] || task.estado}
+      {tareas.length === 0 ? (
+        <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-8 text-center">
+          <Building className="h-12 w-12 mx-auto text-gray-400 mb-4" />
+          <p className="text-gray-600 dark:text-gray-300">No se encontraron tareas de consorcio</p>
+        </div>
+      ) : (
+        <div className={claseContenedorLista(vistaLista)}>
+          {tareas.map((task: any, index: number) => vistaLista === 'compacta' ? (
+            <div
+              key={task._id || `task-${index}`}
+              className="flex flex-col sm:flex-row sm:items-center gap-2 px-3 py-2 hover:bg-slate-50 dark:hover:bg-slate-700/40"
+              style={{
+                borderLeft: bordeEstadoConsorcio(task.estado),
+                opacity: task.estado === 'cancelada' ? 0.78 : 1
+              }}
+            >
+              <div className="flex-1 min-w-0 flex items-center gap-2">
+                {task.numero && (
+                  <span className="text-[11px] font-mono font-semibold px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 whitespace-nowrap">
+                    #{task.numero}
+                  </span>
+                )}
+                <span className="text-sm font-semibold text-slate-900 dark:text-white truncate">{task.titulo}</span>
+                <span className="hidden md:inline text-xs text-slate-500 dark:text-slate-400 truncate max-w-[140px]">{task.cliente || 'Sin cliente'}</span>
+                <span className="hidden lg:inline text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">{fechaConsorcioCorta(task.fechaEjecucion)}</span>
+                <span className={`ml-auto inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium whitespace-nowrap ${estadoColors[task.estado] || 'bg-gray-100 text-gray-800'}`}>
+                  {estadoLabels[task.estado] || task.estado}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                <button
+                  onClick={() => navigate(detallePathForRole(user?.rol, task._id))}
+                  className="inline-flex items-center px-2 py-1 text-xs font-medium text-blue-700 bg-blue-100 border border-blue-300 rounded-lg"
+                >
+                  <Eye className="h-3 w-3 mr-1" />Ver
+                </button>
+                {task.estado === 'presupuesto' && task.precio !== undefined && task.precio !== null && task.precio > 0 && (
+                  <>
+                    <button onClick={() => openConfirmModal(task)} className="inline-flex items-center px-2 py-1 text-xs font-medium text-green-700 bg-green-100 border border-green-300 rounded-lg">
+                      <CheckCircle className="h-3 w-3 mr-1" />Aceptar
+                    </button>
+                    <button onClick={() => openRejectModal(task)} className="inline-flex items-center px-2 py-1 text-xs font-medium text-red-700 bg-red-100 border border-red-300 rounded-lg">
+                      <XCircle className="h-3 w-3 mr-1" />Rechazar
+                    </button>
+                  </>
+                )}
+                {['pendiente', 'confirmado', 'en_progreso', 'completada', 'PENDIENTE_PAGO'].includes(task.estado) && (
+                  <button
+                    onClick={() => openComprobanteModal(task)}
+                    className="inline-flex items-center px-2 py-1 text-xs font-medium text-indigo-700 bg-indigo-100 border border-indigo-300 rounded-lg"
+                  >
+                    <CreditCard className="h-3 w-3 mr-1" />
+                    {task.estado === 'PENDIENTE_PAGO' ? 'Cargar Comprobante' : 'Adelanto / Pago'}
+                  </button>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div
+              key={task._id || `task-${index}`}
+              className={`group bg-white dark:bg-gray-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-4 sm:p-5 hover:-translate-y-0.5 hover:border-sky-400/50 transition-all duration-200 relative ${vistaLista === 'tarjetas' ? 'h-full flex flex-col' : ''}`}
+              style={{
+                borderLeft: bordeEstadoConsorcio(task.estado),
+                opacity: task.estado === 'cancelada' ? 0.78 : 1
+              }}
+            >
+              <div className={`flex gap-3 ${vistaLista === 'tarjetas' ? 'flex-col flex-1' : 'flex-col lg:flex-row lg:items-start'}`}>
+                <div className="flex-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2 mb-2.5">
+                    {task.numero && (
+                      <span className="text-xs font-mono font-semibold px-2.5 py-0.5 rounded-md bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 border border-blue-200/70 dark:border-blue-800 whitespace-nowrap">
+                        #{task.numero}
                       </span>
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-2">
-                        <CreditCard className="h-4 w-4 text-gray-400" />
-                        <span className="text-sm">{task.comprobantePago && task.comprobantePago.filename ? 'Sí' : 'No'}</span>
+                    )}
+                    <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white truncate">
+                      {task.titulo}
+                    </h3>
+                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium shadow-sm whitespace-nowrap ${estadoColors[task.estado] || 'bg-gray-100 text-gray-800'}`}>
+                      {estadoLabels[task.estado] || task.estado}
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
+                    <div className="flex items-center px-2 py-1 bg-gray-50 dark:bg-gray-700/50 rounded-md shadow-sm">
+                      <User className="h-3 w-3 mr-1.5 text-blue-500 dark:text-blue-400" />
+                      <span className="font-medium truncate max-w-[160px]">{task.cliente || 'Sin cliente'}</span>
+                    </div>
+                    {task.direccion && (
+                      <div className="flex items-center px-2 py-1 bg-gray-50 dark:bg-gray-700/50 rounded-md shadow-sm">
+                        <MapPin className="h-3 w-3 mr-1.5 text-red-500 dark:text-red-400" />
+                        <span className="truncate max-w-[180px]">{task.direccion}</span>
                       </div>
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex items-center space-x-2">
-                        <button
-                          onClick={() => navigate(detallePathForRole(user?.rol, task._id))}
-                          className="inline-flex items-center px-3 py-1 text-xs font-medium text-blue-700 bg-blue-100 border border-blue-300 rounded-md hover:bg-blue-200 dark:bg-blue-900/30 dark:text-blue-300 dark:border-blue-600 dark:hover:bg-blue-900/50"
-                        >
-                          <Eye className="h-3 w-3 mr-1" />
-                          Ver
-                        </button>
-                        {task.estado === 'presupuesto' && task.precio !== undefined && task.precio !== null && task.precio > 0 && (
-                          <>
-                            <button
-                              onClick={() => openConfirmModal(task)}
-                              className="inline-flex items-center px-3 py-1 text-xs font-medium text-green-700 bg-green-100 border border-green-300 rounded-md hover:bg-green-200 dark:bg-green-900/30 dark:text-green-300 dark:border-green-600 dark:hover:bg-green-900/50"
-                            >
-                              <CheckCircle className="h-3 w-3 mr-1" />
-                              Aceptar
-                            </button>
-                            <button
-                              onClick={() => openRejectModal(task)}
-                              className="inline-flex items-center px-3 py-1 text-xs font-medium text-red-700 bg-red-100 border border-red-300 rounded-md hover:bg-red-200 dark:bg-red-900/30 dark:text-red-300 dark:border-red-600 dark:hover:bg-red-900/50"
-                            >
-                              <XCircle className="h-3 w-3 mr-1" />
-                              Rechazar
-                            </button>
-                          </>
-                        )}
-                        {['pendiente', 'confirmado', 'en_progreso', 'completada', 'PENDIENTE_PAGO'].includes(task.estado) && (
-                          <button
-                            onClick={() => openComprobanteModal(task)}
-                            className="inline-flex items-center px-3 py-1 text-xs font-medium text-indigo-700 bg-indigo-100 border border-indigo-300 rounded-md hover:bg-indigo-200 dark:bg-indigo-900/30 dark:text-indigo-300 dark:border-indigo-600 dark:hover:bg-indigo-900/50"
-                            title="Cargar comprobante de adelanto o pago final"
-                          >
-                            <CreditCard className="h-3 w-3 mr-1" />
-                            {task.estado === 'PENDIENTE_PAGO' ? 'Cargar Comprobante' : 'Adelanto / Pago'}
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+                    )}
+                    <div className="flex items-center px-2 py-1 bg-gray-50 dark:bg-gray-700/50 rounded-md shadow-sm">
+                      <Calendar className="h-3 w-3 mr-1.5 text-orange-500 dark:text-orange-400" />
+                      <span className="whitespace-nowrap">{fechaConsorcioCorta(task.fechaEjecucion)}</span>
+                    </div>
+                    <div className="flex items-center px-2 py-1 bg-emerald-50 dark:bg-emerald-900/25 rounded-md shadow-sm text-emerald-700 dark:text-emerald-300 font-semibold">
+                      <DollarSign className="h-3 w-3 mr-1.5" />
+                      <span className="whitespace-nowrap">{formatPresupuesto(task.precio)}</span>
+                    </div>
+                    <div className="flex items-center px-2 py-1 bg-gray-50 dark:bg-gray-700/50 rounded-md shadow-sm">
+                      <CreditCard className="h-3 w-3 mr-1.5 text-slate-400" />
+                      <span>{task.comprobantePago && task.comprobantePago.filename ? 'Comprobante: Sí' : 'Comprobante: No'}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className={`flex flex-wrap items-center gap-1.5 flex-shrink-0 ${vistaLista === 'tarjetas' ? 'mt-auto pt-2' : 'lg:ml-2 lg:pt-1'}`}>
+                  <button
+                    onClick={() => navigate(detallePathForRole(user?.rol, task._id))}
+                    className="inline-flex items-center px-3 py-1.5 text-xs font-medium text-blue-700 bg-blue-100 border border-blue-300 rounded-lg hover:bg-blue-200 dark:bg-blue-900/30 dark:text-blue-300 dark:border-blue-600 dark:hover:bg-blue-900/50"
+                  >
+                    <Eye className="h-3 w-3 mr-1" />
+                    Ver
+                  </button>
+                  {task.estado === 'presupuesto' && task.precio !== undefined && task.precio !== null && task.precio > 0 && (
+                    <>
+                      <button
+                        onClick={() => openConfirmModal(task)}
+                        className="inline-flex items-center px-3 py-1.5 text-xs font-medium text-green-700 bg-green-100 border border-green-300 rounded-lg hover:bg-green-200 dark:bg-green-900/30 dark:text-green-300 dark:border-green-600 dark:hover:bg-green-900/50"
+                      >
+                        <CheckCircle className="h-3 w-3 mr-1" />
+                        Aceptar
+                      </button>
+                      <button
+                        onClick={() => openRejectModal(task)}
+                        className="inline-flex items-center px-3 py-1.5 text-xs font-medium text-red-700 bg-red-100 border border-red-300 rounded-lg hover:bg-red-200 dark:bg-red-900/30 dark:text-red-300 dark:border-red-600 dark:hover:bg-red-900/50"
+                      >
+                        <XCircle className="h-3 w-3 mr-1" />
+                        Rechazar
+                      </button>
+                    </>
+                  )}
+                  {['pendiente', 'confirmado', 'en_progreso', 'completada', 'PENDIENTE_PAGO'].includes(task.estado) && (
+                    <button
+                      onClick={() => openComprobanteModal(task)}
+                      className="inline-flex items-center px-3 py-1.5 text-xs font-medium text-indigo-700 bg-indigo-100 border border-indigo-300 rounded-lg hover:bg-indigo-200 dark:bg-indigo-900/30 dark:text-indigo-300 dark:border-indigo-600 dark:hover:bg-indigo-900/50"
+                      title="Cargar comprobante de adelanto o pago final"
+                    >
+                      <CreditCard className="h-3 w-3 mr-1" />
+                      {task.estado === 'PENDIENTE_PAGO' ? 'Cargar Comprobante' : 'Adelanto / Pago'}
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* Pagination */}
       {totalPages > 1 && (

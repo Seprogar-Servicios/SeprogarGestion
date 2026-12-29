@@ -219,7 +219,7 @@ const TecnicoDashboard: React.FC = () => {
       total: tareasData?.length || 0,
       completadas: tareasData?.filter((task) => task.estado === 'completada').length || 0,
       enProgreso: tareasData?.filter((task) => task.estado === 'en progreso').length || 0,
-      pendientes: tareasData?.filter((task) => task.estado === 'pendiente').length || 0,
+      pendientes: tareasData?.filter((task) => task.estado === 'pendiente' || task.estado === 'reprogramada').length || 0,
       canceladas: tareasData?.filter((task) => task.estado === 'cancelada').length || 0,
       hoy: todayTasks.length,
     });
@@ -472,7 +472,7 @@ const TecnicoDashboard: React.FC = () => {
                     )}
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    {t.estado === 'pendiente' && (
+                    {(t.estado === 'pendiente' || t.estado === 'reprogramada') && (
                       <button
                         type="button"
                         disabled={startingTaskId === t._id}

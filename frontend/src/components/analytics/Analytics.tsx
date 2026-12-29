@@ -140,6 +140,7 @@ const Analytics: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState<string[]>([
     'pendiente',
     'en progreso',
+    'reprogramada',
     'completada',
     'cancelada',
   ]);
@@ -407,7 +408,7 @@ const Analytics: React.FC = () => {
       start: format(subMonths(new Date(), 12), 'yyyy-MM-dd'),
       end: format(new Date(), 'yyyy-MM-dd'),
     });
-    setStatusFilter(['pendiente', 'en progreso', 'completada', 'cancelada']);
+    setStatusFilter(['pendiente', 'en progreso', 'reprogramada', 'completada', 'cancelada']);
     setUserFilter([]);
     setDetail(null);
   };
@@ -620,7 +621,7 @@ const Analytics: React.FC = () => {
               <div>
                 <label className="text-xs text-slate-500 mb-2 block">Estados</label>
                 <div className="flex flex-wrap gap-1.5">
-                  {['pendiente', 'en progreso', 'completada', 'cancelada'].map((value) => {
+                  {['pendiente', 'en progreso', 'reprogramada', 'completada', 'cancelada'].map((value) => {
                     const selected = statusFilter.includes(value);
                     return (
                       <button
