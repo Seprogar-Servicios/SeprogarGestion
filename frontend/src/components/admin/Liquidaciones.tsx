@@ -7,6 +7,7 @@ import type { TareaLiquidacion } from '../../types';
 import api from '../../config/api';
 import AdminPageHeader from '../common/AdminPageHeader';
 import { showError, showSuccess } from '../../utils/toastUtils';
+import { descargarReciboTecnicoExcel } from '../../utils/reciboTecnicoDownload';
 import InformeFinancieroMaestro from './InformeFinancieroMaestro';
 import ListaBusqueda from '../common/ListaBusqueda';
 
@@ -515,6 +516,35 @@ const Liquidaciones: React.FC = () => {
     window.URL.revokeObjectURL(url);
   };
 
+  const handleExportReciboTecnico = async () => {
+    if (!filterTecnico) {
+      showError('Seleccioná un técnico para armar el recibo de sueldo.');
+      return;
+    }
+    if (!filterMes) {
+      showError('Seleccioná el mes del recibo.');
+      return;
+    }
+    const tecnico = users.find((user) => user.rol === 'usuario' && user.nombre === filterTecnico);
+    if (!tecnico?._id) {
+      showError('No se encontró el técnico seleccionado.');
+      return;
+    }
+    try {
+      const safeTec = filterTecnico.replace(/[^a-zA-Z0-9_-]/g, '_');
+      await descargarReciboTecnicoExcel({
+        tecnicoId: tecnico._id,
+        mes: filterMes,
+        quincena: quincenaExport,
+        nombreArchivo: `recibo_${safeTec}_${filterMes}_${quincenaExport}.xlsx`,
+      });
+      showSuccess(`Recibo de sueldo descargado para ${filterTecnico}`);
+    } catch (error) {
+      console.error('Error al descargar el recibo de sueldo:', error);
+      showError(error instanceof Error ? error.message : 'Error al descargar el recibo de sueldo');
+    }
+  };
+
   const handleExportTecnicoExcel = async () => {
     if (!filterTecnico) {
       showError('Seleccioná un técnico en el filtro para exportar solo ese técnico, o usá "Todos (1 hoja c/u)".');
@@ -713,6 +743,15 @@ const Liquidaciones: React.FC = () => {
               <option value="q2">2ª Quincena (16 al 30/31)</option>
               <option value="ambas">Ambas quincenas (1-15 y 16-fin)</option>
             </select>
+            <button
+              type="button"
+              onClick={handleExportReciboTecnico}
+              className="inline-flex items-center px-3 py-2 text-xs sm:text-sm font-semibold rounded-lg bg-violet-600 text-white hover:bg-violet-700 shadow-sm"
+              title="Descarga el recibo de sueldo del técnico seleccionado, con mano de obra y material real"
+            >
+              <FileSpreadsheet className="h-4 w-4 mr-1.5" />
+              Recibo de sueldo
+            </button>
             <button
               type="button"
               onClick={handleExportTecnicoExcel}

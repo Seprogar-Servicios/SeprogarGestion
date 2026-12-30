@@ -9,6 +9,8 @@ const {
   generateLiquidacionesListPdf,
   generateCalculoMensualPdf,
 } = require('../utils/liquidacionPdf');
+const { generarReciboTecnicoExcel } = require('../utils/reciboTecnicoExcel');
+const { isPrivilegedAdmin } = require('../utils/roles');
 
 /**
  * Obtener todas las liquidaciones (solo de tareas con técnico asignado).
@@ -231,6 +233,66 @@ exports.getLiquidacionByTarea = async (req, res) => {
     res.json({ data: liquidacion });
   } catch (err) {
     res.status(500).json({ message: 'Error al obtener liquidación por tarea', error: err.message });
+  }
+};
+
+// Recibo de sueldo del técnico en Excel (formato simple de SEPROGAR)
+exports.exportReciboTecnicoExcel = async (req, res) => {
+  try {
+    const { tecnicoId } = req.params;
+    const isAdmin = isPrivilegedAdmin(req.user);
+
+    if (!isAdmin && String(tecnicoId) !== String(req.user?._id)) {
+      return res.status(403).json({ message: 'No autorizado para descargar el recibo de otro técnico' });
+    }
+
+    const mes =
+      typeof req.query.mes === 'string' && /^\d{4}-\d{2}$/.test(req.query.mes) ? req.query.mes : null;
+    const quincena = ['q1', 'q2', 'ambas'].includes(req.query.quincena) ? req.query.quincena : 'ambas';
+
+    if (!mes) {
+      return res.status(400).json({ message: 'Indicá el mes del recibo.' });
+    }
+
+    const tecnico = await Usuario.findById(tecnicoId).select('nombre').lean();
+    if (!tecnico) {
+      return res.status(404).json({ message: 'Técnico no encontrado' });
+    }
+
+    const liquidaciones = await cargarLiquidaciones({
+      tareaFilter: {
+        tecnicos: tecnicoId,
+        fechaEjecucion: { $gte: `${mes}-01`, $lte: `${mes}-31` },
+      },
+      tareaSelect: 'numero fechaEjecucion cliente',
+      tecnicoSelect: 'nombre porcentajeTecnico',
+    });
+
+    const buffer = await generarReciboTecnicoExcel({
+      tecnicoNombre: tecnico.nombre,
+      mes,
+      quincena,
+      liquidaciones,
+    });
+
+    if (!buffer) {
+      return res.status(404).json({ message: 'No hay liquidaciones para ese período' });
+    }
+
+    const safeName = String(tecnico.nombre || 'tecnico').replace(/[^a-zA-Z0-9_-]/g, '_');
+    const filename = `recibo_${safeName}_${mes}_${quincena}.xlsx`;
+
+    res.setHeader(
+      'Content-Type',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    );
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+    res.send(Buffer.from(buffer));
+  } catch (err) {
+    if (!res.headersSent) {
+      res.status(500).json({ message: 'Error al generar el recibo', error: err.message });
+    }
   }
 };
 

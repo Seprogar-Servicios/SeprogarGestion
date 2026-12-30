@@ -4,6 +4,8 @@ import { DollarSign, Filter, Download } from 'lucide-react';
 import { fetchLiquidacionesByTecnico } from '../../store/slices/tareaLiquidacionSlice';
 import api from '../../config/api';
 import AdminPageHeader from '../common/AdminPageHeader';
+import { descargarReciboTecnicoExcel } from '../../utils/reciboTecnicoDownload';
+import { showError, showSuccess } from '../../utils/toastUtils';
 
 type Props = { embedded?: boolean };
 
@@ -20,6 +22,7 @@ const TecnicoLiquidaciones: React.FC<Props> = ({ embedded = false }) => {
   const { liquidaciones = [] } = useAppSelector((state) => state.tareaLiquidacion);
 
   const [filterMes, setFilterMes] = useState('');
+  const [quincena, setQuincena] = useState<'q1' | 'q2' | 'ambas'>('ambas');
 
   useEffect(() => {
     if (user?._id) {
@@ -88,14 +91,54 @@ const TecnicoLiquidaciones: React.FC<Props> = ({ embedded = false }) => {
     }
   };
 
+  const handleExportRecibo = async () => {
+    if (!user?._id) return;
+    if (!filterMes) {
+      showError('Elegí el mes del recibo.');
+      return;
+    }
+    try {
+      await descargarReciboTecnicoExcel({
+        tecnicoId: user._id,
+        mes: filterMes,
+        quincena,
+        nombreArchivo: `recibo_${filterMes}_${quincena}.xlsx`,
+      });
+      showSuccess('Recibo de sueldo descargado');
+    } catch (error) {
+      console.error('Error al descargar el recibo de sueldo:', error);
+      showError(error instanceof Error ? error.message : 'Error al descargar el recibo de sueldo');
+    }
+  };
+
   const exportBtn = (
-    <button
-      onClick={handleExportPdf}
-      className="inline-flex items-center px-4 py-2.5 text-sm font-medium rounded-xl text-white bg-orange-500 hover:bg-orange-600"
-    >
-      <Download className="h-4 w-4 mr-2" />
-      Exportar PDF
-    </button>
+    <div className="flex flex-wrap items-center gap-2">
+      <select
+        value={quincena}
+        onChange={(e) => setQuincena(e.target.value as 'q1' | 'q2' | 'ambas')}
+        className="px-2.5 py-2 text-xs sm:text-sm font-medium rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200"
+        title="Quincena del recibo"
+      >
+        <option value="q1">1ª Quincena (1 al 15)</option>
+        <option value="q2">2ª Quincena (16 al 30/31)</option>
+        <option value="ambas">Ambas quincenas</option>
+      </select>
+      <button
+        type="button"
+        onClick={handleExportRecibo}
+        className="inline-flex items-center px-4 py-2.5 text-sm font-medium rounded-xl text-white bg-violet-600 hover:bg-violet-700"
+      >
+        <Download className="h-4 w-4 mr-2" />
+        Recibo de sueldo
+      </button>
+      <button
+        onClick={handleExportPdf}
+        className="inline-flex items-center px-4 py-2.5 text-sm font-medium rounded-xl text-white bg-orange-500 hover:bg-orange-600"
+      >
+        <Download className="h-4 w-4 mr-2" />
+        Exportar PDF
+      </button>
+    </div>
   );
 
   return (

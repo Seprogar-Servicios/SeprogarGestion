@@ -10,6 +10,7 @@ const {
   getLiquidacionByTarea,
   getLiquidacionByNumeroTarea,
   exportLiquidacionesTecnico,
+  exportReciboTecnicoExcel,
   exportLiquidacionesAdmin,
   exportCalculoMensual
 } = require('../controllers/tareaLiquidacion.controller');
@@ -32,6 +33,9 @@ router.get('/tecnico/:tecnicoId', authorizeRoles('admin', 'usuario'), getLiquida
 
 // Exportar liquidaciones del técnico a PDF
 router.get('/tecnico/:tecnicoId/export', authorizeRoles('admin', 'usuario'), exportLiquidacionesTecnico);
+
+// Recibo de sueldo del técnico en Excel
+router.get('/tecnico/:tecnicoId/recibo', authorizeRoles('admin', 'usuario'), exportReciboTecnicoExcel);
 
 // Obtener liquidación por número de tarea (solo admin)
 router.get('/tarea/numero/:numero', authorizeRoles('admin'), getLiquidacionByNumeroTarea);
